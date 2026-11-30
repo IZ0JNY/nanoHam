@@ -425,7 +425,7 @@ shows up as "USB JTAG/serial debug unit" on another COM port and does not measur
 For normal use, set the NanoHam from nanoHam Console over fiber or Wi-Fi.
 
 The full protocol (lines `CH<n>,<value>`, `#WIFI`, `#ID`, `#SCAN`, commands) is in
-`control-board/GigaMeasureDisplay/PROTOCOLLO.md`.
+`docs/PROTOCOLLO-FIBRA.md`.
 
 ---
 

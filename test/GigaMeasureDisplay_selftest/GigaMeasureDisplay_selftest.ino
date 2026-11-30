@@ -7,7 +7,7 @@
 //   CH<n>,<valore>\n      es.  CH1,7.532
 //   n = 1..4, valore = tensione in ingresso 0..10 V, punto decimale.
 //   Il rapporto di scala (partitore) si applica qui, nella tabella ch[].
-// Vedi PROTOCOLLO.md.
+// Vedi docs/PROTOCOLLO-FIBRA.md nel repository.
 //
 // Grafica: pannello grigio a sinistra (titolo, stato, barra verticale Vin 0..10 V,
 // 4 canali con barra),

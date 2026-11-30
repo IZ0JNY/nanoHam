@@ -7,7 +7,7 @@ of its two outputs, «OUT<n>,<0|1>» (n = 1 → GPIO 4, 2 → GPIO 5), confirmed
 No GUI code here. Same code as EMELab's nanoHam tab (emelab/nanoham.py), without setups and bands: nanoHam Console
 reads one generic NanoHam, whose channels (number, name, unit, scale, thresholds) are chosen by the user.
 
-Protocol (nanoHam repo, control-board/GigaMeasureDisplay/PROTOCOLLO.md): UART 115200 8N1, one ASCII line per
+Protocol (nanoHam repo, docs/PROTOCOLLO-FIBRA.md): UART 115200 8N1, one ASCII line per
 measurement «CH<n>,<value>\\n» (a «\\r» is ignored), value with a decimal point, e.g. «CH1,7.532». Each channel
 arrives every 100 ms or more often; a channel with no data for 1 s is shown as «NO DATA».
 
@@ -98,7 +98,7 @@ class Channel:
 
 
 def nanoham_channels() -> list[Channel]:
-    """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
+    """What the NanoHam sends over the fiber (nanoham-firmware/ReadingBoardADC/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
     2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
     return [
         Channel(1, "V Helix", "kV", full_scale=10.0, tag="15 bit"),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV

@@ -1,4 +1,4 @@
-# Protocollo UART reading board → GIGA
+# Protocollo fibra (UART) NanoHam → GIGA / PC
 
 - Linea: UART 115200 baud, 8N1, attraverso i moduli in fibra ottica.
 - Lato GIGA: `Serial1`, pin D0 (RX0) e D1 (TX0), serigrafati RX0/TX0 (non RX1/TX1, che sono Serial2).
