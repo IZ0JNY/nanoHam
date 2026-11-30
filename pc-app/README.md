@@ -4,7 +4,9 @@ Programma per PC che legge una NanoHam attraverso la fibra ottica e ne comanda l
 La pagina è come la scheda nanoHam di EMELab, ma senza setup e bande: una NanoHam sola, generica,
 dove per ogni canale scegli il numero, il nome della misura, l'unità, il partitore e le soglie.
 
-![Misure](docs/misure.png)
+È una finestra Windows normale in Python (Tkinter, già incluso in Python): niente browser, niente
+Streamlit. L'unico pacchetto in più è `pyserial`, per la porta COM. Il nucleo (`nanoham_pc/link.py`)
+non ha interfaccia ed è lo stesso della scheda nanoHam di EMELab.
 
 ## Collegamento
 
@@ -36,15 +38,14 @@ per esempio il Waveshare **USB TO TTL (D)** (FT232RNL):
 ## Avvio (Windows)
 
 1. Installa Python 3.10 o più nuovo da python.org (spunta «Add Python to PATH»).
-2. Doppio clic su **Avvia NanoHam PC.bat**: la prima volta installa i pacchetti, poi apre il programma.
-3. In ⚙️ Configurazione scegli la porta COM del cavo e premi 💾 Salva.
+2. Doppio clic su **Avvia NanoHam PC.bat**: la prima volta installa `pyserial`, poi apre la finestra.
+3. In Configurazione scegli la porta COM del cavo (es. `COM9 · USB Serial Port`) e premi Salva.
 
-Oppure da terminale, nella cartella `pc-app`:
+Da terminale, nella cartella `pc-app`:
 
 ```
 python -m pip install -r requirements.txt
-python -m nanoham_pc.desktop          # finestra propria (pywebview) o browser
-streamlit run nanoham_main.py          # solo browser
+python -m nanoham_pc
 ```
 
 Senza hardware scegli la porta **DEMO**: una NanoHam simulata, valori in arancione e la scritta
@@ -54,14 +55,14 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
 
 ## Pagine
 
-- **🔴 Misure**: stato del link (LINK / NO DATA / ERRORE / NO PORTA), una tessera per canale con valore,
+- **Misure**: stato del link (LINK verde quando la fibra è collegata e arrivano dati; NO DATA / ERRORE / NO PORTA), una tessera per canale con valore,
   barra e soglie, e le due uscite con i pulsanti per accenderle e spegnerle. Bordo rosso e avviso quando
-  un canale esce dalle soglie o resta senza dati.
-- **📈 Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
+  un canale esce dalle soglie o resta senza dati (anche nel titolo della finestra, con un bip).
+- **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
   cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
-- **⚙️ Configurazione**: porta COM, baud, la tabella dei canali, i nomi delle uscite, i grafici, le tessere
+- **Configurazione**: porta COM, baud, la tabella dei canali (doppio clic su una cella per cambiarla), i nomi delle uscite, i grafici, le tessere
   per riga. Tutto si salva in `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.
-- **📒 Log**: un CSV al giorno (UTC), separatore `;`, valori già scalati e allarmi attivi. Continua a
+- **Log**: un CSV al giorno (UTC), separatore `;`, valori già scalati e allarmi attivi. Continua a
   registrare anche se cambi pagina.
 
 Valore mostrato = valore ricevuto × rapporto + offset. Tipi di canale:

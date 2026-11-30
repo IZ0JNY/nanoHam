@@ -143,3 +143,19 @@ def test_demo_reader():
     assert 6.5 < r.raw(1) < 7.5
     assert r.raw(8) == 0.0
     assert r.raw(10) is not None and r.raw(14) is not None
+
+
+def test_gui_helpers():
+    import pytest
+    gui = pytest.importorskip("nanoham_pc.gui")              # needs tkinter
+    c = link.Channel(2, "V Master", "V")
+    assert gui.set_cell(c, "alarm_max", "15,5") is None and c.alarm_max == 15.5
+    assert gui.set_cell(c, "alarm_max", "") is None and c.alarm_max is None
+    assert gui.set_cell(c, "scale", "abc") is not None and c.scale == 1.0
+    assert gui.set_cell(c, "decimals", "1") is None and c.decimals == 1
+    assert gui.set_cell(c, "enabled", "no") is None and c.enabled is False
+    assert gui.set_cell(c, "kind", "boh") is not None
+    assert gui.cell_text(c, "enabled") == "no" and gui.cell_text(c, "alarm_min") == ""
+    g = gui.default_graphs(link.Board())
+    assert [x["title"] for x in g] == ["kV", "V", "°C", "stati", "A"]
+    assert gui.nice_range(5, 5)[0] < 5 < gui.nice_range(5, 5)[1]

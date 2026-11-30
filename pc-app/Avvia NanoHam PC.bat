@@ -1,5 +1,8 @@
 @echo off
-rem Avvia NanoHam PC (la prima volta installa i pacchetti Python)
+rem Avvia NanoHam PC (la prima volta installa pyserial)
 cd /d "%~dp0"
-python -c "import streamlit, plotly, serial" 2>nul || python -m pip install -r requirements.txt
-python -m nanoham_pc.desktop
+set PY=python
+set PYW=pythonw
+where py >nul 2>nul && (set "PY=py -3" & set "PYW=pyw -3")
+%PY% -c "import serial" 2>nul || %PY% -m pip install --user -r requirements.txt
+start "" %PYW% -m nanoham_pc

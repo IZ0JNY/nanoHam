@@ -4,7 +4,7 @@
 history, checks the alarm thresholds and writes a CSV log. The only thing sent to the board is the command
 of its two outputs, «OUT<n>,<0|1>» (n = 1 → GPIO 4, 2 → GPIO 5), confirmed by the board in CH21 / CH22.
 
-No Streamlit here. Same code as EMELab's nanoHam tab (emelab/nanoham.py), without setups and bands: NanoHam PC
+No GUI code here. Same code as EMELab's nanoHam tab (emelab/nanoham.py), without setups and bands: NanoHam PC
 reads one generic NanoHam, whose channels (number, name, unit, scale, thresholds) are chosen by the user.
 
 Protocol (nanoHam repo, control-board/GigaMeasureDisplay/PROTOCOLLO.md): UART 115200 8N1, one ASCII line per
