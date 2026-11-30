@@ -1,5 +1,8 @@
-# NanoHam PC for Windows: builds NanoHamPC.exe (PyInstaller, one file, no Python needed on the PC)
-# and publishes it as a GitHub release «nanoham-pc-v<version>» with a download link.
+# NanoHam PC for Windows: builds NanoHamPC.exe (PyInstaller, one file, no Python needed on the PC) and the
+# installer NanoHamPC-Setup-<version>.exe (Inno Setup), and publishes both as the GitHub release
+# «nanoham-pc-v<version>».
+# Code signing (optional): add the repository secrets WINDOWS_CERT_PFX (the .pfx file in base64) and
+# WINDOWS_CERT_PASSWORD; both .exe files are then signed with signtool. Without them they are not signed.
 name: NanoHam PC Windows
 
 on:
@@ -33,19 +36,50 @@ jobs:
       - name: Version
         id: v
         run: echo "ver=$(python -c 'import nanoham_pc; print(nanoham_pc.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Certificate (only if the secrets exist)
+        id: cert
+        env:
+          PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+        run: |
+          if [ -n "$PFX" ]; then
+            echo "$PFX" | base64 -d > "$RUNNER_TEMP/cert.pfx"
+            echo "pfx=$RUNNER_TEMP/cert.pfx" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sign exe
+        if: steps.cert.outputs.pfx != ''
+        shell: pwsh
+        env:
+          PW: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          & $st.FullName sign /f "${{ steps.cert.outputs.pfx }}" /p $env:PW /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\NanoHamPC.exe
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /DAppVersion=${{ steps.v.outputs.ver }} installer\NanoHamPC.iss
+      - name: Sign installer
+        if: steps.cert.outputs.pfx != ''
+        shell: pwsh
+        env:
+          PW: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          & $st.FullName sign /f "${{ steps.cert.outputs.pfx }}" /p $env:PW /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\NanoHamPC-Setup-${{ steps.v.outputs.ver }}.exe
       - uses: actions/upload-artifact@v4
         with:
           name: NanoHamPC-${{ steps.v.outputs.ver }}
-          path: pc-app/dist/NanoHamPC.exe
+          path: pc-app/dist/*.exe
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="nanoham-pc-v${{ steps.v.outputs.ver }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/NanoHamPC.exe --clobber
+            gh release upload "$tag" dist/NanoHamPC.exe "dist/NanoHamPC-Setup-${{ steps.v.outputs.ver }}.exe" --clobber
           else
-            gh release create "$tag" dist/NanoHamPC.exe --prerelease --target "$GITHUB_SHA" \
+            gh release create "$tag" dist/NanoHamPC.exe "dist/NanoHamPC-Setup-${{ steps.v.outputs.ver }}.exe" --prerelease --target "$GITHUB_SHA" \
               --title "NanoHam PC ${{ steps.v.outputs.ver }}" \
-              --notes "NanoHam PC per Windows: scarica NanoHamPC.exe e aprilo (non serve Python). Legge una NanoHam dalla fibra ottica (TEL0153 + cavo USB-TTL 3,3 V). Manuale: pc-app/README.md."
+              --notes "NanoHam PC per Windows. NanoHamPC-Setup: installazione con collegamenti nel menu Start e sul Desktop e disinstallazione. NanoHamPC.exe: versione portatile, si apre senza installare. Non serve Python. Legge una NanoHam dalla fibra ottica (TEL0153 + cavo USB-TTL 3,3 V). Manuale: pc-app/README.md."
           fi

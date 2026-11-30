@@ -35,7 +35,19 @@ per esempio il Waveshare **USB TO TTL (D)** (FT232RNL):
   Se non compare, installa il driver FTDI VCP da ftdichip.com.
 - I colori dei fili sono quelli stampati sul cavo: controllali sull'etichetta del tuo.
 
-## Avvio (Windows)
+## Scaricare (Windows, senza Python)
+
+Dalla [pagina delle release](https://github.com/IZ0JNY/nanoHam/releases):
+
+- **NanoHamPC-Setup-x.y.z.exe**: installazione per il tuo utente (non serve l'amministratore), collegamenti
+  nel menu Start e, se vuoi, sul Desktop; si disinstalla da Impostazioni → App. Le impostazioni restano.
+- **NanoHamPC.exe**: versione portatile, un file solo che si apre senza installare.
+
+I file non sono firmati: la prima volta Windows può mostrare «PC protetto da Windows» → «Ulteriori
+informazioni» → «Esegui comunque». Per firmarli basta aggiungere al repository i segreti `WINDOWS_CERT_PFX`
+(il certificato .pfx in base64) e `WINDOWS_CERT_PASSWORD`: la compilazione su GitHub li firma da sola.
+
+## Avvio da Python (Windows)
 
 1. Installa Python 3.10 o più nuovo da python.org (spunta «Add Python to PATH»).
 2. Doppio clic su **Avvia NanoHam PC.bat**: la prima volta installa `pyserial`, poi apre la finestra.
