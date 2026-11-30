@@ -47,8 +47,8 @@ EN = {
     "Nome della NanoHam": "NanoHam name",
     "Porta COM": "COM port", "Aggiorna": "Refresh", "Baud": "Baud", "Accesa": "On",
     "— nessuna —": "— none —", "DEMO · NanoHam simulata": "DEMO · simulated NanoHam",
-    "NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.":
-        "NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL) → PC. Or over Wi-Fi: the NanoHam joins your network and the PC reads it over TCP (port 4000). Protocol: lines «CH<n>,<value>» at 115200 baud. The program sends the NanoHam only the command of its two outputs and the Wi-Fi settings. Close EMELab if it uses the same port.",
+    "NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). Protocollo: righe «CH<n>,<valore>» a 115200 baud, sempre: non c'è niente da impostare. Il programma manda alla NanoHam solo il comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.":
+        "NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL) → PC. Or over Wi-Fi: the NanoHam joins your network and the PC reads it over TCP (port 4000). Protocol: lines «CH<n>,<value>» at 115200 baud, always: nothing to set. The program sends the NanoHam only the command of its two outputs and the Wi-Fi settings. Close EMELab if it uses the same port.",
     "Canali": "Channels",
     "Per ogni canale: il numero CH che manda la NanoHam, il nome della misura e la sua unità. Valore mostrato = valore ricevuto × rapporto + offset: con un partitore 1:10 davanti all'ingresso metti rapporto 10. Soglie vuote = spente. Tipo «logic»: ricevuto ≥ 0,5 = ON, con i tuoi testi (es. TX / RX) e l'allarme nello stato scelto.":
         "For each channel: the CH number the NanoHam sends, the name of the measurement and its unit. Shown value = received value × ratio + offset: with a 1:10 divider in front of the input set ratio 10. Empty thresholds = off. Type «logic»: received ≥ 0.5 = ON, with your words (e.g. TX / RX) and the alarm in the chosen state.",
@@ -78,6 +78,11 @@ EN = {
     "Errore di scrittura": "Write error", "Sto scrivendo in": "Writing to",
     "Registrazione spenta.": "Logging off.", "In attesa di dati…": "Waiting for data…",
     "Impostazioni non salvate": "Settings not saved",
+    # look
+    "Le misure della NanoHam in fibra ottica o in Wi-Fi: tensioni, correnti, temperature, PTT e altri stati logici, e le due uscite.":
+        "The NanoHam's measurements over optical fiber or Wi-Fi: voltages, currents, temperatures, PTT and other logic states, and its two outputs.",
+    "Misure della NanoHam in fibra ottica e Wi-Fi": "NanoHam measurements over optical fiber and Wi-Fi",
+    "Versione": "Version",
     # Wi-Fi
     "Stato del link": "Link state",
     "Collegamento": "Link", "Fibra ottica (porta COM)": "Optical fiber (COM port)",

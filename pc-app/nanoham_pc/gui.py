@@ -24,7 +24,12 @@ from nanoham_pc.i18n import T
 
 OK, WARN, BAD, OFF = "#2f9e44", "#f08c00", "#e03131", "#868e96"
 DEMO_COLOR = "#e8590c"            # as in EMELab: values that are not real measurements
-BG, CARD, TEXT, MUTED = "#ffffff", "#ffffff", "#212529", "#6c757d"
+BG, CARD, TEXT, MUTED = "#ffffff", "#ffffff", "#31333f", "#6c7280"
+SIDE = "#f0f2f6"                  # sidebar, as EMELab (Streamlit light theme)
+ACCENT = "#ff4b4b"                # selected tab, primary buttons
+LINE = "#e6e9ef"                  # thin borders and rules
+GROUP = "#1c7ed6"                 # rule under the NanoHam name above the tiles
+FONT = "Segoe UI"
 ALARM_BG = "#ffe3e3"              # tile background while its measurement is in alarm
 LINK_COLOR = {"LINK": OK, "NO DATA": WARN, "ERRORE": BAD, "NO PORTA": OFF, "SPENTA": OFF}
 LINK_TEXT = {"LINK": "dati in arrivo dalla fibra",
@@ -40,12 +45,11 @@ LINK_TEXT_WIFI = {"LINK": "dati in arrivo dal Wi-Fi",
 WIFI_STATE_TEXT = {"OFF": "Wi-Fi spento", "NOSSID": "manca la rete", "CONNECTING": "si sta collegando",
                    "OK": "collegata"}
 MODE_TEXT = {"FIBER": "Solo fibra", "WIFI": "Solo Wi-Fi", "BOTH": "Fibra e Wi-Fi"}
-BAUDS = [115200, 57600, 38400, 19200, 9600]
 GRAPH_MIN = [1, 5, 15, 30, 60]
 PALETTE = ["#1971c2", "#e03131", "#2f9e44", "#f08c00", "#7048e8", "#0c8599", "#c2255c", "#5c940d"]
 
 # channel editor: field, header, entry width (characters); "check" / "combo" are not text entries
-CH_FIELDS = [("n", "CH", 4), ("name", "Nome", 18), ("kind", "Tipo", 7), ("unit", "Unità", 5),
+CH_FIELDS = [("n", "CH", 4), ("name", "Nome", 15), ("kind", "Tipo", 7), ("unit", "Unità", 5),
              ("scale", "Rapporto", 8), ("offset", "Offset", 7), ("decimals", "Decimali", 4),
              ("full_scale", "Fondo scala", 7), ("alarm_min", "Allarme sotto", 7), ("alarm_max", "Allarme sopra", 7),
              ("alarm_nodata", "Allarme NO DATA", 0), ("on_text", "Testo ON", 6), ("off_text", "Testo OFF", 6),
@@ -129,6 +133,167 @@ def tick_fmt(lo: float, hi: float) -> str:
     return f"{{:.{dec}f}}"
 
 
+def round_rect(cv: tk.Canvas, x1, y1, x2, y2, r=8, **kw):
+    """A rectangle with rounded corners on a canvas (a smoothed polygon)."""
+    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2, x1, y2,
+           x1, y2 - r, x1, y1 + r, x1, y1]
+    return cv.create_polygon(pts, smooth=True, **kw)
+
+
+def Btn(master, text: str, command=None, width: int = 0, primary: bool = False):
+    """A flat button as in EMELab: red with white text for the main action, white with a thin border otherwise."""
+    bg, fg, act = (ACCENT, "#fff", "#e03e3e") if primary else ("#fff", TEXT, "#f5f6f8")
+    b = tk.Button(master, text=text, command=command, bg=bg, fg=fg, activebackground=act,
+                  activeforeground=fg, relief="flat", bd=0, highlightthickness=1,
+                  highlightbackground=ACCENT if primary else "#d0d4dc", highlightcolor=ACCENT,
+                  font=(FONT, 10, "bold" if primary else "normal"), padx=12, pady=4, cursor="hand2")
+    if width:
+        b.configure(width=width)
+    return b
+
+
+class TabBar(tk.Frame):
+    """Tabs as in EMELab: a symbol and a word, the selected one in red and underlined; a thin rule below.
+    select(i) and index("current") as in ttk.Notebook."""
+
+    def __init__(self, master, body: tk.Frame, on_change=None):
+        super().__init__(master, bg=BG)
+        self.body, self.on_change = body, on_change
+        self.row = tk.Frame(self, bg=BG)
+        self.row.pack(anchor="w")
+        tk.Frame(self, bg=LINE, height=1).pack(fill="x")
+        self.tabs, self.pages, self.cur = [], [], 0
+
+    def add(self, page: tk.Widget, text: str, icon: str, icon_color: str):
+        i = len(self.tabs)
+        f = tk.Frame(self.row, bg=BG, cursor="hand2")
+        f.pack(side="left", padx=(0, 22))
+        ic = tk.Label(f, text=icon, bg=BG, fg=icon_color, font=(FONT, 11))
+        ic.pack(side="left")
+        lb = tk.Label(f, text=text, bg=BG, fg=TEXT, font=(FONT, 11))
+        lb.pack(side="left", padx=(4, 0), pady=(6, 6))
+        bar = tk.Frame(f, bg=BG, height=2)
+        bar.place(relx=0, rely=1.0, relwidth=1.0, anchor="sw")
+        for w in (f, ic, lb):
+            w.bind("<Button-1>", lambda e, i=i: self.select(i))
+        self.tabs.append((lb, bar))
+        self.pages.append(page)
+        if i == 0:
+            self.select(0)
+
+    def select(self, i: int):
+        self.cur = i
+        for k, ((lb, bar), pg) in enumerate(zip(self.tabs, self.pages)):
+            lb.configure(fg=ACCENT if k == i else TEXT)
+            bar.configure(bg=ACCENT if k == i else BG)
+            if k == i:
+                pg.pack(in_=self.body, fill="both", expand=True)
+            else:
+                pg.pack_forget()
+        if self.on_change:
+            self.on_change(i)
+
+    def index(self, _what="current") -> int:
+        return self.cur
+
+
+class Tile(tk.Canvas):
+    """One measurement as in EMELab: rounded card with a coloured border, big coloured value with a smaller unit,
+    a bar towards full scale, a line of notes. A logic state is a pill: filled when ON, outlined when OFF."""
+
+    H = 112
+
+    def __init__(self, master, title: str, tag: str = ""):
+        super().__init__(master, height=self.H, width=170, bg=BG, highlightthickness=0)
+        self.title, self.tag = title, tag
+        self.st = dict(value="—", unit="", color=OFF, pct=None, note="", note_color=MUTED, alarm=False,
+                       pill=None, lit=False)
+        self.bind("<Configure>", lambda e: self.draw())
+
+    def show(self, **kw):
+        if any(self.st.get(k) != v for k, v in kw.items()):
+            self.st.update(kw)
+            self.draw()
+
+    def draw(self):
+        self.delete("all")
+        st, w, h = self.st, max(60, self.winfo_width()), self.H
+        col = st["color"]
+        fill = ALARM_BG if st["alarm"] else CARD
+        bw = 3 if st["alarm"] else 2
+        round_rect(self, bw / 2 + 1, bw / 2 + 1, w - bw / 2 - 1, h - bw / 2 - 1, 9, fill=fill, outline=col, width=bw)
+        x = 13
+        right = w - 10
+        if self.tag:                                          # e.g. «15 bit» on the I2C precision ADC channels
+            t = self.create_text(right - 5, 15, anchor="ne", text=self.tag, font=(FONT, 8, "bold"), fill="#1864ab")
+            bx = self.bbox(t)
+            round_rect(self, bx[0] - 5, bx[1] - 2, bx[2] + 5, bx[3] + 2, 4, fill="#e7f5ff", outline="")
+            self.tag_raise(t)
+            right = bx[0] - 10
+        self.create_text(x, 16, anchor="w", text=self._fit(self.title, right - x, (FONT, 9)), font=(FONT, 9),
+                         fill=MUTED)
+        if st["pill"] is not None:                           # logic state
+            t = self.create_text(x + 12, 50, anchor="w", text=st["pill"], font=(FONT, 16, "bold"),
+                                 fill="#fff" if st["lit"] else col)
+            bx = self.bbox(t)
+            round_rect(self, bx[0] - 12, 32, bx[2] + 12, 68, 9, fill=col if st["lit"] else fill, outline=col, width=2)
+            self.tag_raise(t)
+        else:
+            t = self.create_text(x, 50, anchor="w", text=st["value"], font=(FONT, 21, "bold"), fill=col)
+            if st["unit"]:
+                self.create_text(self.bbox(t)[2] + 5, 55, anchor="w", text=st["unit"], font=(FONT, 11, "bold"),
+                                 fill=col)
+            if st["pct"] is not None:
+                round_rect(self, x, 76, w - 13, 81, 2, fill="#eceef2", outline="")
+                if st["pct"] > 0:
+                    round_rect(self, x, 76, x + max(5, (w - 13 - x) * st["pct"]), 81, 2, fill=col, outline="")
+        self.create_text(x, h - 17, anchor="w", text=self._fit(st["note"], w - 2 * x, (FONT, 8)), font=(FONT, 8),
+                         fill=st["note_color"])
+
+    def _fit(self, text: str, width: float, font) -> str:
+        """The text cut with «…» so it stays inside the card."""
+        t = self.create_text(-1000, -1000, text=text, font=font, anchor="w")
+        while text and self.bbox(t)[2] - self.bbox(t)[0] > width:
+            text = text[:-2] + "…" if len(text) > 2 else ""
+            self.itemconfigure(t, text=text)
+        self.delete(t)
+        return text
+
+
+class LinkCard(tk.Canvas):
+    """The link state as in EMELab: rounded card with a coloured outline and a thick coloured left edge."""
+
+    def __init__(self, master):
+        super().__init__(master, height=96, width=500, bg=BG, highlightthickness=0)
+        self.lines: list[tuple[str, str, tuple]] = []
+        self.head = ("", "", OFF)
+        self.color = OFF
+        self.bind("<Configure>", lambda e: self.draw())
+
+    def show(self, name: str, state: str, color: str, lines: list[tuple[str, str, tuple]]):
+        new = ((name, state, color), lines)
+        if new != (self.head, self.lines):
+            self.head, self.lines, self.color = (name, state, color), lines, color
+            self.draw()
+
+    def draw(self):
+        self.delete("all")
+        w = max(200, self.winfo_width())
+        h = 44 + 19 * len(self.lines)
+        self.configure(height=h + 4)
+        round_rect(self, 2, 2, w - 2, h, 9, fill=CARD, outline=self.color, width=2)
+        round_rect(self, 2, 2, 12, h, 6, fill=self.color, outline="")
+        self.create_rectangle(8, 3, 13, h - 1, fill=CARD, outline="")
+        name, state, col = self.head
+        t = self.create_text(22, 22, anchor="w", text=name, font=(FONT, 13, "bold"), fill=TEXT)
+        self.create_text(self.bbox(t)[2] + 8, 22, anchor="w", text=f"● {state}", font=(FONT, 12, "bold"), fill=col)
+        y = 46
+        for text, color, font in self.lines:
+            self.create_text(22, y, anchor="w", text=text, font=font, fill=color)
+            y += 19
+
+
 class Scrollable(tk.Frame):
     """A frame with a vertical scrollbar (for the long Settings page)."""
 
@@ -153,7 +318,7 @@ class App:
         if "graphs" not in self.cfg:
             self.cfg["graphs"] = default_graphs(self.cfg["board"])
         self.alarms_on: dict[int, bool] = {}
-        root.geometry("1400x860")
+        root.geometry("1600x900")
         root.minsize(900, 600)
         root.configure(bg=BG)
         self._style()
@@ -201,8 +366,7 @@ class App:
             s.theme_use("vista" if sys.platform == "win32" else "clam")
         except tk.TclError:
             pass
-        s.configure("TNotebook.Tab", padding=(14, 6), font=("Segoe UI", 11))
-        s.configure("H.TLabel", font=("Segoe UI", 15, "bold"), background=BG)
+        s.configure("H.TLabel", font=(FONT, 15, "bold"), background=BG, foreground=TEXT)
         s.configure("Muted.TLabel", foreground=MUTED, background=BG)
         s.configure("TCheckbutton", background=BG)
 
@@ -211,53 +375,81 @@ class App:
         for w in self.root.winfo_children():
             w.destroy()
         self._tiles_sig = None
-        top = tk.Frame(self.root, bg=BG)
-        top.pack(fill="x", padx=16, pady=(10, 0))
-        self.head = tk.Label(top, font=("Segoe UI", 18, "bold"), bg=BG, fg=TEXT)
-        self.head.pack(side="left")
-        tk.Label(top, text=f"  nanoHam Console · {T('misure in fibra ottica')} · {T('software progettato da Ivan IZ0JNY')}"
-                 f" · {T('versione')} {nanoham_pc.__version__}", font=("Segoe UI", 10), bg=BG, fg=MUTED) \
-            .pack(side="left", pady=(6, 0))
-        self.nb = ttk.Notebook(self.root)
-        self.nb.pack(fill="both", expand=True, padx=12, pady=10)
-        self.p_meas = tk.Frame(self.nb, bg=BG)
-        self.p_graph = tk.Frame(self.nb, bg=BG)
-        self.p_cfg = Scrollable(self.nb)
-        self.p_log = tk.Frame(self.nb, bg=BG)
-        for p, t in ((self.p_meas, "Misure"), (self.p_graph, "Grafici"), (self.p_cfg, "Configurazione"),
-                     (self.p_log, "Log")):
-            self.nb.add(p, text=T(t))
+        self._build_sidebar()
+        main = tk.Frame(self.root, bg=BG)
+        main.pack(side="left", fill="both", expand=True, padx=(28, 20), pady=(18, 10))
+        tk.Label(main, bg=BG, fg=MUTED, font=(FONT, 10), anchor="w",
+                 text=T("Le misure della NanoHam in fibra ottica o in Wi-Fi: tensioni, correnti, temperature, PTT e "
+                        "altri stati logici, e le due uscite.")).pack(fill="x", pady=(0, 10))
+        body = tk.Frame(main, bg=BG)
+        self.nb = TabBar(main, body)
+        self.nb.pack(fill="x")
+        body.pack(fill="both", expand=True, pady=(10, 0))
+        self.p_meas = tk.Frame(body, bg=BG)
+        self.p_graph = tk.Frame(body, bg=BG)
+        self.p_cfg = Scrollable(body)
+        self.p_log = tk.Frame(body, bg=BG)
+        for p, t, ic, col in ((self.p_meas, "Misure", "●", BAD), (self.p_graph, "Grafici", "∿", GROUP),
+                              (self.p_cfg, "Configurazione", "⚙", MUTED), (self.p_log, "Log", "▤", WARN)):
+            self.nb.add(p, T(t), ic, col)
         self._build_measures()
         self._build_graphs()
         self._fill_config()
         self._build_log()
         self._update_head()
 
+    def _build_sidebar(self):
+        """Left column as in EMELab: logo and name, who made it, the NanoHam read, version and language."""
+        sd = tk.Frame(self.root, bg=SIDE, width=280)
+        sd.pack(side="left", fill="y")
+        sd.pack_propagate(False)
+        top = tk.Frame(sd, bg=SIDE)
+        top.pack(fill="x", padx=20, pady=(34, 0))
+        logo = tk.Canvas(top, width=30, height=30, bg=SIDE, highlightthickness=0)
+        logo.pack(side="left")
+        logo.create_oval(1, 1, 29, 29, fill=ACCENT, outline="")
+        logo.create_text(15, 15, text="nH", fill="#fff", font=(FONT, 10, "bold"))
+        tk.Label(top, text="nanoHam Console", bg=SIDE, fg=TEXT, font=(FONT, 15, "bold")).pack(side="left", padx=(10, 0))
+        tk.Label(sd, text=T("Misure della NanoHam in fibra ottica e Wi-Fi"), bg=SIDE, fg=TEXT, font=(FONT, 12, "bold"),
+                 wraplength=240, justify="left", anchor="w").pack(fill="x", padx=20, pady=(22, 0))
+        tk.Label(sd, text=T("software progettato da Ivan IZ0JNY"), bg=SIDE, fg=MUTED, font=(FONT, 9), anchor="w") \
+            .pack(fill="x", padx=20, pady=(10, 0))
+        self.side_board = tk.Label(sd, bg=SIDE, fg=TEXT, font=(FONT, 11, "bold"), anchor="w")
+        self.side_board.pack(fill="x", padx=20, pady=(22, 0))
+        self.side_state = tk.Label(sd, bg=SIDE, fg=MUTED, font=(FONT, 10, "bold"), anchor="w")
+        self.side_state.pack(fill="x", padx=20, pady=(2, 0))
+        bottom = tk.Frame(sd, bg=SIDE)
+        bottom.pack(side="bottom", fill="x", padx=20, pady=20)
+        tk.Frame(bottom, bg="#dadde3", height=1).pack(fill="x", pady=(0, 14))
+        tk.Label(bottom, text=f"{T('Versione')} {nanoham_pc.__version__} · © Ivan De Cesaris IZ0JNY", bg=SIDE,
+                 fg=MUTED, font=(FONT, 9), anchor="w", wraplength=240, justify="left").pack(fill="x")
+        tk.Label(bottom, text=T("Lingua"), bg=SIDE, fg=TEXT, font=(FONT, 10), anchor="w").pack(fill="x", pady=(14, 2))
+        self.v_lang = tk.StringVar(value=i18n.LANGS[i18n.LANG])
+        cb = ttk.Combobox(bottom, textvariable=self.v_lang, values=list(i18n.LANGS.values()), state="readonly")
+        cb.pack(fill="x")
+        cb.bind("<<ComboboxSelected>>", self._set_lang)
+
     def _update_head(self):
-        self.head.configure(text=self.board.name)
+        self.side_board.configure(text=self.board.name)
 
     # ---------------------------------------------------------------- Misure
     def _build_measures(self):
         f = self.p_meas
-        tk.Label(f, text=T("Stato del link"), font=("Segoe UI", 14, "bold"), bg=BG, fg=TEXT) \
-            .pack(anchor="w", padx=10, pady=(10, 4))
-        self.link_frame = tk.Frame(f, bg=CARD, highlightthickness=3, highlightbackground=OFF)
-        self.link_frame.pack(anchor="w", padx=10, ipadx=10, ipady=4)
-        self.link_title = tk.Label(self.link_frame, font=("Segoe UI", 13, "bold"), bg=CARD, fg=TEXT)
-        self.link_title.pack(anchor="w")
-        self.link_port = tk.Label(self.link_frame, font=("Segoe UI", 9), bg=CARD, fg=MUTED)
-        self.link_port.pack(anchor="w")
-        self.link_info = tk.Label(self.link_frame, font=("Segoe UI", 9), bg=CARD, fg=TEXT, wraplength=520,
-                                  justify="left")
-        self.link_info.pack(anchor="w")
-        self.link_demo = tk.Label(self.link_frame, font=("Segoe UI", 9, "bold"), bg=CARD, fg=DEMO_COLOR)
-        self.link_demo.pack(anchor="w")
+        tk.Label(f, text=T("Stato del link"), font=(FONT, 17, "bold"), bg=BG, fg=TEXT) \
+            .pack(anchor="w", pady=(4, 8))
+        self.link_card = LinkCard(f)
+        self.link_card.pack(anchor="w")
+        gh = tk.Frame(f, bg=BG)
+        gh.pack(fill="x", pady=(18, 0))
+        self.group_name = tk.Label(gh, bg=BG, fg=TEXT, font=(FONT, 11, "bold"), anchor="w")
+        self.group_name.pack(fill="x")
+        tk.Frame(gh, bg=GROUP, height=3).pack(fill="x", pady=(2, 0))
         self.tiles_box = tk.Frame(f, bg=BG)
-        self.tiles_box.pack(fill="x", padx=10, pady=(12, 0))
+        self.tiles_box.pack(fill="x", pady=(8, 0))
         self.out_box = tk.Frame(f, bg=BG)
-        self.out_box.pack(fill="x", padx=10, pady=(12, 0))
-        self.meas_msg = tk.Label(f, bg=BG, fg=MUTED, font=("Segoe UI", 10))
-        self.meas_msg.pack(anchor="w", padx=10, pady=8)
+        self.out_box.pack(fill="x", pady=(14, 0))
+        self.meas_msg = tk.Label(f, bg=BG, fg=MUTED, font=(FONT, 10))
+        self.meas_msg.pack(anchor="w", pady=8)
         self.tiles, self.out_tiles = {}, {}
 
     def _make_tiles(self):
@@ -268,44 +460,32 @@ class App:
         per_row = int(self.cfg.get("per_row") or 8)
         self.tiles = {}
         for i, c in enumerate([c for c in b.channels if c.enabled]):
-            fr = tk.Frame(self.tiles_box, bg=CARD, highlightthickness=2, highlightbackground=OFF, width=160, height=104)
-            fr.grid(row=i // per_row, column=i % per_row, padx=4, pady=4, sticky="nsew")
-            fr.grid_propagate(False)
-            tk.Label(fr, text=f"CH{c.n} · {c.name}", font=("Segoe UI", 9), bg=CARD, fg=MUTED, anchor="w") \
-                .place(x=8, y=4, relwidth=0.92 if not c.tag else 0.62)
-            if c.tag:                                       # e.g. «15 bit» on the I2C precision ADC channels
-                tk.Label(fr, text=f" {c.tag} ", font=("Segoe UI", 8, "bold"), bg="#e7f5ff", fg="#1864ab") \
-                    .place(relx=1.0, x=-6, y=4, anchor="ne")
-            val = tk.Label(fr, font=("Segoe UI", 20, "bold"), bg=CARD, fg=OFF, anchor="w")
-            val.place(x=8, y=22)
-            bar = tk.Canvas(fr, height=6, bg="#e9ecef", highlightthickness=0)
-            bar.place(x=8, y=64, relwidth=0.9)
-            note = tk.Label(fr, font=("Segoe UI", 8), bg=CARD, fg=MUTED, anchor="w")
-            note.place(x=8, y=76, relwidth=0.92)
-            self.tiles[c.n] = (fr, val, bar, note, c)
+            t = Tile(self.tiles_box, f"CH{c.n} · {c.name}", c.tag)
+            t.grid(row=i // per_row, column=i % per_row, padx=(0, 14), pady=(0, 12), sticky="ew")
+            self.tiles[c.n] = (t, c)
         for k in range(per_row):
             self.tiles_box.grid_columnconfigure(k, weight=1, uniform="t")
         outs = [o for o in b.outputs if o.enabled]
         self.out_tiles = {}
         if outs:
-            tk.Label(self.out_box, text=T("Uscite"), font=("Segoe UI", 12, "bold"), bg=BG, fg=TEXT) \
-                .grid(row=0, column=0, sticky="w", columnspan=4, pady=(0, 4))
+            ncol = max(4, per_row // 2)                     # output tiles wider than the measurement ones
+            tk.Label(self.out_box, text=T("Uscite"), font=(FONT, 11, "bold"), bg=BG, fg=TEXT, anchor="w") \
+                .grid(row=0, column=0, sticky="ew", columnspan=ncol)
+            tk.Frame(self.out_box, bg=GROUP, height=3).grid(row=1, column=0, sticky="ew", columnspan=ncol,
+                                                             pady=(2, 8))
             for i, o in enumerate(outs):
-                fr = tk.Frame(self.out_box, bg=CARD, highlightthickness=2, highlightbackground=OFF, width=210,
-                              height=118)
-                fr.grid(row=1, column=i, padx=4, pady=4, sticky="nw")
-                fr.grid_propagate(False)
-                tk.Label(fr, text=o.name, font=("Segoe UI", 9), bg=CARD, fg=MUTED, anchor="w") \
-                    .place(x=8, y=4, relwidth=0.92)
-                val = tk.Label(fr, font=("Segoe UI", 16, "bold"), bg=CARD, fg=OFF, padx=10)
-                val.place(x=8, y=24)
-                note = tk.Label(fr, font=("Segoe UI", 8), bg=CARD, fg=MUTED, anchor="w")
-                note.place(x=8, y=60, relwidth=0.92)
-                ttk.Button(fr, text=o.on_text, command=lambda n=o.n: self.set_output(n, True)) \
-                    .place(x=8, y=82, width=92)
-                ttk.Button(fr, text=o.off_text, command=lambda n=o.n: self.set_output(n, False)) \
-                    .place(x=106, y=82, width=92)
-                self.out_tiles[o.n] = (fr, val, note, o)
+                box = tk.Frame(self.out_box, bg=BG)
+                box.grid(row=2, column=i, padx=(0, 14), sticky="ew")
+                t = Tile(box, o.name)
+                t.pack(fill="x")
+                bb = tk.Frame(box, bg=BG)
+                bb.pack(fill="x", pady=(6, 0))
+                Btn(bb, o.on_text, lambda n=o.n: self.set_output(n, True)).pack(side="left", expand=True, fill="x")
+                Btn(bb, o.off_text, lambda n=o.n: self.set_output(n, False)).pack(side="left", expand=True, fill="x",
+                                                                                  padx=(6, 0))
+                self.out_tiles[o.n] = (t, o)
+            for k in range(ncol):
+                self.out_box.grid_columnconfigure(k, weight=1, uniform="t")
 
     def set_output(self, n: int, on: bool):
         rd = self.rd()
@@ -322,16 +502,17 @@ class App:
             info += f": {rd.error} · {T('riprovo ogni 2 s')}"
         elif rd is not None and stt == "LINK":
             info = f"{rd.lines_per_s(now):.0f} {T('righe/s')} · {rd.lines_ok} ok · {rd.lines_bad} {T('scartate')}"
-        self.link_frame.configure(highlightbackground=color)
-        self.link_title.configure(text=f"{b.name}   ● {T(stt)}", fg=color)
-        self.link_port.configure(text=(f"Wi-Fi · {b.link_label or '—'}" if b.wifi else
-                                       f"{T('Fibra ottica')} · {b.port or '—'}" + (f" · {b.baud} baud" if b.configured else "")))
+        lines = [((f"Wi-Fi · {b.link_label or '—'}" if b.wifi else f"{T('Fibra ottica')} · {b.port or '—'}"),
+                  MUTED, (FONT, 9)), (info, TEXT, (FONT, 9))]
         w = rd.wifi() if rd is not None and stt == "LINK" else None
         if w and w["mode"] != "FIBER":
-            info += f"\nWi-Fi NanoHam: {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}" + \
-                    (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else "")
-        self.link_info.configure(text=info)
-        self.link_demo.configure(text=T("DEMO: dati simulati, non sono misure vere") if b.demo and b.enabled else "")
+            lines.append((f"Wi-Fi NanoHam: {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}" +
+                          (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else ""), MUTED, (FONT, 9)))
+        if b.demo and b.enabled:
+            lines.append(("⚠ " + T("DEMO: dati simulati, non sono misure vere"), DEMO_COLOR, (FONT, 9, "bold")))
+        self.link_card.show(b.name, T(stt), color, lines)
+        self.side_state.configure(text=f"● {T(stt)}", fg=color)
+        self.group_name.configure(text=b.name)
         sig = (tuple((c.n, c.name, c.enabled, c.tag) for c in b.channels),
                tuple((o.n, o.name, o.on_text, o.off_text, o.enabled) for o in b.outputs), self.cfg.get("per_row"))
         if sig != self._tiles_sig:
@@ -340,50 +521,39 @@ class App:
         self.meas_msg.configure(text="" if rd else T("La NanoHam non viene letta: scegli la porta COM in Configurazione "
                                                      "(«DEMO» simula una NanoHam per provare il programma)."))
         alarms, new_alarms = [], []
-        for n, (fr, val, bar, note, c) in self.tiles.items():
+        for n, (tile, c) in self.tiles.items():
             r = rd.raw(c.n, now) if rd else None
             v = None if r is None else c.value(r)
             a = link.alarm_of(c, v) if rd else None
             col = OFF if v is None else (BAD if a else (DEMO_COLOR if b.demo else OK))
-            tint = ALARM_BG if a else CARD
-            fr.configure(highlightbackground=col, bg=tint, highlightthickness=4 if a else 2)
-            for w in fr.winfo_children():
-                if isinstance(w, tk.Label) and w.cget("bg") != "#e7f5ff":
-                    w.configure(bg=tint)
             if c.logic:
                 lit = v is not None and v >= 0.5
-                val.configure(text=f" {c.fmt(v)} ", fg="#fff" if lit else col, bg=col if lit else tint,
-                              font=("Segoe UI", 16, "bold"))
-                bar.place_forget()
                 txt = (f"{T('ALLARME')}: {a}") if a else (
                     f"{T('allarme se')} " + (c.on_text if c.alarm_state == "ON" else c.off_text)
                     if c.alarm_state else T("nessun allarme"))
+                tile.show(pill=c.fmt(v), lit=lit, color=col, alarm=bool(a), note=txt, note_color=BAD if a else MUTED)
             else:
-                val.configure(text=f"{c.fmt(v)} {c.unit}", fg=col, bg=tint)
-                pct = 0 if v is None or not c.full_scale else max(0.0, min(1.0, v / c.full_scale))
-                bar.delete("all")
-                bar.create_rectangle(0, 0, max(1, bar.winfo_width()) * pct, 6, fill=col, width=0)
+                pct = 0.0 if v is None or not c.full_scale else max(0.0, min(1.0, v / c.full_scale))
                 lim = " · ".join(x for x in ((f"min {c.fmt(c.alarm_min)}" if c.alarm_min is not None else ""),
                                              (f"max {c.fmt(c.alarm_max)}" if c.alarm_max is not None else "")) if x)
                 txt = (f"{T('ALLARME')}: {a}") if a else (lim or T("nessuna soglia"))
-            note.configure(text=txt, fg=BAD if a else MUTED)
+                tile.show(value=c.fmt(v), unit=c.unit if v is not None else "", pct=pct, color=col, alarm=bool(a),
+                          note=txt, note_color=BAD if a else MUTED)
             if a and not self.alarms_on.get(n):
                 new_alarms.append(f"CH{c.n} · {c.name}: {a}")
             self.alarms_on[n] = bool(a)
             if a:
                 alarms.append(f"{c.name}: {a}")
-        for n, (fr, val, note, o) in self.out_tiles.items():
+        for n, (tile, o) in self.out_tiles.items():
             s = rd.raw(o.state_ch, now, stale_s=3.0) if rd else None
             if s is None:
-                fr.configure(highlightbackground=OFF)
-                val.configure(text="?", fg=OFF, bg=CARD)
-                note.configure(text=f"GPIO {3 + o.n} · {T('nessuna conferma')} (CH{o.state_ch})")
+                tile.show(pill="?", lit=False, color=OFF,
+                          note=f"GPIO {3 + o.n} · {T('nessuna conferma')} (CH{o.state_ch})")
             else:
                 lit = s >= 0.5
                 col = (DEMO_COLOR if b.demo else OK) if lit else OFF
-                fr.configure(highlightbackground=col)
-                val.configure(text=o.on_text if lit else o.off_text, fg="#fff" if lit else col, bg=col if lit else CARD)
-                note.configure(text=f"GPIO {3 + o.n} · {T('confermato dalla NanoHam')}")
+                tile.show(pill=o.on_text if lit else o.off_text, lit=lit, color=col,
+                          note=f"GPIO {3 + o.n} · {T('confermato dalla NanoHam')}")
         if new_alarms:
             self.root.bell()
             if self.cfg.get("alarm_popup", True):
@@ -401,12 +571,12 @@ class App:
             w.configure(bg=ALARM_BG)
             w.attributes("-topmost", True)
             w.resizable(False, False)
-            tk.Label(w, text=f"⚠  {T('ALLARME')}  ⚠", font=("Segoe UI", 18, "bold"), bg=BAD, fg="#fff") \
+            tk.Label(w, text=f"⚠  {T('ALLARME')}  ⚠", font=(FONT, 18, "bold"), bg=BAD, fg="#fff") \
                 .pack(fill="x", ipady=6)
-            self._popup_list = tk.Label(w, font=("Segoe UI", 12), bg=ALARM_BG, fg=TEXT, justify="left")
+            self._popup_list = tk.Label(w, font=(FONT, 12), bg=ALARM_BG, fg=TEXT, justify="left")
             self._popup_list.pack(padx=20, pady=12, anchor="w")
             self._popup_lines = []
-            ttk.Button(w, text="OK", command=w.destroy).pack(pady=(0, 12))
+            Btn(w, "OK", w.destroy, primary=True).pack(pady=(0, 12))
             w.update_idletasks()
             x = self.root.winfo_rootx() + self.root.winfo_width() // 2 - w.winfo_reqwidth() // 2
             y = self.root.winfo_rooty() + 120
@@ -455,7 +625,7 @@ class App:
         rd = self.rd()
         W = max(400, cv.winfo_width())
         if rd is None or not self.cfg["graphs"]:
-            cv.create_text(20, 20, anchor="nw", fill=MUTED, font=("Segoe UI", 11),
+            cv.create_text(20, 20, anchor="nw", fill=MUTED, font=(FONT, 11),
                            text=T("Nessun grafico: la NanoHam non viene letta.") if rd is None
                            else T("Nessun grafico: aggiungilo in Configurazione."))
             return
@@ -474,10 +644,10 @@ class App:
         cv.configure(scrollregion=(0, 0, W, y0 + row_h + 10))
 
     def _draw_one(self, cv, x, y, w, h, g, b, rd, minutes, now):
-        cv.create_rectangle(x, y, x + w, y + h, outline="#dee2e6", fill="#fff")
+        round_rect(cv, x, y, x + w, y + h, 9, outline=LINE, fill="#fff", width=1)
         title = g.get("title") or ""
         cv.create_text(x + 10, y + 8, anchor="nw", text=T(title) if title in ("stati", "valore") else title,
-                       font=("Segoe UI", 11, "bold"), fill=TEXT)
+                       font=(FONT, 11, "bold"), fill=TEXT)
         L, R, T_, B = x + 56, x + w - 12, y + 34, y + h - 44
         t0 = now - minutes * 60
         series, lo, hi, logic, min_span = [], None, None, False, 0.0
@@ -508,12 +678,12 @@ class App:
             fmt = "{:.0f}"
         for v in ticks:                                      # grid and labels
             cv.create_line(L, Y(v), R, Y(v), fill="#f1f3f5")
-            cv.create_text(L - 4, Y(v), anchor="e", text=fmt.format(v), font=("Segoe UI", 8), fill=MUTED)
+            cv.create_text(L - 4, Y(v), anchor="e", text=fmt.format(v), font=(FONT, 8), fill=MUTED)
         for k in range(5):
             t = t0 + (now - t0) * k / 4
             cv.create_text(X(t), B + 4, anchor="nw" if k == 0 else ("ne" if k == 4 else "n"),
-                           text=time.strftime("%H:%M:%S", time.gmtime(t)), font=("Segoe UI", 8), fill=MUTED)
-        cv.create_rectangle(L, T_, R, B, outline="#ced4da")
+                           text=time.strftime("%H:%M:%S", time.gmtime(t)), font=(FONT, 8), fill=MUTED)
+        cv.create_line(L, B, R, B, fill="#ced4da")
         nlog = sum(1 for c, _, _ in series if c.logic)
         klog = 0
         for c, pts, color in series:
@@ -539,7 +709,7 @@ class App:
             if lx > x + 12 and lx + 20 + 7 * len(label) > x + w:
                 lx, ly = x + 12, ly + 14                     # legend on a second line
             cv.create_line(lx, ly, lx + 16, ly, fill=color if pts else "#ced4da", width=3)
-            tid = cv.create_text(lx + 20, ly, anchor="w", text=label, font=("Segoe UI", 8),
+            tid = cv.create_text(lx + 20, ly, anchor="w", text=label, font=(FONT, 8),
                                  fill=TEXT if pts else MUTED)
             lx = cv.bbox(tid)[2] + 14
 
@@ -551,20 +721,11 @@ class App:
         b = self.board
         pad = dict(sticky="w", padx=10)
 
-        # language + NanoHam
-        row = tk.Frame(f, bg=BG)
-        row.grid(row=0, column=0, pady=(10, 4), **pad)
-        tk.Label(row, text=T("Lingua"), bg=BG).pack(side="left")
-        self.v_lang = tk.StringVar(value=i18n.LANGS[i18n.LANG])
-        cb = ttk.Combobox(row, textvariable=self.v_lang, values=list(i18n.LANGS.values()), width=10, state="readonly")
-        cb.pack(side="left", padx=6)
-        cb.bind("<<ComboboxSelected>>", self._set_lang)
-
-        ttk.Label(f, text="NanoHam", style="H.TLabel").grid(row=1, column=0, pady=(10, 2), **pad)
-        ttk.Label(f, style="Muted.TLabel", wraplength=1150, justify="left",
+        ttk.Label(f, text="NanoHam", style="H.TLabel").grid(row=1, column=0, pady=(4, 2), **pad)
+        ttk.Label(f, style="Muted.TLabel", wraplength=980, justify="left",
                   text=T("NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. "
                          "Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). "
-                         "Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il "
+                         "Protocollo: righe «CH<n>,<valore>» a 115200 baud, sempre: non c'è niente da impostare. Il programma manda alla NanoHam solo il "
                          "comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.")).grid(row=2, column=0, **pad)
         box3 = tk.Frame(f, bg=BG)
         box3.grid(row=3, column=0, pady=8, **pad)
@@ -587,11 +748,7 @@ class App:
         self.cb_port = ttk.Combobox(row, textvariable=self.v_port, width=36, state="readonly")
         self.cb_port.pack(side="left", padx=4)
         self._refresh_ports()
-        ttk.Button(row, text=T("Aggiorna"), command=self._refresh_ports).pack(side="left", padx=(0, 16))
-        tk.Label(row, text="Baud", bg=BG).pack(side="left")
-        self.v_baud = tk.StringVar(value=str(b.baud))
-        ttk.Combobox(row, textvariable=self.v_baud, values=[str(x) for x in BAUDS], width=8, state="readonly") \
-            .pack(side="left", padx=(4, 16))
+        Btn(row, T("Aggiorna"), self._refresh_ports).pack(side="left", padx=(0, 16))
         row = tk.Frame(box3, bg=BG)
         row.pack(anchor="w", pady=(6, 0))
         tk.Label(row, text=T("Wi-Fi: indirizzo della NanoHam"), bg=BG).pack(side="left")
@@ -605,9 +762,9 @@ class App:
         # the NanoHam's own Wi-Fi
         wf = tk.Frame(box3, bg=CARD, highlightthickness=1, highlightbackground="#dee2e6")
         wf.pack(anchor="w", pady=(12, 0), ipadx=8, ipady=6)
-        tk.Label(wf, text=T("Wi-Fi della NanoHam"), font=("Segoe UI", 11, "bold"), bg=CARD, fg=TEXT) \
+        tk.Label(wf, text=T("Wi-Fi della NanoHam"), font=(FONT, 11, "bold"), bg=CARD, fg=TEXT) \
             .grid(row=0, column=0, columnspan=8, sticky="w", padx=6)
-        self.wifi_state = tk.Label(wf, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.wifi_state = tk.Label(wf, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
         self.wifi_state.grid(row=1, column=0, columnspan=8, sticky="w", padx=6, pady=(0, 6))
         self._mode_map = {T("Solo fibra"): "FIBER", T("Solo Wi-Fi"): "WIFI", T("Fibra e Wi-Fi"): "BOTH"}
         self.v_wmode = tk.StringVar(value=T("Fibra e Wi-Fi"))
@@ -617,13 +774,13 @@ class App:
                                       (T("Rete (SSID)"), ttk.Entry(wf, textvariable=self.v_ssid, width=20)),
                                       (T("Password"), ttk.Entry(wf, textvariable=self.v_pass, width=20, show="•")),
                                       (T("Nome in rete"), ttk.Entry(wf, textvariable=self.v_wname, width=14)))):
-            tk.Label(wf, text=lab, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=2, column=j, sticky="w", padx=6)
+            tk.Label(wf, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=2, column=j, sticky="w", padx=6)
             w.grid(row=3, column=j, sticky="w", padx=6)
-        self.wifi_btn = ttk.Button(wf, text=T("Manda alla NanoHam"), command=self._send_wifi)
+        self.wifi_btn = Btn(wf, T("Manda alla NanoHam"), self._send_wifi, primary=True)
         self.wifi_btn.grid(row=3, column=4, padx=6)
-        self.wifi_msg = tk.Label(wf, bg=CARD, fg=OK, font=("Segoe UI", 9))
+        self.wifi_msg = tk.Label(wf, bg=CARD, fg=OK, font=(FONT, 9))
         self.wifi_msg.grid(row=3, column=5, sticky="w", padx=6)
-        tk.Label(wf, bg=CARD, fg=MUTED, font=("Segoe UI", 9), wraplength=1050, justify="left",
+        tk.Label(wf, bg=CARD, fg=MUTED, font=(FONT, 9), wraplength=980, justify="left",
                  text=T("Si manda dalla fibra (o dal Wi-Fi, ma cambiando rete il collegamento cade). La NanoHam lo "
                         "salva e si collega da sola; il nome in rete diventa <nome>.local. Password vuota = resta "
                         "quella salvata. «Solo Wi-Fi»: la fibra smette di trasmettere (accetta ancora i comandi). "
@@ -633,7 +790,7 @@ class App:
 
         # channels
         ttk.Label(f, text=T("Canali"), style="H.TLabel").grid(row=4, column=0, pady=(14, 2), **pad)
-        ttk.Label(f, style="Muted.TLabel", wraplength=1150, justify="left",
+        ttk.Label(f, style="Muted.TLabel", wraplength=980, justify="left",
                   text=T("Per ogni canale: il numero CH che manda la NanoHam, il nome della misura e la sua unità. "
                          "Valore mostrato = valore ricevuto × rapporto + offset: con un partitore 1:10 davanti "
                          "all'ingresso metti rapporto 10. Soglie vuote = spente. Tipo «logic»: ricevuto ≥ 0,5 = ON, "
@@ -644,9 +801,9 @@ class App:
         self._fill_channels()
         btn = tk.Frame(f, bg=BG)
         btn.grid(row=7, column=0, pady=4, **pad)
-        ttk.Button(btn, text=T("Salva"), command=self._save_board).pack(side="left")
-        ttk.Button(btn, text=T("Aggiungi canale"), command=self._add_ch).pack(side="left", padx=6)
-        ttk.Button(btn, text=T("Canali NanoHam"), command=self._reset_ch).pack(side="left")
+        Btn(btn, T("Salva"), self._save_board, primary=True).pack(side="left")
+        Btn(btn, T("Aggiungi canale"), self._add_ch).pack(side="left", padx=6)
+        Btn(btn, T("Canali NanoHam"), self._reset_ch).pack(side="left")
         tk.Label(btn, text="   " + T("Tessere per riga"), bg=BG).pack(side="left")
         self.v_per_row = tk.StringVar(value=str(self.cfg.get("per_row") or 8))
         ttk.Combobox(btn, textvariable=self.v_per_row, values=["2", "3", "4", "5", "6", "7", "8", "10"], width=4,
@@ -658,7 +815,7 @@ class App:
 
         # outputs
         ttk.Label(f, text=T("Uscite"), style="H.TLabel").grid(row=8, column=0, pady=(18, 2), **pad)
-        ttk.Label(f, style="Muted.TLabel", wraplength=1150, justify="left",
+        ttk.Label(f, style="Muted.TLabel", wraplength=980, justify="left",
                   text=T("OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = acceso, spente all'accensione della NanoHam). Il PC "
                          "manda «OUT<n>,<0|1>» nella fibra; la NanoHam conferma lo stato in CH21 / CH22.")) \
             .grid(row=9, column=0, **pad)
@@ -676,7 +833,7 @@ class App:
             ttk.Entry(of, textvariable=vs[2], width=12).grid(row=i + 1, column=3, padx=4)
             ttk.Checkbutton(of, variable=vs[3]).grid(row=i + 1, column=4, padx=4)
             self.out_vars.append((o.n, vs))
-        ttk.Button(f, text=T("Salva uscite"), command=self._save_outputs).grid(row=11, column=0, pady=4, **pad)
+        Btn(f, T("Salva uscite"), self._save_outputs, primary=True).grid(row=11, column=0, pady=4, **pad)
 
         # graphs
         ttk.Label(f, text=T("Grafici"), style="H.TLabel").grid(row=12, column=0, pady=(18, 2), **pad)
@@ -688,9 +845,9 @@ class App:
         self._fill_graph_editor()
         gb = tk.Frame(f, bg=BG)
         gb.grid(row=15, column=0, pady=(4, 24), **pad)
-        ttk.Button(gb, text=T("Salva grafici"), command=self._save_graphs).pack(side="left")
-        ttk.Button(gb, text=T("Aggiungi grafico"), command=self._add_graph).pack(side="left", padx=6)
-        ttk.Button(gb, text=T("Grafici predefiniti"), command=self._reset_graphs).pack(side="left")
+        Btn(gb, T("Salva grafici"), self._save_graphs, primary=True).pack(side="left")
+        Btn(gb, T("Aggiungi grafico"), self._add_graph).pack(side="left", padx=6)
+        Btn(gb, T("Grafici predefiniti"), self._reset_graphs).pack(side="left")
         self.g_msg = tk.Label(gb, bg=BG, fg=OK)
         self.g_msg.pack(side="left", padx=10)
 
@@ -721,7 +878,7 @@ class App:
         for w in box.winfo_children():
             w.destroy()
         for j, (k, h, _) in enumerate(CH_FIELDS):
-            tk.Label(box, text=T(h), bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=j, sticky="w", padx=2)
+            tk.Label(box, text=T(h), bg=BG, fg=MUTED, font=(FONT, 9)).grid(row=0, column=j, sticky="w", padx=2)
         self.ch_vars = []
         for i, c in enumerate(self.chans_edit):
             vs = {}
@@ -743,7 +900,7 @@ class App:
                     v = tk.StringVar(value=cell_text(c, k))
                     ttk.Entry(box, textvariable=v, width=w).grid(row=i + 1, column=j, padx=2, pady=1)
                 vs[k] = v
-            ttk.Button(box, text=T("Togli"), width=8, command=lambda i=i: self._del_ch(i)) \
+            Btn(box, T("Togli"), lambda i=i: self._del_ch(i)) \
                 .grid(row=i + 1, column=len(CH_FIELDS), padx=4)
             self.ch_vars.append(vs)
 
@@ -812,7 +969,7 @@ class App:
             messagebox.showwarning("nanoHam Console", f"{T('Porta TCP')}: {T('non è un numero')}")
             return
         new = link.Board(name=self.v_name.get().strip() or "NanoHam", port=self._port_map.get(self.v_port.get(), ""),
-                         baud=int(self.v_baud.get()), enabled=self.v_en.get(), channels=chans, outputs=old.outputs,
+                         baud=link.BAUD, enabled=self.v_en.get(), channels=chans, outputs=old.outputs,
                          source=self._src_map.get(self.v_src.get(), "fiber"),
                          host=self.v_host.get().strip() or link.WIFI_HOST, tcp_port=tcp)
         if self.cfg["graphs"] == default_graphs(old):
@@ -853,7 +1010,7 @@ class App:
             tk.Label(top, text=T("Altezza"), bg=BG).pack(side="left", padx=(10, 0))
             vh = tk.StringVar(value=str(g["height"]))
             ttk.Spinbox(top, textvariable=vh, from_=120, to=1200, increment=20, width=6).pack(side="left", padx=4)
-            ttk.Button(top, text=T("Togli"), width=8, command=lambda i=i: self._del_graph(i)).pack(side="left", padx=10)
+            Btn(top, T("Togli"), lambda i=i: self._del_graph(i)).pack(side="left", padx=10)
             ticks = tk.Frame(fr, bg=BG)
             ticks.pack(anchor="w", padx=6, pady=(0, 4))
             vch = {}
@@ -910,14 +1067,14 @@ class App:
         tk.Label(row, text="   " + T("Cartella"), bg=BG).pack(side="left")
         self.v_log_dir = tk.StringVar(value=self.cfg["log_dir"])
         ttk.Entry(row, textvariable=self.v_log_dir, width=60).pack(side="left", padx=4)
-        ttk.Button(row, text="…", width=3, command=self._pick_dir).pack(side="left")
+        Btn(row, "…", self._pick_dir).pack(side="left")
         tk.Label(row, text="   " + T("Ogni (s)"), bg=BG).pack(side="left")
         self.v_log_every = tk.StringVar(value=f"{self.cfg['log_every_s']:g}")
         ttk.Spinbox(row, textvariable=self.v_log_every, from_=0.1, to=3600, increment=0.5, width=6) \
             .pack(side="left", padx=4)
-        ttk.Button(row, text=T("Salva"), command=self._save_log).pack(side="left", padx=8)
-        ttk.Button(row, text=T("Apri cartella"), command=self._open_dir).pack(side="left")
-        self.log_status = tk.Label(f, bg=BG, fg=MUTED, font=("Segoe UI", 10))
+        Btn(row, T("Salva"), self._save_log, primary=True).pack(side="left", padx=8)
+        Btn(row, T("Apri cartella"), self._open_dir).pack(side="left")
+        self.log_status = tk.Label(f, bg=BG, fg=MUTED, font=(FONT, 10))
         self.log_status.pack(anchor="w", padx=10)
 
     def _pick_dir(self):
