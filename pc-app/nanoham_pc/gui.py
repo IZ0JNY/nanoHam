@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, ttk
 
 import nanoham_pc
 from nanoham_pc import i18n, link, settings
@@ -39,7 +39,7 @@ CH_FIELDS = [("n", "CH", 4), ("name", "Nome", 18), ("kind", "Tipo", 7), ("unit",
              ("scale", "Rapporto", 8), ("offset", "Offset", 7), ("decimals", "Decimali", 4),
              ("full_scale", "Fondo scala", 7), ("alarm_min", "Allarme sotto", 7), ("alarm_max", "Allarme sopra", 7),
              ("alarm_nodata", "Allarme NO DATA", 0), ("on_text", "Testo ON", 6), ("off_text", "Testo OFF", 6),
-             ("alarm_state", "Allarme se", 5), ("enabled", "Attivo", 0)]
+             ("alarm_state", "Allarme se", 5), ("enabled", "Attivo", 0), ("color", "Colore", 0)]
 CHECKS = ("alarm_nodata", "enabled")
 COMBOS = {"kind": ["analog", "logic"], "alarm_state": ["", "ON", "OFF"]}
 
@@ -436,7 +436,7 @@ class App:
             logic = logic or c.logic
             if not c.logic:                                  # a steady value spans at least 20 last digits
                 min_span = max(min_span, 20 * 10 ** -max(0, int(c.decimals)))
-            series.append((c, pts, PALETTE[k % len(PALETTE)]))
+            series.append((c, pts, c.color or PALETTE[k % len(PALETTE)]))
             for _, v in pts:
                 lo = v if lo is None or v < lo else lo
                 hi = v if hi is None or v > hi else hi
@@ -577,8 +577,8 @@ class App:
 
         # graphs
         ttk.Label(f, text=T("Grafici"), style="H.TLabel").grid(row=12, column=0, pady=(18, 2), **pad)
-        ttk.Label(f, style="Muted.TLabel", text=T("Spunta i canali di ogni grafico. Unità diverse nello stesso grafico "
-                                                  "vanno sull'asse di destra.")).grid(row=13, column=0, **pad)
+        ttk.Label(f, style="Muted.TLabel", text=T("Spunta i canali di ogni grafico. Il colore di ogni linea si sceglie "
+                                                  "nella colonna Colore dei canali.")).grid(row=13, column=0, **pad)
         self.g_box = tk.Frame(f, bg=BG)
         self.g_box.grid(row=14, column=0, pady=4, **pad)
         self.graphs_edit = [dict(g, series=list(g["series"])) for g in self.cfg["graphs"]]
@@ -626,6 +626,12 @@ class App:
                 if k in CHECKS:
                     v = tk.BooleanVar(value=getattr(c, k))
                     ttk.Checkbutton(box, variable=v).grid(row=i + 1, column=j, padx=2)
+                elif k == "color":
+                    v = tk.StringVar(value=c.color)
+                    b = tk.Button(box, width=4, relief="groove", bg=c.color or "#f1f3f5",
+                                  text="" if c.color else "auto")
+                    b.configure(command=lambda v=v, b=b, n=c.n: self._pick_color(v, b, n))
+                    b.grid(row=i + 1, column=j, padx=2)
                 elif k in COMBOS:
                     v = tk.StringVar(value=getattr(c, k))
                     ttk.Combobox(box, textvariable=v, values=COMBOS[k], width=w, state="readonly") \
@@ -638,6 +644,12 @@ class App:
                 .grid(row=i + 1, column=len(CH_FIELDS), padx=4)
             self.ch_vars.append(vs)
 
+    def _pick_color(self, v: tk.StringVar, b: tk.Button, n: int):
+        """Colour of a channel's line; Cancel puts it back to automatic."""
+        rgb, hx = colorchooser.askcolor(color=v.get() or None, title=f"CH{n} · {T('Colore')}")
+        v.set(hx or "")
+        b.configure(bg=hx or "#f1f3f5", text="" if hx else "auto")
+
     def _read_channels(self) -> list[link.Channel] | None:
         """The channels as typed in the fields; None (with a message) if a field is wrong."""
         out = []
@@ -645,6 +657,9 @@ class App:
             d = link.Channel(**vars(c))
             for k, v in vs.items():
                 val = v.get()
+                if k == "color":
+                    d.color = val
+                    continue
                 err = set_cell(d, k, ("sì" if val else "no") if k in CHECKS else val)
                 if err:
                     messagebox.showwarning("NanoHam PC", f"CH{c.n} · {T(dict((a, b) for a, b, _ in CH_FIELDS)[k])}: {err}")
@@ -847,9 +862,20 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
+    log = settings.config_dir() / "error.log"
+
+    def report(*exc):                                         # pythonw has no console: errors go to error.log
+        import traceback
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "".join(traceback.format_exception(*exc)) + "\n")
     root = tk.Tk()
-    App(root)
-    root.mainloop()
+    root.report_callback_exception = report
+    try:
+        App(root)
+        root.mainloop()
+    except Exception:
+        report(*sys.exc_info())
+        raise
 
 
 if __name__ == "__main__":

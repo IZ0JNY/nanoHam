@@ -55,7 +55,7 @@ EN = {
     "CH": "CH", "Nome": "Name", "Tipo": "Type", "Unità": "Unit", "Rapporto": "Ratio", "Offset": "Offset",
     "Decimali": "Decimals", "Fondo scala": "Full scale", "Allarme sotto": "Alarm below", "Allarme sopra": "Alarm above",
     "Allarme NO DATA": "NO DATA alarm", "Testo ON": "ON text", "Testo OFF": "OFF text", "Allarme se": "Alarm if",
-    "Attivo": "Active",
+    "Attivo": "Active", "Colore": "Colour",
     "Salva": "Save", "Aggiungi canale": "Add channel", "Canali NanoHam": "NanoHam channels",
     "Tessere per riga": "Tiles per row",
     "Rimettere i canali predefiniti della NanoHam?": "Put back the default NanoHam channels?",
@@ -64,8 +64,8 @@ EN = {
     "OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = acceso, spente all'accensione della NanoHam). Il PC manda «OUT<n>,<0|1>» nella fibra; la NanoHam conferma lo stato in CH21 / CH22.":
         "OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = on, off when the NanoHam powers up). The PC sends «OUT<n>,<0|1>» over the fiber; the NanoHam confirms the state in CH21 / CH22.",
     "Testo acceso": "On text", "Testo spento": "Off text", "Mostra": "Show", "Salva uscite": "Save outputs",
-    "Spunta i canali di ogni grafico. Unità diverse nello stesso grafico vanno sull'asse di destra.":
-        "Tick the channels of each chart. Different units in the same chart go on the right axis.",
+    "Spunta i canali di ogni grafico. Il colore di ogni linea si sceglie nella colonna Colore dei canali.":
+        "Tick the channels of each chart. The colour of each line is chosen in the Colour column of the channels.",
     "Titolo": "Title", "Altezza": "Height", "Aggiungi grafico": "Add chart", "Grafici predefiniti": "Default charts",
     "Salva grafici": "Save charts", "Togli": "Remove", "Grafico": "Chart",
     "Rapporto: deve essere un numero": "Ratio: must be a number",

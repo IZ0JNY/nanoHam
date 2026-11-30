@@ -69,6 +69,7 @@ class Channel:
     on_text: str = "ON"                    # logic: words for the two states
     off_text: str = "OFF"
     alarm_state: str = ""                  # logic: "ON" / "OFF" = alarm in that state, "" = no alarm
+    color: str = ""                        # line colour in the charts, «#rrggbb»; "" = automatic
 
     @property
     def logic(self) -> bool:
