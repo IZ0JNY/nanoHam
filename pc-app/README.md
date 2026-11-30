@@ -57,7 +57,10 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
 
 - **Misure**: stato del link (LINK verde quando la fibra è collegata e arrivano dati; NO DATA / ERRORE / NO PORTA), una tessera per canale con valore,
   barra e soglie, e le due uscite con i pulsanti per accenderle e spegnerle. Bordo rosso e avviso quando
-  un canale esce dalle soglie o resta senza dati (anche nel titolo della finestra, con un bip).
+  un canale esce dalle soglie o resta senza dati: la tessera diventa rossa, suona un bip, il titolo della
+  finestra mostra l'allarme e compare una finestra di avviso in primo piano (si spegne in Configurazione con
+  «Finestra di allarme»). Le soglie sono «Allarme sotto» / «Allarme sopra» di ogni canale. Le misure degli ADC
+  di precisione I2C (DFR1184) hanno l'etichetta «15 bit»; l'etichetta di ogni canale si cambia in Configurazione.
 - **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
   cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
 - **Configurazione**: lingua (italiano / inglese), nome della NanoHam, porta COM, baud; per ogni canale

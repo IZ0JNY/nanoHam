@@ -24,6 +24,7 @@ from nanoham_pc.i18n import T
 OK, WARN, BAD, OFF = "#2f9e44", "#f08c00", "#e03131", "#868e96"
 DEMO_COLOR = "#e8590c"            # as in EMELab: values that are not real measurements
 BG, CARD, TEXT, MUTED = "#ffffff", "#ffffff", "#212529", "#6c757d"
+ALARM_BG = "#ffe3e3"              # tile background while its measurement is in alarm
 LINK_COLOR = {"LINK": OK, "NO DATA": WARN, "ERRORE": BAD, "NO PORTA": OFF, "SPENTA": OFF}
 LINK_TEXT = {"LINK": "dati in arrivo dalla fibra",
              "NO DATA": "porta aperta ma nessun dato da più di 1 s: controlla fibra, moduli TEL0153 e NanoHam",
@@ -39,7 +40,8 @@ CH_FIELDS = [("n", "CH", 4), ("name", "Nome", 18), ("kind", "Tipo", 7), ("unit",
              ("scale", "Rapporto", 8), ("offset", "Offset", 7), ("decimals", "Decimali", 4),
              ("full_scale", "Fondo scala", 7), ("alarm_min", "Allarme sotto", 7), ("alarm_max", "Allarme sopra", 7),
              ("alarm_nodata", "Allarme NO DATA", 0), ("on_text", "Testo ON", 6), ("off_text", "Testo OFF", 6),
-             ("alarm_state", "Allarme se", 5), ("enabled", "Attivo", 0), ("color", "Colore", 0)]
+             ("alarm_state", "Allarme se", 5), ("tag", "Etichetta", 7), ("enabled", "Attivo", 0),
+             ("color", "Colore", 0)]
 CHECKS = ("alarm_nodata", "enabled")
 COMBOS = {"kind": ["analog", "logic"], "alarm_state": ["", "ON", "OFF"]}
 
@@ -261,7 +263,10 @@ class App:
             fr.grid(row=i // per_row, column=i % per_row, padx=4, pady=4, sticky="nsew")
             fr.grid_propagate(False)
             tk.Label(fr, text=f"CH{c.n} · {c.name}", font=("Segoe UI", 9), bg=CARD, fg=MUTED, anchor="w") \
-                .place(x=8, y=4, relwidth=0.92)
+                .place(x=8, y=4, relwidth=0.92 if not c.tag else 0.62)
+            if c.tag:                                       # e.g. «15 bit» on the I2C precision ADC channels
+                tk.Label(fr, text=f" {c.tag} ", font=("Segoe UI", 8, "bold"), bg="#e7f5ff", fg="#1864ab") \
+                    .place(relx=1.0, x=-6, y=4, anchor="ne")
             val = tk.Label(fr, font=("Segoe UI", 20, "bold"), bg=CARD, fg=OFF, anchor="w")
             val.place(x=8, y=22)
             bar = tk.Canvas(fr, height=6, bg="#e9ecef", highlightthickness=0)
@@ -313,30 +318,34 @@ class App:
         self.link_port.configure(text=f"{T('Fibra ottica')} · {b.port or '—'}" + (f" · {b.baud} baud" if b.configured else ""))
         self.link_info.configure(text=info)
         self.link_demo.configure(text=T("DEMO: dati simulati, non sono misure vere") if b.demo and b.enabled else "")
-        sig = (tuple((c.n, c.name, c.enabled) for c in b.channels),
+        sig = (tuple((c.n, c.name, c.enabled, c.tag) for c in b.channels),
                tuple((o.n, o.name, o.on_text, o.off_text, o.enabled) for o in b.outputs), self.cfg.get("per_row"))
         if sig != self._tiles_sig:
             self._tiles_sig = sig
             self._make_tiles()
         self.meas_msg.configure(text="" if rd else T("La NanoHam non viene letta: scegli la porta COM in Configurazione "
                                                      "(«DEMO» simula una NanoHam per provare il programma)."))
-        alarms = []
+        alarms, new_alarms = [], []
         for n, (fr, val, bar, note, c) in self.tiles.items():
             r = rd.raw(c.n, now) if rd else None
             v = None if r is None else c.value(r)
             a = link.alarm_of(c, v) if rd else None
             col = OFF if v is None else (BAD if a else (DEMO_COLOR if b.demo else OK))
-            fr.configure(highlightbackground=col)
+            tint = ALARM_BG if a else CARD
+            fr.configure(highlightbackground=col, bg=tint, highlightthickness=4 if a else 2)
+            for w in fr.winfo_children():
+                if isinstance(w, tk.Label) and w.cget("bg") != "#e7f5ff":
+                    w.configure(bg=tint)
             if c.logic:
                 lit = v is not None and v >= 0.5
-                val.configure(text=f" {c.fmt(v)} ", fg="#fff" if lit else col, bg=col if lit else CARD,
+                val.configure(text=f" {c.fmt(v)} ", fg="#fff" if lit else col, bg=col if lit else tint,
                               font=("Segoe UI", 16, "bold"))
                 bar.place_forget()
                 txt = (f"{T('ALLARME')}: {a}") if a else (
                     f"{T('allarme se')} " + (c.on_text if c.alarm_state == "ON" else c.off_text)
                     if c.alarm_state else T("nessun allarme"))
             else:
-                val.configure(text=f"{c.fmt(v)} {c.unit}", fg=col, bg=CARD)
+                val.configure(text=f"{c.fmt(v)} {c.unit}", fg=col, bg=tint)
                 pct = 0 if v is None or not c.full_scale else max(0.0, min(1.0, v / c.full_scale))
                 bar.delete("all")
                 bar.create_rectangle(0, 0, max(1, bar.winfo_width()) * pct, 6, fill=col, width=0)
@@ -344,8 +353,8 @@ class App:
                                              (f"max {c.fmt(c.alarm_max)}" if c.alarm_max is not None else "")) if x)
                 txt = (f"{T('ALLARME')}: {a}") if a else (lim or T("nessuna soglia"))
             note.configure(text=txt, fg=BAD if a else MUTED)
-            if a and not self.alarms_on.get(n) and not b.demo:
-                self.root.bell()
+            if a and not self.alarms_on.get(n):
+                new_alarms.append(f"CH{c.n} · {c.name}: {a}")
             self.alarms_on[n] = bool(a)
             if a:
                 alarms.append(f"{c.name}: {a}")
@@ -361,8 +370,38 @@ class App:
                 fr.configure(highlightbackground=col)
                 val.configure(text=o.on_text if lit else o.off_text, fg="#fff" if lit else col, bg=col if lit else CARD)
                 note.configure(text=f"GPIO {3 + o.n} · {T('confermato dalla NanoHam')}")
+        if new_alarms:
+            self.root.bell()
+            if self.cfg.get("alarm_popup", True):
+                self._alarm_popup(new_alarms)
         title = f"{b.name} — {T('NanoHam PC — misure in fibra ottica')}"
         self.root.title((f"{T('ALLARME')} " + " | ".join(alarms) + " — " + title) if alarms and not b.demo else title)
+
+    def _alarm_popup(self, lines: list[str]):
+        """A warning window in front of everything when a measurement goes over its threshold. It does not stop
+        the reading (not a modal message box); a new alarm is added to the open window."""
+        w = getattr(self, "_popup", None)
+        if w is None or not w.winfo_exists():
+            w = self._popup = tk.Toplevel(self.root)
+            w.title(f"{T('ALLARME')} — {self.board.name}")
+            w.configure(bg=ALARM_BG)
+            w.attributes("-topmost", True)
+            w.resizable(False, False)
+            tk.Label(w, text=f"⚠  {T('ALLARME')}  ⚠", font=("Segoe UI", 18, "bold"), bg=BAD, fg="#fff") \
+                .pack(fill="x", ipady=6)
+            self._popup_list = tk.Label(w, font=("Segoe UI", 12), bg=ALARM_BG, fg=TEXT, justify="left")
+            self._popup_list.pack(padx=20, pady=12, anchor="w")
+            self._popup_lines = []
+            ttk.Button(w, text="OK", command=w.destroy).pack(pady=(0, 12))
+            w.update_idletasks()
+            x = self.root.winfo_rootx() + self.root.winfo_width() // 2 - w.winfo_reqwidth() // 2
+            y = self.root.winfo_rooty() + 120
+            w.geometry(f"+{max(0, x)}+{max(0, y)}")
+        stamp = time.strftime("%H:%M:%S")
+        self._popup_lines = (self._popup_lines + [f"{stamp}  {x}" for x in lines])[-12:]
+        self._popup_list.configure(text="\n".join(self._popup_lines))
+        w.deiconify()
+        w.lift()
 
     # ---------------------------------------------------------------- Grafici
     def _build_graphs(self):
@@ -550,6 +589,8 @@ class App:
         self.v_per_row = tk.StringVar(value=str(self.cfg.get("per_row") or 8))
         ttk.Combobox(btn, textvariable=self.v_per_row, values=["2", "3", "4", "5", "6", "7", "8", "10"], width=4,
                      state="readonly").pack(side="left", padx=4)
+        self.v_popup = tk.BooleanVar(value=self.cfg.get("alarm_popup", True))
+        ttk.Checkbutton(btn, text=T("Finestra di allarme"), variable=self.v_popup).pack(side="left", padx=(12, 0))
         self.save_msg = tk.Label(btn, bg=BG, fg=OK)
         self.save_msg.pack(side="left", padx=10)
 
@@ -707,6 +748,7 @@ class App:
             self.cfg["graphs"] = default_graphs(new)        # charts never touched: they follow the channels
         self.cfg["board"] = new
         self.cfg["per_row"] = int(self.v_per_row.get())
+        self.cfg["alarm_popup"] = self.v_popup.get()
         self.save()
         self.chans_edit = [link.Channel(**vars(c)) for c in chans]
         self._fill_channels()

@@ -70,6 +70,7 @@ class Channel:
     off_text: str = "OFF"
     alarm_state: str = ""                  # logic: "ON" / "OFF" = alarm in that state, "" = no alarm
     color: str = ""                        # line colour in the charts, «#rrggbb»; "" = automatic
+    tag: str = ""                          # short label on the tile, e.g. «15 bit» for the I2C precision ADC
 
     @property
     def logic(self) -> bool:
@@ -92,7 +93,7 @@ def nanoham_channels() -> list[Channel]:
     """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
     2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
     return [
-        Channel(1, "V Helix", "kV", full_scale=10.0),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
+        Channel(1, "V Helix", "kV", full_scale=10.0, tag="15 bit"),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
         Channel(2, "V Master", "V", full_scale=24.0),                   # A1, real volts (divider applied)
         Channel(3, "V Slave", "V", full_scale=24.0),                    # A2
         Channel(4, "V Aux", "V", full_scale=24.0),                      # A3
@@ -102,10 +103,10 @@ def nanoham_channels() -> list[Channel]:
         Channel(8, "In 2", "", kind="logic"),                                       # GPIO 7
         Channel(9, "I A0 (ACS712)", "A", decimals=2, full_scale=30.0),               # ACS712-30A on A0
         Channel(10, "I INA219", "A", decimals=3, full_scale=3.2),                    # INA219 0x40
-        Channel(11, "ADC A · AIN2", "V", full_scale=10.0),                           # DFR1184 0x48 AIN2
+        Channel(11, "ADC A · AIN2", "V", full_scale=10.0, tag="15 bit"),                           # DFR1184 0x48 AIN2
         # second DFR1184 (0x49) is optional: switched off until it is mounted
-        Channel(12, "ADC B · AIN1", "V", full_scale=10.0, enabled=False),
-        Channel(13, "ADC B · AIN2", "V", full_scale=10.0, enabled=False),
+        Channel(12, "ADC B · AIN1", "V", full_scale=10.0, enabled=False, tag="15 bit"),
+        Channel(13, "ADC B · AIN2", "V", full_scale=10.0, enabled=False, tag="15 bit"),
         Channel(14, "V INA219", "V", decimals=2, full_scale=26.0),                   # INA219 bus voltage
     ]
 
@@ -149,7 +150,9 @@ class Board:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Board":
-        chans = [Channel(**{k: v for k, v in c.items() if k in Channel.__dataclass_fields__})
+        tags = {c.n: c.tag for c in nanoham_channels()}         # settings saved before «tag»: default labels
+        chans = [Channel(**({"tag": tags.get(c.get("n"), "")} | {k: v for k, v in c.items()
+                                                                 if k in Channel.__dataclass_fields__}))
                  for c in d.get("channels") or []] or nanoham_channels()
         outs = [Output(**{k: v for k, v in o.items() if k in Output.__dataclass_fields__})
                 for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in (1, 2)] or nanoham_outputs()
