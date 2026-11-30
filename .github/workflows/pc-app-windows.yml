@@ -1,0 +1,51 @@
+# NanoHam PC for Windows: builds NanoHamPC.exe (PyInstaller, one file, no Python needed on the PC)
+# and publishes it as a GitHub release «nanoham-pc-v<version>» with a download link.
+name: NanoHam PC Windows
+
+on:
+  push:
+    paths:
+      - "pc-app/**"
+      - ".github/workflows/pc-app-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install pyinstaller pyserial pytest
+      - name: Test
+        run: python -m pytest -q tests
+      - name: Build exe
+        run: python -m PyInstaller --onefile --windowed --name NanoHamPC --paths . nanoham_pc_app.py
+      - name: Version
+        id: v
+        run: echo "ver=$(python -c 'import nanoham_pc; print(nanoham_pc.__version__)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NanoHamPC-${{ steps.v.outputs.ver }}
+          path: pc-app/dist/NanoHamPC.exe
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="nanoham-pc-v${{ steps.v.outputs.ver }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/NanoHamPC.exe --clobber
+          else
+            gh release create "$tag" dist/NanoHamPC.exe --prerelease --target "$GITHUB_SHA" \
+              --title "NanoHam PC ${{ steps.v.outputs.ver }}" \
+              --notes "NanoHam PC per Windows: scarica NanoHamPC.exe e aprilo (non serve Python). Legge una NanoHam dalla fibra ottica (TEL0153 + cavo USB-TTL 3,3 V). Manuale: pc-app/README.md."
+          fi
