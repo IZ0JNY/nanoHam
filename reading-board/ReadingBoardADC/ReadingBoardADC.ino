@@ -164,7 +164,6 @@ Module mods[NUM_MODULES] = {
   { ADDR_MOD_B, {12, 13}, false, false, 0 }, // facoltativo
 #else
   { ADDR_MOD_A, {1, 2}, false, false, 0 },
-#endif
   { ADDR_MOD_B, {3, 4}, false, false, 0 },
 #endif
 };
