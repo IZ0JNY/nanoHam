@@ -1,4 +1,4 @@
-# NanoHam PC
+# nanoHam Console
 
 Programma per PC che legge una NanoHam attraverso la fibra ottica, oppure in Wi-Fi, e ne comanda le due uscite.
 La pagina è come la scheda nanoHam di EMELab, ma senza setup e bande: una NanoHam sola, generica,
@@ -62,11 +62,11 @@ La NanoHam può anche entrare nella rete Wi-Fi di casa. Il PC la legge su TCP al
 
 ## Scaricare (Windows, senza Python)
 
-Dalla [pagina delle release](https://github.com/IZ0JNY/nanoHam/releases):
+Dalla [pagina delle release](https://github.com/IZ0JNY/nanoHam/releases) (fino alla 0.4.0 si chiamava «NanoHam PC»: l'installer nuovo la sostituisce e tiene le impostazioni):
 
-- **NanoHamPC-Setup-x.y.z.exe**: installazione per il tuo utente (non serve l'amministratore), collegamenti
+- **nanoHamConsole-Setup-x.y.z.exe**: installazione per il tuo utente (non serve l'amministratore), collegamenti
   nel menu Start e, se vuoi, sul Desktop; si disinstalla da Impostazioni → App. Le impostazioni restano.
-- **NanoHamPC.exe**: versione portatile, un file solo che si apre senza installare.
+- **nanoHamConsole.exe**: versione portatile, un file solo che si apre senza installare.
 
 I file non sono firmati: la prima volta Windows può mostrare «PC protetto da Windows» → «Ulteriori
 informazioni» → «Esegui comunque». Per firmarli basta aggiungere al repository i segreti `WINDOWS_CERT_PFX`
@@ -75,7 +75,7 @@ informazioni» → «Esegui comunque». Per firmarli basta aggiungere al reposit
 ## Avvio da Python (Windows)
 
 1. Installa Python 3.10 o più nuovo da python.org (spunta «Add Python to PATH»).
-2. Doppio clic su **Avvia NanoHam PC.bat**: la prima volta installa `pyserial`, poi apre la finestra.
+2. Doppio clic su **Avvia nanoHam Console.bat**: la prima volta installa `pyserial`, poi apre la finestra.
 3. In Configurazione scegli la porta COM del cavo (es. `COM9 · USB Serial Port`) e premi Salva.
 
 Da terminale, nella cartella `pc-app`:
@@ -103,7 +103,7 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
 - **Configurazione**: lingua (italiano / inglese), nome della NanoHam, collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
   scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere
-  per riga. Tutto si salva in `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.
+  per riga. Tutto si salva in `%APPDATA%\nanoHamConsole\settings.json` e si ricarica all'avvio.
 - **Log**: un CSV al giorno (UTC), separatore `;`, valori già scalati e allarmi attivi. Continua a
   registrare anche se cambi pagina.
 

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
-"""Settings of NanoHam PC in %APPDATA%\\NanoHamPC\\settings.json (~/.config/NanoHamPC elsewhere): the NanoHam (port,
+"""Settings of nanoHam Console in %APPDATA%\\nanoHamConsole\\settings.json (~/.config/nanoHamConsole elsewhere): the NanoHam (port,
 baud, channels), the graphs, the CSV log folder and interval."""
 from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 from nanoham_pc.link import Board
@@ -13,7 +14,13 @@ from nanoham_pc.link import Board
 
 def config_dir() -> Path:
     base = os.environ.get("NANOHAM_PC_HOME") or os.environ.get("APPDATA") or str(Path.home() / ".config")
-    p = Path(base) / "NanoHamPC"
+    p = Path(base) / "nanoHamConsole"
+    old = Path(base) / "NanoHamPC"                    # up to 0.4.0 the program was called «NanoHam PC»
+    if not p.exists() and (old / "settings.json").exists():
+        try:
+            shutil.copytree(old, p)
+        except OSError:
+            pass
     p.mkdir(parents=True, exist_ok=True)
     return p
 

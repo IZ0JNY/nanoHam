@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
-"""NanoHam PC: one NanoHam over the optical fiber, in a normal desktop window (Tkinter, part of Python).
+"""nanoHam Console: one NanoHam over the optical fiber, in a normal desktop window (Tkinter, part of Python).
 No web server and no Streamlit: the only package needed besides Python is pyserial. Italian or English.
 
-    python -m nanoham_pc            (or double click «Avvia NanoHam PC.bat»)
+    python -m nanoham_pc            (or double click «Avvia nanoHam Console.bat»)
 
 Pages: Misure (link state, one tile per channel, the two outputs), Grafici, Configurazione, Log.
 The core (link.py) has no GUI code: EMELab's nanoHam tab uses the same one."""
@@ -186,7 +186,7 @@ class App:
         try:
             settings.save(self.cfg)
         except Exception as e:
-            messagebox.showwarning("NanoHam PC", f"{T('Impostazioni non salvate')}: {e}")
+            messagebox.showwarning("nanoHam Console", f"{T('Impostazioni non salvate')}: {e}")
         self.apply()
 
     def close(self):
@@ -215,7 +215,7 @@ class App:
         top.pack(fill="x", padx=16, pady=(10, 0))
         self.head = tk.Label(top, font=("Segoe UI", 18, "bold"), bg=BG, fg=TEXT)
         self.head.pack(side="left")
-        tk.Label(top, text=f"  NanoHam PC · {T('misure in fibra ottica')} · {T('software progettato da Ivan IZ0JNY')}"
+        tk.Label(top, text=f"  nanoHam Console · {T('misure in fibra ottica')} · {T('software progettato da Ivan IZ0JNY')}"
                  f" · {T('versione')} {nanoham_pc.__version__}", font=("Segoe UI", 10), bg=BG, fg=MUTED) \
             .pack(side="left", pady=(6, 0))
         self.nb = ttk.Notebook(self.root)
@@ -310,7 +310,7 @@ class App:
     def set_output(self, n: int, on: bool):
         rd = self.rd()
         if rd is None or not rd.set_output(n, on):
-            messagebox.showwarning("NanoHam PC", T("Comando non mandato: la porta COM non è aperta."))
+            messagebox.showwarning("nanoHam Console", T("Comando non mandato: la porta COM non è aperta."))
 
     def _update_measures(self, now: float):
         b = self.board
@@ -388,7 +388,7 @@ class App:
             self.root.bell()
             if self.cfg.get("alarm_popup", True):
                 self._alarm_popup(new_alarms)
-        title = f"{b.name} — {T('NanoHam PC — misure in fibra ottica')}"
+        title = f"{b.name} — {T('nanoHam Console — misure in fibra ottica')}"
         self.root.title((f"{T('ALLARME')} " + " | ".join(alarms) + " — " + title) if alarms and not b.demo else title)
 
     def _alarm_popup(self, lines: list[str]):
@@ -765,7 +765,7 @@ class App:
                     continue
                 err = set_cell(d, k, ("sì" if val else "no") if k in CHECKS else val)
                 if err:
-                    messagebox.showwarning("NanoHam PC", f"CH{c.n} · {T(dict((a, b) for a, b, _ in CH_FIELDS)[k])}: {err}")
+                    messagebox.showwarning("nanoHam Console", f"CH{c.n} · {T(dict((a, b) for a, b, _ in CH_FIELDS)[k])}: {err}")
                     return None
             out.append(d)
         return out
@@ -788,7 +788,7 @@ class App:
         self._fill_channels()
 
     def _reset_ch(self):
-        if messagebox.askyesno("NanoHam PC", T("Rimettere i canali predefiniti della NanoHam?")):
+        if messagebox.askyesno("nanoHam Console", T("Rimettere i canali predefiniti della NanoHam?")):
             self.chans_edit = link.nanoham_channels()
             self._fill_channels()
 
@@ -799,7 +799,7 @@ class App:
         seen = set()
         for c in chans:
             if c.n in seen:
-                messagebox.showwarning("NanoHam PC", f"CH{c.n} {T('compare due volte.')}")
+                messagebox.showwarning("nanoHam Console", f"CH{c.n} {T('compare due volte.')}")
                 return
             seen.add(c.n)
         chans.sort(key=lambda c: c.n)
@@ -809,7 +809,7 @@ class App:
             if not 1 <= tcp <= 65535:
                 raise ValueError
         except ValueError:
-            messagebox.showwarning("NanoHam PC", f"{T('Porta TCP')}: {T('non è un numero')}")
+            messagebox.showwarning("nanoHam Console", f"{T('Porta TCP')}: {T('non è un numero')}")
             return
         new = link.Board(name=self.v_name.get().strip() or "NanoHam", port=self._port_map.get(self.v_port.get(), ""),
                          baud=int(self.v_baud.get()), enabled=self.v_en.get(), channels=chans, outputs=old.outputs,
@@ -978,15 +978,15 @@ class App:
     def _send_wifi(self):
         rd = self.rd()
         if rd is None or not rd.connected:
-            messagebox.showwarning("NanoHam PC", T("Comando non mandato: la porta COM non è aperta."))
+            messagebox.showwarning("nanoHam Console", T("Comando non mandato: la porta COM non è aperta."))
             return
         mode = self._mode_map.get(self.v_wmode.get(), "BOTH")
         ssid, pw, name = self.v_ssid.get().strip(), self.v_pass.get(), self.v_wname.get().strip()
         if mode != "FIBER" and not ssid:
-            messagebox.showwarning("NanoHam PC", T("Scrivi il nome della rete Wi-Fi (SSID)."))
+            messagebox.showwarning("nanoHam Console", T("Scrivi il nome della rete Wi-Fi (SSID)."))
             return
         if mode == "WIFI" and not self.board.wifi and not messagebox.askyesno(
-                "NanoHam PC", T("Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più "
+                "nanoHam Console", T("Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più "
                                 "niente finché non scegli Wi-Fi come collegamento. Continuare?")):
             return
         self.wifi_btn.configure(state="disabled")

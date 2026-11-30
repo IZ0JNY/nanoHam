@@ -286,3 +286,12 @@ def test_reader_over_tcp():
     finally:
         r.stop()
         srv.close()
+
+
+def test_settings_moved_from_old_name(tmp_path, monkeypatch):
+    monkeypatch.setenv("NANOHAM_PC_HOME", str(tmp_path))
+    old = tmp_path / "NanoHamPC"
+    old.mkdir()
+    (old / "settings.json").write_text('{"board": {"name": "Vecchia", "port": "COM9"}}', encoding="utf-8")
+    d = settings.load()
+    assert d["board"].name == "Vecchia" and (tmp_path / "nanoHamConsole" / "settings.json").exists()

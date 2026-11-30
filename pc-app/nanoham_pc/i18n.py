@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
-"""Italian / English for NanoHam PC. The program is written in Italian; T() gives the English text when the
+"""Italian / English for nanoHam Console. The program is written in Italian; T() gives the English text when the
 language is «en». A text missing from EN stays in Italian (better than an empty label)."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ EN = {
     "software progettato da Ivan IZ0JNY": "software designed by Ivan IZ0JNY",
     "versione": "version",
     "Misure": "Measurements", "Grafici": "Charts", "Configurazione": "Settings", "Log": "Log",
-    "NanoHam PC — misure in fibra ottica": "NanoHam PC — optical fiber measurements",
+    "nanoHam Console — misure in fibra ottica": "nanoHam Console — optical fiber measurements",
     "ALLARME": "ALARM",
     # link
     "Stato del link in fibra": "Fiber link state",
