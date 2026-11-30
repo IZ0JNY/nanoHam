@@ -30,13 +30,32 @@
  * Si comandano dalla fibra con una riga "OUT<n>,<0|1>\n" (es. "OUT1,1"),
  * oppure dal monitor seriale USB con "OUT 1 1". Lo stato torna in CH21/CH22.
  *
+ * Wi-Fi (solo NanoHam): la NanoHam entra nella rete Wi-Fi di casa, si chiama
+ * <nome>.local (predefinito nanoham.local) e apre un server TCP sulla porta 4000
+ * (un client alla volta). Sul Wi-Fi passano le stesse righe della fibra e gli
+ * stessi comandi OUT. Modalita' (salvata nella scheda):
+ *   FIBER = solo fibra (predefinita, Wi-Fi spento)
+ *   WIFI  = solo Wi-Fi (la fibra non trasmette, ma accetta ancora i comandi)
+ *   BOTH  = fibra e Wi-Fi insieme
+ * Senza modulo fibra la UART trasmette lo stesso (niente controllo di flusso):
+ * i dati si perdono e basta, il resto funziona.
+ * Configurazione, dalla fibra o dal Wi-Fi (righe, maiuscole, una per valore):
+ *   WIFISSID,<rete>   WIFIPASS,<password>   WIFINAME,<nome>   WIFIMODE,<FIBER|WIFI|BOTH>
+ * oppure dal monitor seriale USB:
+ *   WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH> | WIFI
+ * Stato ogni 5 s (e dopo ogni comando WIFI), su fibra e Wi-Fi:
+ *   #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
+ * Attenzione: sull'ESP32-S3 l'ADC2 (A4..A7, quindi gli LM35 su A6/A7) e' condiviso
+ * col Wi-Fi: con il Wi-Fi acceso CH5/CH6 possono saltare o leggere male.
+ *
  * Altre schede (UNO R4 WiFi, prove): due DFR1184
  *   Modulo A  0x48 (A1=0 A0=0)  AIN1 -> CH1, AIN2 -> CH2
  *   Modulo B  0x49 (A1=0 A0=1)  AIN1 -> CH3, AIN2 -> CH4
  *
  * Protocollo (vedi control-board/GigaMeasureDisplay/PROTOCOLLO.md):
  *   una riga per misura "CH<n>,<valore>\n", 115200 8N1; verso la NanoHam
- *   solo "OUT<n>,<0|1>\n".
+ *   "OUT<n>,<0|1>\n" e le righe WIFI... qui sopra. Le righe che iniziano con '#'
+ *   sono informazioni (stato del Wi-Fi), non misure.
  *
  * Il DFR1184 ha un microcontrollore a bordo davanti all'ADS1115: si scrive il
  * canale nel registro 0x20, il modulo impiega ~50 ms ad aggiornare, poi si
@@ -49,6 +68,11 @@
 
 #include <Wire.h>
 #include <EEPROM.h>
+#if defined(ARDUINO_NANO_ESP32)
+#include <WiFi.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
+#endif
 
 // Matrice LED 12x8 della UNO R4 WiFi: mostra la tensione di MATRIX_CH.
 // Sulle altre schede (NanoHam) questa parte non viene compilata.
@@ -283,6 +307,158 @@ void calSave() {
 #endif
 }
 
+// ---------------- uscita delle righe: fibra e Wi-Fi ----------------
+
+#ifdef NANOHAM
+enum LinkMode : uint8_t { MODE_FIBER = 0, MODE_WIFI = 1, MODE_BOTH = 2 };
+const char *const MODE_NAME[] = { "FIBER", "WIFI", "BOTH" };
+const uint16_t WIFI_PORT       = 4000;
+const uint16_t WIFI_STATUS_MS  = 5000;   // riga #WIFI ogni 5 s
+const uint16_t WIFI_FLUSH_MS   = 20;     // le righe per il client TCP partono a pacchetti
+Preferences prefs;
+uint8_t  linkMode = MODE_FIBER;
+String   wifiSsid, wifiPass, wifiName = "nanoham";
+bool     wifiUp = false;                 // rete collegata, server e mDNS avviati
+WiFiServer tcpServer(WIFI_PORT);
+WiFiClient tcpClient;
+char     tcpOut[1024];
+uint16_t tcpOutLen = 0;
+uint32_t tcpFlushAt = 0, wifiStatusAt = 0, wifiRetryAt = 0;
+const uint32_t WIFI_RETRY_MS = 30000;   // rete non trovata: si riprova ogni 30 s
+
+void tcpFlush() {
+  if (!tcpOutLen) return;
+  if (tcpClient && tcpClient.connected()) {
+    if (tcpClient.write((const uint8_t *)tcpOut, tcpOutLen) != tcpOutLen) tcpClient.stop();   // client lento o sparito
+  }
+  tcpOutLen = 0;
+  tcpFlushAt = millis();
+}
+
+void wifiWrite(const char *s, size_t n) {
+  if (linkMode == MODE_FIBER || !tcpClient || !tcpClient.connected()) return;
+  if (tcpOutLen + n > sizeof(tcpOut)) tcpFlush();
+  if (n > sizeof(tcpOut)) return;
+  memcpy(tcpOut + tcpOutLen, s, n);
+  tcpOutLen += n;
+}
+#endif
+
+// Una riga verso il PC / la GIGA: in fibra (se la modalita' lo prevede) e al client Wi-Fi.
+// La UART non aspetta nessuno: senza modulo fibra i byte escono e si perdono.
+void linkWrite(const char *s, size_t n) {
+#ifdef NANOHAM
+  if (linkMode != MODE_WIFI) LINK_SERIAL.write((const uint8_t *)s, n);
+  wifiWrite(s, n);
+#else
+  LINK_SERIAL.write((const uint8_t *)s, n);
+#endif
+}
+
+#ifdef NANOHAM
+const char *wifiState() {
+  if (linkMode == MODE_FIBER) return "OFF";
+  if (!wifiSsid.length()) return "NOSSID";
+  return WiFi.status() == WL_CONNECTED ? "OK" : "CONNECTING";
+}
+
+String wifiStatusLine() {
+  bool ok = linkMode != MODE_FIBER && WiFi.status() == WL_CONNECTED;
+  return String("#WIFI,") + MODE_NAME[linkMode] + ',' + wifiState() + ','
+       + (ok ? WiFi.localIP().toString() : String("")) + ',' + (ok ? String(WiFi.RSSI()) : String(""))
+       + ',' + wifiName + ',' + wifiSsid + '\n';
+}
+
+// Stato su fibra e Wi-Fi (ogni 5 s e dopo ogni cambio).
+void wifiSendStatus() {
+  wifiStatusAt = millis();
+  String l = wifiStatusLine();
+  linkWrite(l.c_str(), l.length());
+}
+// Accende / spegne il Wi-Fi secondo modalita', rete e password salvate.
+void wifiApply() {
+  if (tcpClient) tcpClient.stop();
+  tcpOutLen = 0;
+  if (wifiUp) { tcpServer.end(); MDNS.end(); wifiUp = false; }
+  WiFi.disconnect(true);
+  if (linkMode == MODE_FIBER || !wifiSsid.length()) {
+    WiFi.mode(WIFI_OFF);
+    return;
+  }
+  WiFi.setHostname(wifiName.c_str());     // prima di mode(), se no l'ESP32 non lo prende
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());     // non blocca: lo stato si guarda in wifiTask
+  wifiRetryAt = millis();
+}
+
+void wifiLoad() {
+  prefs.begin("nanoham", true);
+  linkMode = prefs.getUChar("mode", MODE_FIBER);
+  if (linkMode > MODE_BOTH) linkMode = MODE_FIBER;
+  wifiSsid = prefs.getString("ssid", "");
+  wifiPass = prefs.getString("pass", "");
+  wifiName = prefs.getString("name", "nanoham");
+  prefs.end();
+  wifiApply();
+}
+
+// key: SSID | PASS | NAME | MODE (gia' maiuscola), val: il resto della riga, maiuscole e minuscole intatte.
+bool wifiSet(const char *key, const char *val) {
+  prefs.begin("nanoham", false);
+  if (strcmp(key, "SSID") == 0 && strlen(val) <= 32) { wifiSsid = val; prefs.putString("ssid", wifiSsid); }
+  else if (strcmp(key, "PASS") == 0 && strlen(val) <= 63) { wifiPass = val; prefs.putString("pass", wifiPass); }
+  else if (strcmp(key, "NAME") == 0 && strlen(val) >= 1 && strlen(val) <= 24) {
+    for (const char *c = val; *c; c++) if (!isalnum(*c) && *c != '-') { prefs.end(); return false; }
+    wifiName = val; prefs.putString("name", wifiName);
+  }
+  else if (strcmp(key, "MODE") == 0) {
+    int m = -1;
+    for (int i = 0; i <= MODE_BOTH; i++) if (strcasecmp(val, MODE_NAME[i]) == 0) m = i;
+    if (m < 0) { prefs.end(); return false; }
+    linkMode = m; prefs.putUChar("mode", linkMode);
+  }
+  else { prefs.end(); return false; }
+  prefs.end();
+  wifiApply();
+  wifiSendStatus();
+  return true;
+}
+
+void wifiTask() {
+  if (linkMode != MODE_FIBER && wifiSsid.length()) {
+    bool conn = WiFi.status() == WL_CONNECTED;
+    if (conn && !wifiUp) {
+      wifiUp = true;
+      if (MDNS.begin(wifiName.c_str())) MDNS.addService("nanoham", "tcp", WIFI_PORT);
+      tcpServer.begin();
+      tcpServer.setNoDelay(true);
+      wifiSendStatus();
+    } else if (!conn && wifiUp) {
+      wifiUp = false;
+      if (tcpClient) tcpClient.stop();
+      tcpServer.end();
+      MDNS.end();
+      wifiSendStatus();
+    }
+    if (wifiUp && tcpServer.hasClient()) {               // un client alla volta: l'ultimo arrivato vince
+      if (tcpClient) tcpClient.stop();
+      tcpClient = tcpServer.available();
+      tcpClient.setNoDelay(true);
+      tcpOutLen = 0;
+      wifiSendStatus();
+    }
+    if (!conn && millis() - wifiRetryAt >= WIFI_RETRY_MS) {   // rete spenta o fuori portata: riprova
+      wifiRetryAt = millis();
+      WiFi.disconnect();
+      WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+    }
+    if (millis() - tcpFlushAt >= WIFI_FLUSH_MS) tcpFlush();
+  }
+  if (millis() - wifiStatusAt >= WIFI_STATUS_MS) wifiSendStatus();
+}
+#endif
+
 void sendMeasure(uint8_t ch, float raw) {
   float volts = raw;
   if (ch >= 1 && ch <= 4) {
@@ -291,11 +467,9 @@ void sendMeasure(uint8_t ch, float raw) {
   }
   if (volts < 0.0f) volts = 0.0f;
   if (ch <= 4) lastV[ch] = volts;
-  LINK_SERIAL.print("CH");
-  LINK_SERIAL.print(ch);
-  LINK_SERIAL.print(',');
-  LINK_SERIAL.print(volts, 3);
-  LINK_SERIAL.print('\n');
+  char buf[32];
+  int n = snprintf(buf, sizeof(buf), "CH%u,%s\n", (unsigned)ch, String(volts, 3).c_str());
+  if (n > 0) linkWrite(buf, min(n, (int)sizeof(buf) - 1));
 }
 
 // Cambia ingresso su tutti i moduli presenti e fa partire l'attesa.
@@ -396,24 +570,41 @@ void setOutput(uint8_t n, bool on) {
   sendMeasure(nanoOut[n - 1].ch, on ? 1.0f : 0.0f);           // conferma subito
 }
 
-// Comandi dalla fibra: solo righe esatte "OUT<n>,<0|1>". Il resto si scarta.
-char linkBuf[24];
-uint8_t linkLen = 0;
-void linkCommandTask() {
-  while (LINK_SERIAL.available()) {
-    char c = LINK_SERIAL.read();
-    if (c == '\r') continue;
-    if (c != '\n') {
-      if (linkLen < sizeof(linkBuf) - 1) linkBuf[linkLen++] = c;
-      else linkLen = sizeof(linkBuf);                          // troppo lunga: scartata
-      continue;
-    }
-    if (linkLen == 6 && strncmp(linkBuf, "OUT", 3) == 0 && linkBuf[4] == ','
-        && (linkBuf[3] == '1' || linkBuf[3] == '2') && (linkBuf[5] == '0' || linkBuf[5] == '1')) {
-      setOutput(linkBuf[3] - '0', linkBuf[5] == '1');
-    }
-    linkLen = 0;
+// Comandi dalla fibra o dal Wi-Fi, righe esatte:
+//   "OUT<n>,<0|1>"  e  "WIFISSID,<rete>" "WIFIPASS,<password>" "WIFINAME,<nome>" "WIFIMODE,<FIBER|WIFI|BOTH>".
+// Il resto si scarta (un byte disturbato in fibra rovina la riga, il PC la rimanda).
+void linkLine(char *l, uint8_t len) {
+  if (len == 6 && strncmp(l, "OUT", 3) == 0 && l[4] == ','
+      && (l[3] == '1' || l[3] == '2') && (l[5] == '0' || l[5] == '1')) {
+    setOutput(l[3] - '0', l[5] == '1');
+  } else if (len > 9 && strncmp(l, "WIFI", 4) == 0 && l[8] == ',') {
+    char key[5];
+    memcpy(key, l + 4, 4);
+    key[4] = 0;
+    wifiSet(key, l + 9);
   }
+}
+
+// Una riga in arrivo per sorgente: 0 = fibra, 1 = Wi-Fi.
+// (Indici e non struct per parametro: l'IDE Arduino mette i prototipi prima dei tipi.)
+char    rxLine[2][100];
+uint8_t rxLen[2] = { 0, 0 };
+
+void lineFeed(uint8_t src, char c) {
+  if (c == '\r') return;
+  if (c != '\n') {
+    if (rxLen[src] < sizeof(rxLine[0]) - 1) rxLine[src][rxLen[src]++] = c;
+    else rxLen[src] = sizeof(rxLine[0]);                         // troppo lunga: scartata
+    return;
+  }
+  if (rxLen[src] < sizeof(rxLine[0])) { rxLine[src][rxLen[src]] = 0; linkLine(rxLine[src], rxLen[src]); }
+  rxLen[src] = 0;
+}
+
+void linkCommandTask() {
+  while (LINK_SERIAL.available()) lineFeed(0, LINK_SERIAL.read());
+  if (linkMode != MODE_FIBER && tcpClient && tcpClient.connected())
+    for (uint8_t k = 0; k < 200 && tcpClient.available(); k++) lineFeed(1, tcpClient.read());
 }
 
 void nanoTask() {
@@ -565,6 +756,20 @@ void wizInput(char *line) {
 }
 
 void handleCommand(char *line) {
+#ifdef NANOHAM
+  if (!wizCh && strncasecmp(line, "WIFI", 4) == 0 && (line[4] == 0 || line[4] == ' ')) {   // rete e password: niente maiuscole
+    char *p = line + 4;
+    while (*p == ' ') p++;
+    if (!*p) { calReply(wifiStatusLine().c_str()); return; }
+    char key[5] = {0};
+    uint8_t k = 0;
+    while (*p && *p != ' ' && k < 4) key[k++] = toupper(*p++);
+    if (*p == ' ') p++;
+    if (*p && wifiSet(key, p)) calReply(wifiStatusLine().c_str());
+    else calReply("Uso: WIFI | WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH>");
+    return;
+  }
+#endif
   for (char *c = line; *c; c++) *c = toupper(*c);
   if (wizCh) { wizInput(line); return; }
   char *tok = strtok(line, " \t");
@@ -578,7 +783,7 @@ void handleCommand(char *line) {
     return;
   }
 #endif
-  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1"); return; }
+  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1 | WIFI"); return; }
 
   tok = strtok(NULL, " \t");
   if (!tok || strcmp(tok, "SHOW") == 0) { for (uint8_t i = 1; i <= 4; i++) calPrintCh(i); return; }
@@ -629,7 +834,7 @@ void handleCommand(char *line) {
   calSave(); calReply("Calibrazione a un punto salvata"); calPrintCh(ch);
 }
 
-char cmdBuf[48];
+char cmdBuf[100];
 uint8_t cmdLen = 0;
 
 void commandTask() {
@@ -663,6 +868,7 @@ void setup() {
   for (NanoInput &n : nanoIn) analogSetPinAttenuation(n.pin, ADC_11db);
   for (NanoDigital &d : nanoDin) pinMode(d.pin, INPUT);   // come nanoHam_09, senza pull-up
   for (NanoOutput &o : nanoOut) { digitalWrite(o.pin, LOW); pinMode(o.pin, OUTPUT); }   // spente
+  wifiLoad();
 #endif
   I2C_BUS.begin();
   I2C_BUS.setClock(100000);
@@ -694,6 +900,7 @@ void loop() {
   nanoTask();
   inaTask();
   linkCommandTask();
+  wifiTask();
 #endif
   printSummary();
 #ifdef DEBUG_SERIAL

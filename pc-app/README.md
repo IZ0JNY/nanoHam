@@ -1,6 +1,6 @@
 # NanoHam PC
 
-Programma per PC che legge una NanoHam attraverso la fibra ottica e ne comanda le due uscite.
+Programma per PC che legge una NanoHam attraverso la fibra ottica, oppure in Wi-Fi, e ne comanda le due uscite.
 La pagina è come la scheda nanoHam di EMELab, ma senza setup e bande: una NanoHam sola, generica,
 dove per ogni canale scegli il numero, il nome della misura, l'unità, il partitore e le soglie.
 
@@ -34,6 +34,31 @@ per esempio il Waveshare **USB TO TTL (D)** (FT232RNL):
 - Windows vede il cavo come una porta COM (in Gestione dispositivi, «Porte (COM e LPT)»).
   Se non compare, installa il driver FTDI VCP da ftdichip.com.
 - I colori dei fili sono quelli stampati sul cavo: controllali sull'etichetta del tuo.
+
+## Collegamento in Wi-Fi
+
+La NanoHam può anche entrare nella rete Wi-Fi di casa. Il PC la legge su TCP alla porta 4000, all'indirizzo
+`nanoham.local` o al suo IP. Passano le stesse misure e gli stessi comandi delle uscite.
+
+1. Collegati in fibra, come sopra.
+2. In Configurazione → **Wi-Fi della NanoHam** scegli la modalità e scrivi rete (SSID), password e nome in rete,
+   poi premi «Manda alla NanoHam». La scheda li salva e si collega da sola. Lo stato (collegata, IP, segnale)
+   compare nello stesso riquadro.
+3. In **Collegamento** scegli «Wi-Fi», controlla l'indirizzo (es. `nanoham.local` oppure l'IP che vedi) e premi Salva.
+
+| modalità | cosa fa |
+|---|---|
+| Solo fibra | Wi-Fi spento (predefinita) |
+| Solo Wi-Fi | la fibra non trasmette più, ma accetta ancora i comandi |
+| Fibra e Wi-Fi | tutti e due insieme |
+
+- Senza modulo in fibra la NanoHam funziona lo stesso: la seriale trasmette e i dati vanno persi.
+- Con più NanoHam in rete dai a ciascuna un nome diverso (es. `nanoham-10g`, `nanoham-24g`).
+- Se `nanoham.local` non risponde, usa l'IP mostrato nel riquadro Wi-Fi.
+- Dal monitor seriale USB si configura anche con `WIFI SSID <rete>`, `WIFI PASS <password>`,
+  `WIFI MODE BOTH`; `WIFI` da solo mostra lo stato.
+- La fibra resta la scelta migliore vicino ai trasmettitori, perché è immune alla RF. Con il Wi-Fi acceso gli LM35
+  su A6/A7 (CH5/CH6) possono leggere male: sull'ESP32 quell'ADC è condiviso col Wi-Fi.
 
 ## Scaricare (Windows, senza Python)
 
@@ -75,7 +100,7 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   di precisione I2C (DFR1184) hanno l'etichetta «15 bit»; l'etichetta di ogni canale si cambia in Configurazione.
 - **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
   cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
-- **Configurazione**: lingua (italiano / inglese), nome della NanoHam, porta COM, baud; per ogni canale
+- **Configurazione**: lingua (italiano / inglese), nome della NanoHam, collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
   scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere
   per riga. Tutto si salva in `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.

@@ -13,6 +13,7 @@ import math
 import os
 import subprocess
 import sys
+import threading
 import time
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
@@ -31,6 +32,14 @@ LINK_TEXT = {"LINK": "dati in arrivo dalla fibra",
              "ERRORE": "porta COM non aperta",
              "NO PORTA": "scegli la porta COM in Configurazione",
              "SPENTA": "lettura spenta in Configurazione"}
+LINK_TEXT_WIFI = {"LINK": "dati in arrivo dal Wi-Fi",
+                  "NO DATA": "collegata ma nessun dato da più di 1 s",
+                  "ERRORE": "NanoHam non raggiungibile in Wi-Fi",
+                  "NO PORTA": "scrivi l'indirizzo della NanoHam in Configurazione",
+                  "SPENTA": "lettura spenta in Configurazione"}
+WIFI_STATE_TEXT = {"OFF": "Wi-Fi spento", "NOSSID": "manca la rete", "CONNECTING": "si sta collegando",
+                   "OK": "collegata"}
+MODE_TEXT = {"FIBER": "Solo fibra", "WIFI": "Solo Wi-Fi", "BOTH": "Fibra e Wi-Fi"}
 BAUDS = [115200, 57600, 38400, 19200, 9600]
 GRAPH_MIN = [1, 5, 15, 30, 60]
 PALETTE = ["#1971c2", "#e03131", "#2f9e44", "#f08c00", "#7048e8", "#0c8599", "#c2255c", "#5c940d"]
@@ -161,16 +170,16 @@ class App:
 
     def rd(self):
         b = self.board
-        return link.reader(b.port, b.baud) if b.enabled and b.configured else None
+        return link.reader(b.link, b.baud) if b.enabled and b.configured else None
 
     def apply(self):
         b = self.board
-        want = {b.port} if b.enabled and b.configured else set()
+        want = {b.link} if b.enabled and b.configured else set()
         for p in link.active_ports():
             if p not in want:
                 link.stop_reader(p)
         if want:
-            link.reader(b.port, b.baud)
+            link.reader(b.link, b.baud)
         link.logger().configure([b], self.cfg["log_dir"] if self.cfg["log_on"] else None, self.cfg["log_every_s"])
 
     def save(self):
@@ -230,7 +239,7 @@ class App:
     # ---------------------------------------------------------------- Misure
     def _build_measures(self):
         f = self.p_meas
-        tk.Label(f, text=T("Stato del link in fibra"), font=("Segoe UI", 14, "bold"), bg=BG, fg=TEXT) \
+        tk.Label(f, text=T("Stato del link"), font=("Segoe UI", 14, "bold"), bg=BG, fg=TEXT) \
             .pack(anchor="w", padx=10, pady=(10, 4))
         self.link_frame = tk.Frame(f, bg=CARD, highlightthickness=3, highlightbackground=OFF)
         self.link_frame.pack(anchor="w", padx=10, ipadx=10, ipady=4)
@@ -308,14 +317,19 @@ class App:
         rd = self.rd()
         stt = link.link_state(b, rd, now)
         color = LINK_COLOR.get(stt, BAD)
-        info = T(LINK_TEXT.get(stt, ""))
+        info = T((LINK_TEXT_WIFI if b.wifi else LINK_TEXT).get(stt, ""))
         if rd is not None and stt == "ERRORE" and rd.error:
             info += f": {rd.error} · {T('riprovo ogni 2 s')}"
         elif rd is not None and stt == "LINK":
             info = f"{rd.lines_per_s(now):.0f} {T('righe/s')} · {rd.lines_ok} ok · {rd.lines_bad} {T('scartate')}"
         self.link_frame.configure(highlightbackground=color)
         self.link_title.configure(text=f"{b.name}   ● {T(stt)}", fg=color)
-        self.link_port.configure(text=f"{T('Fibra ottica')} · {b.port or '—'}" + (f" · {b.baud} baud" if b.configured else ""))
+        self.link_port.configure(text=(f"Wi-Fi · {b.link_label or '—'}" if b.wifi else
+                                       f"{T('Fibra ottica')} · {b.port or '—'}" + (f" · {b.baud} baud" if b.configured else "")))
+        w = rd.wifi() if rd is not None and stt == "LINK" else None
+        if w and w["mode"] != "FIBER":
+            info += f"\nWi-Fi NanoHam: {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}" + \
+                    (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else "")
         self.link_info.configure(text=info)
         self.link_demo.configure(text=T("DEMO: dati simulati, non sono misure vere") if b.demo and b.enabled else "")
         sig = (tuple((c.n, c.name, c.enabled, c.tag) for c in b.channels),
@@ -549,13 +563,25 @@ class App:
         ttk.Label(f, text="NanoHam", style="H.TLabel").grid(row=1, column=0, pady=(10, 2), **pad)
         ttk.Label(f, style="Muted.TLabel", wraplength=1150, justify="left",
                   text=T("NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. "
+                         "Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). "
                          "Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il "
-                         "comando delle due uscite. Chiudi EMELab se usa la stessa porta.")).grid(row=2, column=0, **pad)
-        row = tk.Frame(f, bg=BG)
-        row.grid(row=3, column=0, pady=8, **pad)
+                         "comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.")).grid(row=2, column=0, **pad)
+        box3 = tk.Frame(f, bg=BG)
+        box3.grid(row=3, column=0, pady=8, **pad)
+        row = tk.Frame(box3, bg=BG)
+        row.pack(anchor="w")
         tk.Label(row, text=T("Nome della NanoHam"), bg=BG).pack(side="left")
         self.v_name = tk.StringVar(value=b.name)
         ttk.Entry(row, textvariable=self.v_name, width=24).pack(side="left", padx=(4, 16))
+        tk.Label(row, text=T("Collegamento"), bg=BG).pack(side="left")
+        self._src_map = {T("Fibra ottica (porta COM)"): "fiber", T("Wi-Fi"): "wifi"}
+        self.v_src = tk.StringVar(value=next(k for k, v in self._src_map.items() if v == b.source))
+        ttk.Combobox(row, textvariable=self.v_src, values=list(self._src_map), width=22, state="readonly") \
+            .pack(side="left", padx=(4, 16))
+        self.v_en = tk.BooleanVar(value=b.enabled)
+        ttk.Checkbutton(row, text=T("Accesa"), variable=self.v_en).pack(side="left")
+        row = tk.Frame(box3, bg=BG)
+        row.pack(anchor="w", pady=(6, 0))
         tk.Label(row, text=T("Porta COM"), bg=BG).pack(side="left")
         self.v_port = tk.StringVar()
         self.cb_port = ttk.Combobox(row, textvariable=self.v_port, width=36, state="readonly")
@@ -566,8 +592,44 @@ class App:
         self.v_baud = tk.StringVar(value=str(b.baud))
         ttk.Combobox(row, textvariable=self.v_baud, values=[str(x) for x in BAUDS], width=8, state="readonly") \
             .pack(side="left", padx=(4, 16))
-        self.v_en = tk.BooleanVar(value=b.enabled)
-        ttk.Checkbutton(row, text=T("Accesa"), variable=self.v_en).pack(side="left")
+        row = tk.Frame(box3, bg=BG)
+        row.pack(anchor="w", pady=(6, 0))
+        tk.Label(row, text=T("Wi-Fi: indirizzo della NanoHam"), bg=BG).pack(side="left")
+        self.v_host = tk.StringVar(value=b.host)
+        ttk.Entry(row, textvariable=self.v_host, width=24).pack(side="left", padx=(4, 16))
+        tk.Label(row, text=T("Porta TCP"), bg=BG).pack(side="left")
+        self.v_tcp = tk.StringVar(value=str(b.tcp_port))
+        ttk.Entry(row, textvariable=self.v_tcp, width=7).pack(side="left", padx=4)
+        tk.Label(row, bg=BG, fg=MUTED, text=T("es. nanoham.local oppure l'IP, porta 4000")).pack(side="left", padx=8)
+
+        # the NanoHam's own Wi-Fi
+        wf = tk.Frame(box3, bg=CARD, highlightthickness=1, highlightbackground="#dee2e6")
+        wf.pack(anchor="w", pady=(12, 0), ipadx=8, ipady=6)
+        tk.Label(wf, text=T("Wi-Fi della NanoHam"), font=("Segoe UI", 11, "bold"), bg=CARD, fg=TEXT) \
+            .grid(row=0, column=0, columnspan=8, sticky="w", padx=6)
+        self.wifi_state = tk.Label(wf, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.wifi_state.grid(row=1, column=0, columnspan=8, sticky="w", padx=6, pady=(0, 6))
+        self._mode_map = {T("Solo fibra"): "FIBER", T("Solo Wi-Fi"): "WIFI", T("Fibra e Wi-Fi"): "BOTH"}
+        self.v_wmode = tk.StringVar(value=T("Fibra e Wi-Fi"))
+        self.v_ssid, self.v_pass, self.v_wname = tk.StringVar(), tk.StringVar(), tk.StringVar(value="nanoham")
+        for j, (lab, w) in enumerate(((T("Modalità"), ttk.Combobox(wf, textvariable=self.v_wmode, width=14,
+                                                                     values=list(self._mode_map), state="readonly")),
+                                      (T("Rete (SSID)"), ttk.Entry(wf, textvariable=self.v_ssid, width=20)),
+                                      (T("Password"), ttk.Entry(wf, textvariable=self.v_pass, width=20, show="•")),
+                                      (T("Nome in rete"), ttk.Entry(wf, textvariable=self.v_wname, width=14)))):
+            tk.Label(wf, text=lab, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=2, column=j, sticky="w", padx=6)
+            w.grid(row=3, column=j, sticky="w", padx=6)
+        self.wifi_btn = ttk.Button(wf, text=T("Manda alla NanoHam"), command=self._send_wifi)
+        self.wifi_btn.grid(row=3, column=4, padx=6)
+        self.wifi_msg = tk.Label(wf, bg=CARD, fg=OK, font=("Segoe UI", 9))
+        self.wifi_msg.grid(row=3, column=5, sticky="w", padx=6)
+        tk.Label(wf, bg=CARD, fg=MUTED, font=("Segoe UI", 9), wraplength=1050, justify="left",
+                 text=T("Si manda dalla fibra (o dal Wi-Fi, ma cambiando rete il collegamento cade). La NanoHam lo "
+                        "salva e si collega da sola; il nome in rete diventa <nome>.local. Password vuota = resta "
+                        "quella salvata. «Solo Wi-Fi»: la fibra smette di trasmettere (accetta ancora i comandi). "
+                        "Con il Wi-Fi acceso gli LM35 su A6/A7 (CH5/CH6) possono leggere male: l'ESP32 usa lo stesso ADC.")) \
+            .grid(row=4, column=0, columnspan=8, sticky="w", padx=6, pady=(6, 0))
+        self._wifi_filled = False
 
         # channels
         ttk.Label(f, text=T("Canali"), style="H.TLabel").grid(row=4, column=0, pady=(14, 2), **pad)
@@ -742,8 +804,17 @@ class App:
             seen.add(c.n)
         chans.sort(key=lambda c: c.n)
         old = self.board
+        try:
+            tcp = int(self.v_tcp.get())
+            if not 1 <= tcp <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("NanoHam PC", f"{T('Porta TCP')}: {T('non è un numero')}")
+            return
         new = link.Board(name=self.v_name.get().strip() or "NanoHam", port=self._port_map.get(self.v_port.get(), ""),
-                         baud=int(self.v_baud.get()), enabled=self.v_en.get(), channels=chans, outputs=old.outputs)
+                         baud=int(self.v_baud.get()), enabled=self.v_en.get(), channels=chans, outputs=old.outputs,
+                         source=self._src_map.get(self.v_src.get(), "fiber"),
+                         host=self.v_host.get().strip() or link.WIFI_HOST, tcp_port=tcp)
         if self.cfg["graphs"] == default_graphs(old):
             self.cfg["graphs"] = default_graphs(new)        # charts never touched: they follow the channels
         self.cfg["board"] = new
@@ -882,9 +953,69 @@ class App:
                                       else T("In attesa di dati…"), fg=MUTED)
 
     # ---------------------------------------------------------------- timers
+    def _update_wifi(self):
+        """The «Wi-Fi della NanoHam» box: the board's state, and its saved values in the fields the first time."""
+        if not getattr(self, "wifi_state", None) or not self.wifi_state.winfo_exists():
+            return
+        rd = self.rd()
+        w = rd.wifi() if rd else None
+        if not w:
+            self.wifi_state.configure(text=T("Stato del Wi-Fi: nessuna risposta (NanoHam non letta, o firmware senza Wi-Fi)."),
+                                      fg=MUTED)
+            return
+        txt = f"{T('Modalità')}: {T(MODE_TEXT.get(w['mode'], w['mode']))} · {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}"
+        if w["ip"]:
+            txt += f" · IP {w['ip']} · {w['rssi']} dBm · {w['name']}.local"
+        if w["ssid"]:
+            txt += f" · {T('rete')} «{w['ssid']}»"
+        self.wifi_state.configure(text=txt, fg=OK if w["state"] == "OK" else TEXT)
+        if not self._wifi_filled:
+            self._wifi_filled = True
+            self.v_ssid.set(w["ssid"])
+            self.v_wname.set(w["name"] or "nanoham")
+            self.v_wmode.set(next((k for k, v in self._mode_map.items() if v == w["mode"]), T("Fibra e Wi-Fi")))
+
+    def _send_wifi(self):
+        rd = self.rd()
+        if rd is None or not rd.connected:
+            messagebox.showwarning("NanoHam PC", T("Comando non mandato: la porta COM non è aperta."))
+            return
+        mode = self._mode_map.get(self.v_wmode.get(), "BOTH")
+        ssid, pw, name = self.v_ssid.get().strip(), self.v_pass.get(), self.v_wname.get().strip()
+        if mode != "FIBER" and not ssid:
+            messagebox.showwarning("NanoHam PC", T("Scrivi il nome della rete Wi-Fi (SSID)."))
+            return
+        if mode == "WIFI" and not self.board.wifi and not messagebox.askyesno(
+                "NanoHam PC", T("Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più "
+                                "niente finché non scegli Wi-Fi come collegamento. Continuare?")):
+            return
+        self.wifi_btn.configure(state="disabled")
+        self.wifi_msg.configure(text=T("Invio…"), fg=MUTED)
+
+        def work():
+            try:
+                ok, what = rd.configure_wifi(mode, ssid or "-", pw or None, name or "nanoham")
+            except Exception as e:
+                ok, what = False, str(e)
+            self.root.after(0, done, ok, what)
+
+        def done(ok, what):
+            if not self.wifi_btn.winfo_exists():
+                return
+            self.wifi_btn.configure(state="normal")
+            if ok:
+                self.v_pass.set("")
+                self.wifi_msg.configure(text=T("Salvato nella NanoHam."), fg=OK)
+            else:
+                field = {"SSID": T("Rete (SSID)"), "PASS": T("Password"), "NAME": T("Nome in rete"),
+                         "MODE": T("Modalità"), "PORT": T("porta COM non aperta")}.get(what, what)
+                self.wifi_msg.configure(text=f"{T('Non confermato')}: {field}", fg=BAD)
+        threading.Thread(target=work, daemon=True, name="nanoham-wifi").start()
+
     def _tick(self):
         try:
             self._update_measures(time.time())
+            self._update_wifi()
             self._update_log()
         finally:
             self.root.after(250, self._tick)

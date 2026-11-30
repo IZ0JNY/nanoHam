@@ -106,3 +106,36 @@ OUT<n>,<0|1>\n      n = 1 (GPIO 4) o 2 (GPIO 5)
 
 La NanoHam accende o spegne l'uscita e manda subito `CH21` / `CH22` con il nuovo stato. Ogni altra riga
 viene scartata. All'accensione le uscite sono spente. La GIGA non manda nulla.
+
+## Wi-Fi della NanoHam
+
+La NanoHam può anche entrare nella rete Wi-Fi di casa. È un server TCP sulla porta 4000, con un client alla volta, e si
+chiama `<nome>.local` (predefinito `nanoham.local`). Sul Wi-Fi passano le stesse righe `CH<n>,<valore>` e gli
+stessi comandi `OUT<n>,<0|1>` della fibra.
+
+Configurazione (righe esatte, dalla fibra o dal Wi-Fi; si salvano nella scheda):
+
+```
+WIFISSID,<rete>          al massimo 32 caratteri, anche con virgole e spazi
+WIFIPASS,<password>      al massimo 63 caratteri
+WIFINAME,<nome>          lettere, cifre e '-', al massimo 24: diventa <nome>.local
+WIFIMODE,<FIBER|WIFI|BOTH>
+```
+
+- `FIBER`: solo fibra, Wi-Fi spento. È il valore predefinito.
+- `WIFI`: solo Wi-Fi. La fibra non trasmette più, ma accetta ancora i comandi.
+- `BOTH`: fibra e Wi-Fi insieme.
+
+Dal monitor seriale USB: `WIFI SSID <rete>`, `WIFI PASS <password>`, `WIFI NAME <nome>`,
+`WIFI MODE <FIBER|WIFI|BOTH>`, oppure `WIFI` da solo per vedere lo stato.
+
+Ogni 5 s, e dopo ogni comando WIFI, la NanoHam manda una riga di stato su fibra e Wi-Fi:
+
+```
+#WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
+```
+
+Le righe che iniziano con `#` sono informazioni, non misure: la GIGA le ignora.
+Senza modulo in fibra la UART trasmette lo stesso, perché non c'è controllo di flusso: i dati si perdono senza
+bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con il Wi-Fi acceso gli LM35 su A6/A7
+(CH5/CH6) possono leggere male.

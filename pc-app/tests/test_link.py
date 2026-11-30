@@ -2,6 +2,7 @@
 import csv
 import os
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -191,3 +192,97 @@ def test_gui_helpers():
     assert hi - lo >= 0.02
     labels = [gui.tick_fmt(lo, hi).format(lo + (hi - lo) * k / 4) for k in range(5)]
     assert len(set(labels)) == 5                               # no more «3, 3, 3, 3, 3»
+
+
+def test_info_lines_not_bad_and_wifi_status():
+    r = link.Reader("X", opener=lambda p, b: (_ for _ in ()).throw(OSError("no")))
+    r.stop()
+    assert not r.feed("#WIFI,BOTH,OK,192.168.1.77,-58,nanoham,casa, mia")
+    assert r.lines_bad == 0
+    w = r.wifi()
+    assert w == {"mode": "BOTH", "state": "OK", "ip": "192.168.1.77", "rssi": "-58", "name": "nanoham",
+                 "ssid": "casa, mia"}
+    r.feed("garbage")
+    assert r.lines_bad == 1
+
+
+def test_board_wifi_link_and_roundtrip():
+    b = link.Board(port="COM9")
+    assert b.link == "COM9" and not b.wifi
+    b.source, b.host = "wifi", "192.168.1.77"
+    assert b.link == "TCP:192.168.1.77:4000" and b.configured and not b.demo
+    b2 = link.Board.from_dict(b.to_dict())
+    assert (b2.source, b2.host, b2.tcp_port) == ("wifi", "192.168.1.77", 4000)
+    old = link.Board.from_dict({"port": "COM9"})                 # settings from 0.3.x: fiber
+    assert old.source == "fiber" and old.link == "COM9"
+
+
+def test_wifi_value_checks():
+    assert link.wifi_value_ok("SSID", "casa")
+    assert not link.wifi_value_ok("SSID", "")
+    assert not link.wifi_value_ok("SSID", "x" * 33)
+    assert link.wifi_value_ok("PASS", "")
+    assert not link.wifi_value_ok("NAME", "nano ham")
+    assert link.wifi_value_ok("NAME", "nanoham-10g")
+    assert not link.wifi_value_ok("MODE", "ALL")
+
+
+def test_configure_wifi_on_demo():
+    r = link.Reader("DEMO")
+    try:
+        t0 = time.time()
+        while not r.connected and time.time() - t0 < 3:
+            time.sleep(0.05)
+        ok, what = r.configure_wifi("BOTH", "casa", "segreta", "nanoham-10g")
+        assert ok, what
+        t0 = time.time()
+        while time.time() - t0 < 2:
+            w = r.wifi()
+            if w and w["ssid"] == "casa":
+                break
+            time.sleep(0.05)
+        assert w["mode"] == "BOTH" and w["state"] == "OK" and w["name"] == "nanoham-10g"
+        assert r.configure_wifi("BOTH", "casa", None, "bad name") == (False, "NAME")
+    finally:
+        r.stop()
+
+
+def test_reader_over_tcp():
+    """A fake NanoHam on a local TCP port: lines in, OUT commands out."""
+    import socket
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    got = []
+
+    def board():
+        c, _ = srv.accept()
+        c.settimeout(2)
+        c.sendall(b"CH1,7.010\n#WIFI,BOTH,OK,127.0.0.1,-50,nanoham,casa\nCH2,12.0")
+        time.sleep(0.1)
+        c.sendall(b"00\n")
+        try:
+            got.append(c.recv(64))
+        except OSError:
+            pass
+        c.sendall(b"CH21,1.000\n")
+        time.sleep(0.5)
+        c.close()
+
+    th = threading.Thread(target=board, daemon=True)
+    th.start()
+    b = link.Board(source="wifi", host="127.0.0.1", tcp_port=port)
+    r = link.Reader(b.link)
+    try:
+        t0 = time.time()
+        while r.raw(2) is None and time.time() - t0 < 3:
+            time.sleep(0.02)
+        assert r.raw(1) == 7.01 and r.raw(2) == 12.0
+        assert r.wifi()["ip"] == "127.0.0.1"
+        assert r.set_output(1, True)
+        th.join(3)
+        assert got and got[0].startswith(b"OUT1,1\n")
+    finally:
+        r.stop()
+        srv.close()

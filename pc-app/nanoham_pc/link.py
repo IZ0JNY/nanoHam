@@ -12,7 +12,10 @@ measurement «CH<n>,<value>\\n» (a «\\r» is ignored), value with a decimal po
 arrives every 100 ms or more often; a channel with no data for 1 s is shown as «NO DATA».
 
 On the PC the fiber goes into a TEL0153 module and a 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL): Windows sees
-a COM port.
+a COM port. Over Wi-Fi the NanoHam is a TCP server (port 4000, name «nanoham.local») that sends the same lines and
+takes the same commands; the reader's port is then «TCP:<host>:<port>». Lines starting with «#» are information,
+not measurements: «#WIFI,<mode>,<state>,<ip>,<rssi>,<name>,<ssid>» every 5 s. The Wi-Fi is configured by sending
+«WIFISSID,<ssid>», «WIFIPASS,<password>», «WIFINAME,<name>», «WIFIMODE,<FIBER|WIFI|BOTH>».
 
 Every channel is generic: name, unit, value shown = value received × scale + offset, decimals, alarm thresholds.
 Two kinds: «analog» (voltages, currents, temperatures in °C…) and «logic» (a state: received ≥ 0.5 = ON, shown
@@ -35,6 +38,11 @@ BAUD = 115200
 STALE_S = 1.0                     # no data for this long → NO DATA (as the GIGA display)
 HISTORY_S = 3600                  # seconds of history kept in memory for the graphs
 DEMO_PORT = "DEMO"                # pseudo port: a simulated NanoHam, to try the program without hardware
+TCP_PREFIX = "TCP:"               # reader port «TCP:<host>:<port>»: the NanoHam over Wi-Fi
+TCP_PORT = 4000                   # the NanoHam's TCP server
+WIFI_HOST = "nanoham.local"       # its mDNS name (WIFINAME changes it)
+WIFI_MODES = ("FIBER", "WIFI", "BOTH")
+TCP_SILENT_S = 8.0                # nothing for this long on Wi-Fi → reconnect (the board talks every 100 ms)
 
 LINE_RE = re.compile(r"^\s*CH(\d{1,2})\s*,\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$")
 
@@ -144,6 +152,9 @@ class Board:
     enabled: bool = True
     channels: list[Channel] = field(default_factory=nanoham_channels)
     outputs: list[Output] = field(default_factory=nanoham_outputs)
+    source: str = "fiber"                  # "fiber" (COM port) or "wifi" (TCP to host:tcp_port)
+    host: str = WIFI_HOST
+    tcp_port: int = TCP_PORT
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -156,20 +167,40 @@ class Board:
                  for c in d.get("channels") or []] or nanoham_channels()
         outs = [Output(**{k: v for k, v in o.items() if k in Output.__dataclass_fields__})
                 for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in (1, 2)] or nanoham_outputs()
+        try:
+            tcp = int(d.get("tcp_port") or TCP_PORT)
+        except (TypeError, ValueError):
+            tcp = TCP_PORT
         return cls(name=str(d.get("name") or "NanoHam"), port=str(d.get("port") or ""),
                    baud=int(d.get("baud") or BAUD), enabled=bool(d.get("enabled", True)), channels=chans,
-                   outputs=outs)
+                   outputs=outs, source="wifi" if d.get("source") == "wifi" else "fiber",
+                   host=str(d.get("host") or WIFI_HOST).strip(), tcp_port=tcp)
 
     def channel(self, n: int) -> Channel | None:
         return next((c for c in self.channels if c.n == n), None)
 
     @property
+    def wifi(self) -> bool:
+        return self.source == "wifi"
+
+    @property
+    def link(self) -> str:
+        """The reader's port: the COM port, or «TCP:host:port» over Wi-Fi ("" = nothing chosen)."""
+        if self.wifi:
+            return f"{TCP_PREFIX}{self.host.strip()}:{int(self.tcp_port)}" if self.host.strip() else ""
+        return self.port.strip()
+
+    @property
+    def link_label(self) -> str:
+        return f"{self.host.strip()}:{int(self.tcp_port)}" if self.wifi else self.port.strip()
+
+    @property
     def configured(self) -> bool:
-        return bool(self.port.strip())
+        return bool(self.link)
 
     @property
     def demo(self) -> bool:
-        return self.port.strip().upper().startswith(DEMO_PORT)
+        return not self.wifi and self.port.strip().upper().startswith(DEMO_PORT)
 
 
 def link_state(board: Board, rd: "Reader | None", now: float | None = None) -> str:
@@ -215,6 +246,8 @@ class _DemoSerial:
         self._buf: list[bytes] = []
         self._next = time.time()
         self.out = [0.0, 0.0]
+        self.wifi = {"MODE": "FIBER", "SSID": "", "PASS": "", "NAME": "nanoham"}
+        self._status_at = 0.0
 
     def readline(self) -> bytes:
         if not self._buf:
@@ -228,18 +261,87 @@ class _DemoSerial:
                     7: float(int(t / 20) % 2), 8: 0.0, 9: 4.0 + 0.5 * math.sin(t / 9), 10: 1.2 + 0.1 * math.sin(t / 4),
                     11: 2.5 + 0.02 * math.sin(t / 2), 14: 13.8 + 0.05 * math.sin(t / 11),
                     21: self.out[0], 22: self.out[1]}
-            self._buf = [f"CH{i},{v:.3f}\n".encode() for i, v in vals.items()]
+            self._buf.extend(f"CH{i},{v:.3f}\n".encode() for i, v in vals.items())   # extend: write() may have added
+            if now - self._status_at >= 5.0:
+                self._buf.append(self._status())
         return self._buf.pop(0)
+
+    def _status(self) -> bytes:
+        self._status_at = time.time()
+        w = self.wifi
+        st = "OFF" if w["MODE"] == "FIBER" else ("NOSSID" if not w["SSID"] else "OK")
+        ok = st == "OK"
+        return (f"#WIFI,{w['MODE']},{st},{'192.168.1.77' if ok else ''},{-58 if ok else ''},"
+                f"{w['NAME']},{w['SSID']}\n").encode()
 
     def write(self, data: bytes) -> int:
         m = re.fullmatch(rb"OUT([12]),([01])\n", data)
         if m:
             self.out[int(m.group(1)) - 1] = float(m.group(2))
             self._buf.append(f"CH{OUT_STATE_CH + int(m.group(1))},{self.out[int(m.group(1)) - 1]:.3f}\n".encode())
+        m = re.fullmatch(rb"WIFI(SSID|PASS|NAME|MODE),(.+)\n", data)
+        if m and wifi_value_ok(m.group(1).decode(), m.group(2).decode("utf-8", "replace")):
+            self.wifi[m.group(1).decode()] = m.group(2).decode("utf-8", "replace")
+            self._buf.append(self._status())
         return len(data)
 
     def close(self):
         pass
+
+
+def wifi_value_ok(key: str, val: str) -> bool:
+    """The same checks as the firmware (wifiSet): what the NanoHam would refuse is not sent."""
+    if key == "SSID":
+        return 1 <= len(val.encode()) <= 32
+    if key == "PASS":
+        return len(val.encode()) <= 63
+    if key == "NAME":
+        return bool(re.fullmatch(r"[A-Za-z0-9-]{1,24}", val))
+    if key == "MODE":
+        return val in WIFI_MODES
+    return False
+
+
+def wifi_status(line: str) -> dict | None:
+    """«#WIFI,BOTH,OK,192.168.1.77,-58,nanoham,casa» → {mode, state, ip, rssi, name, ssid}; None if not that."""
+    p = line.strip().split(",", 6)
+    if len(p) < 7 or p[0] != "#WIFI":
+        return None
+    return {"mode": p[1], "state": p[2], "ip": p[3], "rssi": p[4], "name": p[5], "ssid": p[6]}
+
+
+class _TcpLink:
+    """The NanoHam over Wi-Fi, with the same readline / write / close as a serial port."""
+
+    def __init__(self, host: str, port: int, timeout: float = 4.0):
+        import socket
+        self._sock = socket.create_connection((host, port), timeout=timeout)
+        self._sock.settimeout(0.5)
+        self._buf = b""
+        self._last = time.time()
+
+    def readline(self) -> bytes:
+        import socket
+        while b"\n" not in self._buf:
+            try:
+                chunk = self._sock.recv(4096)
+            except socket.timeout:
+                if time.time() - self._last > TCP_SILENT_S:
+                    raise ConnectionError(f"Wi-Fi: nessun dato da {TCP_SILENT_S:.0f} s")
+                return b""
+            if not chunk:
+                raise ConnectionError("Wi-Fi: la NanoHam ha chiuso il collegamento")
+            self._last = time.time()
+            self._buf += chunk
+        line, _, self._buf = self._buf.partition(b"\n")
+        return line + b"\n"
+
+    def write(self, data: bytes) -> int:
+        self._sock.sendall(data)
+        return len(data)
+
+    def close(self):
+        self._sock.close()
 
 
 class Reader:
@@ -259,6 +361,7 @@ class Reader:
         self._stop = threading.Event()
         self._ser = None                                             # open port, for send()
         self._rate = collections.deque(maxlen=200)                   # arrival times, for lines/s
+        self.info: dict[str, tuple[float, str]] = {}                 # «#WIFI,…» → "WIFI": (time, line)
         self._thread = threading.Thread(target=self._run, daemon=True, name=f"nanoham-{port}")
         self._thread.start()
 
@@ -266,6 +369,9 @@ class Reader:
     def _open(self):
         if self._opener:
             return self._opener(self.port, self.baud)
+        if self.port.upper().startswith(TCP_PREFIX):
+            host, _, port = self.port[len(TCP_PREFIX):].rpartition(":")
+            return _TcpLink(host, int(port))
         if self.port.upper().startswith(DEMO_PORT):                   # DEMO, DEMO2…: each its own simulated board
             sfx = self.port[len(DEMO_PORT):]
             return _DemoSerial(float(sfx) if sfx.isdigit() else 0.0)
@@ -278,7 +384,11 @@ class Reader:
         t = time.time() if t is None else t
         with self._lock:
             if p is None:
-                if (line.strip() if isinstance(line, str) else line.strip()):
+                txt = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
+                txt = txt.strip()
+                if txt.startswith("#") and "," in txt:                 # information from the board, not a measurement
+                    self.info[txt[1:].split(",", 1)[0]] = (t, txt)
+                elif txt:
                     self.lines_bad += 1
                 return False
             n, v = p
@@ -347,6 +457,52 @@ class Reader:
                 self.send(out_command(n, on))
         threading.Thread(target=retry, daemon=True, name=f"nanoham-out{n}").start()
         return True
+
+    def wifi(self, max_age_s: float = 12.0) -> dict | None:
+        """The board's last Wi-Fi state (from «#WIFI,…», sent every 5 s), None if nothing recent."""
+        with self._lock:
+            x = self.info.get("WIFI")
+        if not x or time.time() - x[0] > max_age_s:
+            return None
+        return wifi_status(x[1])
+
+    def configure_wifi(self, mode: str, ssid: str, password: str | None, name: str, tries: int = 5,
+                       wait_s: float = 0.4) -> tuple[bool, str]:
+        """Sends the Wi-Fi settings to the board and waits for its «#WIFI» answer after each one (blocking: call it
+        from a thread). password None = leave the saved one. The mode goes last: switching to «WIFI» from the fiber
+        silences the fiber, so nothing can be confirmed after it."""
+        for key, val in (("SSID", ssid), ("NAME", name)):
+            if not wifi_value_ok(key, val):
+                return False, key
+        if mode not in WIFI_MODES:
+            return False, "MODE"
+        if password is not None and not wifi_value_ok("PASS", password):
+            return False, "PASS"
+        steps = ([("PASS", password)] if password is not None else []) + [("SSID", ssid), ("NAME", name),
+                                                                          ("MODE", mode)]
+        field_of = {"SSID": "ssid", "NAME": "name", "MODE": "mode"}
+        for key, val in steps:
+            ok = False
+            for _ in range(tries):
+                t0 = time.time()
+                if not self.send(f"WIFI{key},{val}\n".encode("utf-8")):
+                    return False, "PORT"
+                end = t0 + wait_s
+                while time.time() < end and not self._stop.is_set():
+                    with self._lock:
+                        x = self.info.get("WIFI")
+                    st = wifi_status(x[1]) if x and x[0] > t0 else None
+                    if st and (key == "PASS" or st[field_of[key]] == val):
+                        ok = True
+                        break
+                    time.sleep(0.02)
+                if ok:
+                    break
+            if not ok:
+                if key == "MODE" and mode == "WIFI":
+                    return True, ""                                  # fiber now silent: expected
+                return False, key
+        return True, ""
 
     # --- what the UI reads
     def raw(self, n: int, now: float | None = None, stale_s: float = STALE_S) -> float | None:
@@ -473,7 +629,7 @@ class Logger:
             if log:
                 for b in (x for x in boards if x.configured):
                     try:
-                        p = log.write(b, reader(b.port, b.baud), every)
+                        p = log.write(b, reader(b.link, b.baud), every)
                         if p:
                             self.last_path, self.error = p, None
                     except Exception as e:                       # disk full, file open in Excel…

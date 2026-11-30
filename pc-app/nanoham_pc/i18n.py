@@ -47,8 +47,8 @@ EN = {
     "Nome della NanoHam": "NanoHam name",
     "Porta COM": "COM port", "Aggiorna": "Refresh", "Baud": "Baud", "Accesa": "On",
     "— nessuna —": "— none —", "DEMO · NanoHam simulata": "DEMO · simulated NanoHam",
-    "NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il comando delle due uscite. Chiudi EMELab se usa la stessa porta.":
-        "NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL) → PC. Protocol: lines «CH<n>,<value>» at 115200 baud. The program sends the NanoHam only the command of its two outputs. Close EMELab if it uses the same port.",
+    "NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.":
+        "NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL) → PC. Or over Wi-Fi: the NanoHam joins your network and the PC reads it over TCP (port 4000). Protocol: lines «CH<n>,<value>» at 115200 baud. The program sends the NanoHam only the command of its two outputs and the Wi-Fi settings. Close EMELab if it uses the same port.",
     "Canali": "Channels",
     "Per ogni canale: il numero CH che manda la NanoHam, il nome della misura e la sua unità. Valore mostrato = valore ricevuto × rapporto + offset: con un partitore 1:10 davanti all'ingresso metti rapporto 10. Soglie vuote = spente. Tipo «logic»: ricevuto ≥ 0,5 = ON, con i tuoi testi (es. TX / RX) e l'allarme nello stato scelto.":
         "For each channel: the CH number the NanoHam sends, the name of the measurement and its unit. Shown value = received value × ratio + offset: with a 1:10 divider in front of the input set ratio 10. Empty thresholds = off. Type «logic»: received ≥ 0.5 = ON, with your words (e.g. TX / RX) and the alarm in the chosen state.",
@@ -78,6 +78,29 @@ EN = {
     "Errore di scrittura": "Write error", "Sto scrivendo in": "Writing to",
     "Registrazione spenta.": "Logging off.", "In attesa di dati…": "Waiting for data…",
     "Impostazioni non salvate": "Settings not saved",
+    # Wi-Fi
+    "Stato del link": "Link state",
+    "Collegamento": "Link", "Fibra ottica (porta COM)": "Optical fiber (COM port)",
+    "Wi-Fi: indirizzo della NanoHam": "Wi-Fi: NanoHam address", "Porta TCP": "TCP port",
+    "es. nanoham.local oppure l'IP, porta 4000": "e.g. nanoham.local or the IP, port 4000",
+    "Wi-Fi della NanoHam": "NanoHam Wi-Fi",
+    "Solo fibra": "Fiber only", "Solo Wi-Fi": "Wi-Fi only", "Fibra e Wi-Fi": "Fiber and Wi-Fi",
+    "Modalità": "Mode", "Rete (SSID)": "Network (SSID)", "Password": "Password", "Nome in rete": "Network name",
+    "Manda alla NanoHam": "Send to the NanoHam", "rete": "network",
+    "Si manda dalla fibra (o dal Wi-Fi, ma cambiando rete il collegamento cade). La NanoHam lo salva e si collega da sola; il nome in rete diventa <nome>.local. Password vuota = resta quella salvata. «Solo Wi-Fi»: la fibra smette di trasmettere (accetta ancora i comandi). Con il Wi-Fi acceso gli LM35 su A6/A7 (CH5/CH6) possono leggere male: l'ESP32 usa lo stesso ADC.":
+        "Send it over the fiber (or over Wi-Fi, but changing network drops the link). The NanoHam saves it and connects by itself; the network name becomes <name>.local. Empty password = the saved one stays. «Wi-Fi only»: the fiber stops transmitting (it still takes commands). With Wi-Fi on, the LM35s on A6/A7 (CH5/CH6) may read wrong: the ESP32 shares that ADC.",
+    "dati in arrivo dal Wi-Fi": "data arriving over Wi-Fi",
+    "collegata ma nessun dato da più di 1 s": "connected but no data for more than 1 s",
+    "NanoHam non raggiungibile in Wi-Fi": "NanoHam not reachable over Wi-Fi",
+    "scrivi l'indirizzo della NanoHam in Configurazione": "type the NanoHam address in Settings",
+    "Wi-Fi spento": "Wi-Fi off", "manca la rete": "no network set", "si sta collegando": "connecting",
+    "collegata": "connected",
+    "Stato del Wi-Fi: nessuna risposta (NanoHam non letta, o firmware senza Wi-Fi).":
+        "Wi-Fi state: no answer (NanoHam not read, or firmware without Wi-Fi).",
+    "Scrivi il nome della rete Wi-Fi (SSID).": "Type the Wi-Fi network name (SSID).",
+    "Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più niente finché non scegli Wi-Fi come collegamento. Continuare?":
+        "With «Wi-Fi only» the fiber stops transmitting and this program receives nothing until you choose Wi-Fi as the link. Continue?",
+    "Invio…": "Sending…", "Salvato nella NanoHam.": "Saved in the NanoHam.", "Non confermato": "Not confirmed",
 }
 
 
