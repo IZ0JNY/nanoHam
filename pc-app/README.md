@@ -62,7 +62,7 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
 - **Configurazione**: lingua (italiano / inglese), nome della NanoHam, porta COM, baud; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
-  scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare), i nomi delle uscite, i grafici, le tessere
+  scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere
   per riga. Tutto si salva in `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.
 - **Log**: un CSV al giorno (UTC), separatore `;`, valori già scalati e allarmi attivi. Continua a
   registrare anche se cambi pagina.
