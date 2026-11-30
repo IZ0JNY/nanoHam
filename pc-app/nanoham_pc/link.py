@@ -325,8 +325,24 @@ class Reader:
             self.error = str(e)
             return False
 
-    def set_output(self, n: int, on: bool) -> bool:
-        return self.send(out_command(n, on))
+    def set_output(self, n: int, on: bool, tries: int = 5, wait_s: float = 0.3) -> bool:
+        """Sends «OUT<n>,<0|1>» and sends it again (up to «tries» times, every wait_s) until the board confirms it
+        in CH21/CH22: on the fiber a disturbed byte makes the board drop the whole line. False = port not open."""
+        if not self.send(out_command(n, on)):
+            return False
+        want = 1.0 if on else 0.0
+        t0 = time.time()
+
+        def retry():
+            for _ in range(tries - 1):
+                self._stop.wait(wait_s)
+                with self._lock:
+                    x = self.latest.get(OUT_STATE_CH + int(n))
+                if self._stop.is_set() or (x and x[0] > t0 and x[1] == want):
+                    return
+                self.send(out_command(n, on))
+        threading.Thread(target=retry, daemon=True, name=f"nanoham-out{n}").start()
+        return True
 
     # --- what the UI reads
     def raw(self, n: int, now: float | None = None, stale_s: float = STALE_S) -> float | None:

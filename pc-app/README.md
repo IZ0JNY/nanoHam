@@ -106,7 +106,8 @@ OUT1,1     accende Out 1
 OUT2,0     spegne Out 2
 ```
 
-La NanoHam esegue e rimanda subito lo stato in CH21 / CH22 (poi ogni 100 ms). La tessera dell'uscita mostra
+La NanoHam esegue e rimanda subito lo stato in CH21 / CH22 (poi ogni 100 ms). Se la conferma non arriva entro 0,3 s
+il programma rimanda il comando, fino a 5 volte: sulla fibra un byte disturbato fa scartare la riga. La tessera dell'uscita mostra
 lo stato **confermato dalla scheda**, non l'ultimo pulsante premuto: se resta «?», la NanoHam non risponde
 (fibra di ritorno, firmware vecchio). Dal monitor seriale USB della NanoHam si comandano anche con `OUT 1 1`.
 

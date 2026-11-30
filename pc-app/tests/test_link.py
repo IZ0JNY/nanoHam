@@ -111,6 +111,32 @@ def test_outputs_command_and_demo():
     r.stop()
 
 
+def test_output_retried_until_confirmed():
+    sent = []
+
+    class Lossy:
+        """Drops the first two commands, as a disturbed fiber would."""
+        def readline(self):
+            time.sleep(0.05)
+            return b""
+
+        def write(self, d):
+            sent.append(d)
+            if len(sent) >= 3:
+                r.feed(f"CH21,1.000")
+            return len(d)
+
+        def close(self):
+            pass
+
+    r = link.Reader("X", opener=lambda p, b: Lossy())
+    time.sleep(0.1)
+    assert r.set_output(1, True, tries=5, wait_s=0.1)
+    time.sleep(0.8)
+    r.stop()
+    assert sent == [b"OUT1,1\n"] * 3
+
+
 def test_send_without_port():
     r = link.Reader("COM_DOES_NOT_EXIST_99")
     time.sleep(0.2)
