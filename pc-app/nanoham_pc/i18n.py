@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
+"""Italian / English for NanoHam PC. The program is written in Italian; T() gives the English text when the
+language is «en». A text missing from EN stays in Italian (better than an empty label)."""
+from __future__ import annotations
+
+LANG = "it"
+LANGS = {"it": "Italiano", "en": "English"}
+
+EN = {
+    # window, tabs
+    "misure in fibra ottica": "optical fiber measurements",
+    "software progettato da Ivan IZ0JNY": "software designed by Ivan IZ0JNY",
+    "versione": "version",
+    "Misure": "Measurements", "Grafici": "Charts", "Configurazione": "Settings", "Log": "Log",
+    "NanoHam PC — misure in fibra ottica": "NanoHam PC — optical fiber measurements",
+    "ALLARME": "ALARM",
+    # link
+    "Stato del link in fibra": "Fiber link state",
+    "dati in arrivo dalla fibra": "data arriving from the fiber",
+    "porta aperta ma nessun dato da più di 1 s: controlla fibra, moduli TEL0153 e NanoHam":
+        "port open but no data for more than 1 s: check fiber, TEL0153 modules and NanoHam",
+    "porta COM non aperta": "COM port not open",
+    "scegli la porta COM in Configurazione": "choose the COM port in Settings",
+    "lettura spenta in Configurazione": "reading switched off in Settings",
+    "riprovo ogni 2 s": "retrying every 2 s",
+    "righe/s": "lines/s", "scartate": "discarded",
+    "Fibra ottica": "Optical fiber",
+    "DEMO: dati simulati, non sono misure vere": "DEMO: simulated data, not real measurements",
+    "NO PORTA": "NO PORT", "ERRORE": "ERROR", "SPENTA": "OFF",
+    # tiles
+    "nessuna soglia": "no threshold", "nessun allarme": "no alarm", "allarme se": "alarm if",
+    "Uscite": "Outputs",
+    "nessuna conferma": "no confirmation",
+    "confermato dalla NanoHam": "confirmed by the NanoHam",
+    "Comando non mandato: la porta COM non è aperta.": "Command not sent: the COM port is not open.",
+    "La NanoHam non viene letta: scegli la porta COM in Configurazione («DEMO» simula una NanoHam per provare il programma).":
+        "The NanoHam is not being read: choose the COM port in Settings («DEMO» simulates a NanoHam to try the program).",
+    # charts
+    "Ultimi minuti": "Last minutes",
+    "orari in UTC · grafici, titoli e canali in Configurazione": "times in UTC · charts, titles and channels in Settings",
+    "Nessun grafico: la NanoHam non viene letta.": "No chart: the NanoHam is not being read.",
+    "Nessun grafico: aggiungilo in Configurazione.": "No chart: add one in Settings.",
+    "stati": "states", "valore": "value", "nessun dato": "no data",
+    # settings
+    "Lingua": "Language",
+    "Nome della NanoHam": "NanoHam name",
+    "Porta COM": "COM port", "Aggiorna": "Refresh", "Baud": "Baud", "Accesa": "On",
+    "— nessuna —": "— none —", "DEMO · NanoHam simulata": "DEMO · simulated NanoHam",
+    "NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. Protocollo: righe «CH<n>,<valore>» a 115200 baud. Il programma manda alla NanoHam solo il comando delle due uscite. Chiudi EMELab se usa la stessa porta.":
+        "NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL) → PC. Protocol: lines «CH<n>,<value>» at 115200 baud. The program sends the NanoHam only the command of its two outputs. Close EMELab if it uses the same port.",
+    "Canali": "Channels",
+    "Per ogni canale: il numero CH che manda la NanoHam, il nome della misura e la sua unità. Valore mostrato = valore ricevuto × rapporto + offset: con un partitore 1:10 davanti all'ingresso metti rapporto 10. Soglie vuote = spente. Tipo «logic»: ricevuto ≥ 0,5 = ON, con i tuoi testi (es. TX / RX) e l'allarme nello stato scelto.":
+        "For each channel: the CH number the NanoHam sends, the name of the measurement and its unit. Shown value = received value × ratio + offset: with a 1:10 divider in front of the input set ratio 10. Empty thresholds = off. Type «logic»: received ≥ 0.5 = ON, with your words (e.g. TX / RX) and the alarm in the chosen state.",
+    "CH": "CH", "Nome": "Name", "Tipo": "Type", "Unità": "Unit", "Rapporto": "Ratio", "Offset": "Offset",
+    "Decimali": "Decimals", "Fondo scala": "Full scale", "Allarme sotto": "Alarm below", "Allarme sopra": "Alarm above",
+    "Allarme NO DATA": "NO DATA alarm", "Testo ON": "ON text", "Testo OFF": "OFF text", "Allarme se": "Alarm if",
+    "Attivo": "Active",
+    "Salva": "Save", "Aggiungi canale": "Add channel", "Canali NanoHam": "NanoHam channels",
+    "Tessere per riga": "Tiles per row",
+    "Rimettere i canali predefiniti della NanoHam?": "Put back the default NanoHam channels?",
+    "compare due volte.": "appears twice.",
+    "Salvato.": "Saved.",
+    "OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = acceso, spente all'accensione della NanoHam). Il PC manda «OUT<n>,<0|1>» nella fibra; la NanoHam conferma lo stato in CH21 / CH22.":
+        "OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = on, off when the NanoHam powers up). The PC sends «OUT<n>,<0|1>» over the fiber; the NanoHam confirms the state in CH21 / CH22.",
+    "Testo acceso": "On text", "Testo spento": "Off text", "Mostra": "Show", "Salva uscite": "Save outputs",
+    "Spunta i canali di ogni grafico. Unità diverse nello stesso grafico vanno sull'asse di destra.":
+        "Tick the channels of each chart. Different units in the same chart go on the right axis.",
+    "Titolo": "Title", "Altezza": "Height", "Aggiungi grafico": "Add chart", "Grafici predefiniti": "Default charts",
+    "Salva grafici": "Save charts", "Togli": "Remove", "Grafico": "Chart",
+    "Rapporto: deve essere un numero": "Ratio: must be a number",
+    "non è un numero": "is not a number", "CH da 1 a 99": "CH from 1 to 99",
+    # log
+    "Registrazione su file CSV": "CSV file logging",
+    "Un file per giorno (UTC), separatore «;», valori già scalati, con gli allarmi attivi. Si apre con Excel o LibreOffice. Registra anche con la finestra ridotta a icona.":
+        "One file per day (UTC), «;» separator, scaled values, with the active alarms. Opens with Excel or LibreOffice. Keeps logging with the window minimised.",
+    "Registra": "Log", "Cartella": "Folder", "Ogni (s)": "Every (s)", "Apri cartella": "Open folder",
+    "Errore di scrittura": "Write error", "Sto scrivendo in": "Writing to",
+    "Registrazione spenta.": "Logging off.", "In attesa di dati…": "Waiting for data…",
+    "Impostazioni non salvate": "Settings not saved",
+}
+
+
+def T(s: str) -> str:
+    return EN.get(s, s) if LANG == "en" else s

@@ -185,3 +185,9 @@ def test_gui_helpers():
     g = gui.default_graphs(link.Board())
     assert [x["title"] for x in g] == ["kV", "V", "°C", "stati", "A"]
     assert gui.nice_range(5, 5)[0] < 5 < gui.nice_range(5, 5)[1]
+    lo, hi = gui.nice_range(0, 0)
+    assert lo == 0 and hi > 0                                  # steady 0 V: no negative axis
+    lo, hi = gui.nice_range(2.995, 3.005, 0.02)
+    assert hi - lo >= 0.02
+    labels = [gui.tick_fmt(lo, hi).format(lo + (hi - lo) * k / 4) for k in range(5)]
+    assert len(set(labels)) == 5                               # no more «3, 3, 3, 3, 3»
