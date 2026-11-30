@@ -1,21 +1,43 @@
 # NanoHam PC
 
-Programma per PC che legge le misure delle schede NanoHam (reading board) dalla fibra ottica e le mostra
-in una pagina sola, nello stile di EMELab (Streamlit). Per ora è un programma a sé, per le prove;
-il nucleo (`nanoham_pc/link.py`) non usa Streamlit e si può spostare in EMELab come scheda.
+Programma per PC che legge una NanoHam attraverso la fibra ottica e ne comanda le due uscite.
+La pagina è come la scheda nanoHam di EMELab, ma senza setup e bande: una NanoHam sola, generica,
+dove per ogni canale scegli il numero, il nome della misura, l'unità, il partitore e le soglie.
+
+![Misure](docs/misure.png)
 
 ## Collegamento
 
-NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC.
-Windows vede una porta COM. Una porta per ogni NanoHam (10, 24, 47 GHz…).
+![Banco di prova: NanoHam, due TEL0153, fibra SC duplex e display GIGA](docs/banco.jpg)
 
-Protocollo: quello di `control-board/GigaMeasureDisplay/PROTOCOLLO.md`, 115200 8N1, una riga per misura
-`CH<n>,<valore>\n` (es. `CH1,7.532`). Un canale senza dati per 1 s diventa `NO DATA`.
+```
+NanoHam (D0/D1) → TEL0153 → fibra SC duplex → TEL0153 → cavo USB-TTL 3,3 V → PC (porta COM)
+```
+
+Lato PC serve un secondo modulo DFRobot TEL0153 e un cavo USB-seriale a 3,3 V,
+per esempio il Waveshare **USB TO TTL (D)** (FT232RNL):
+
+![Waveshare USB TO TTL (D)](docs/adattatore.jpg)
+
+| cavo Waveshare | TEL0153 lato PC |
+|---|---|
+| selettore **3V3** (non 5V) | |
+| VCC (rosso) | VCC |
+| GND (nero) | GND |
+| TXD (verde) | RX del modulo |
+| RXD (blu) | TX del modulo |
+
+- TX e RX si incrociano: il TXD del cavo va all'RX del modulo e viceversa.
+- Fibre incrociate anche fra i due moduli: TX ottico di uno nell'RX ottico dell'altro.
+- Windows vede il cavo come una porta COM (in Gestione dispositivi, «Porte (COM e LPT)»).
+  Se non compare, installa il driver FTDI VCP da ftdichip.com.
+- I colori dei fili sono quelli stampati sul cavo: controllali sull'etichetta del tuo.
 
 ## Avvio (Windows)
 
 1. Installa Python 3.10 o più nuovo da python.org (spunta «Add Python to PATH»).
 2. Doppio clic su **Avvia NanoHam PC.bat**: la prima volta installa i pacchetti, poi apre il programma.
+3. In ⚙️ Configurazione scegli la porta COM del cavo e premi 💾 Salva.
 
 Oppure da terminale, nella cartella `pc-app`:
 
@@ -25,41 +47,67 @@ python -m nanoham_pc.desktop          # finestra propria (pywebview) o browser
 streamlit run nanoham_main.py          # solo browser
 ```
 
-Senza hardware scegli la porta **DEMO**: una NanoHam simulata.
+Senza hardware scegli la porta **DEMO**: una NanoHam simulata, valori in arancione e la scritta
+«DEMO: dati simulati». Anche le uscite funzionano in DEMO.
+
+Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
 
 ## Pagine
 
-- **🔴 Misure**: valore grande e barra per ogni canale, stato del link (LINK / NO DATA / ERRORE), righe al
-  secondo. Bordo rosso e avviso quando un canale esce dalle soglie o resta senza dati.
-- **📈 Grafici**: gli ultimi 1–60 minuti. Grafici, titoli, canali e altezza si scelgono in Configurazione.
-  Unità diverse nello stesso grafico: la seconda va sull'asse di destra.
-- **⚙️ Configurazione**: schede (nome, porta COM, baud, accesa/spenta) e, per ogni canale, nome, tipo,
-  unità, rapporto (partitore), offset, decimali, fondo scala, soglie di allarme. Tutto si salva in
-  `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.
-- **📒 Log**: un CSV per scheda e per giorno (UTC), separatore `;`, valori già scalati e allarmi attivi.
-  Continua a registrare anche se cambi pagina.
+- **🔴 Misure**: stato del link (LINK / NO DATA / ERRORE / NO PORTA), una tessera per canale con valore,
+  barra e soglie, e le due uscite con i pulsanti per accenderle e spegnerle. Bordo rosso e avviso quando
+  un canale esce dalle soglie o resta senza dati.
+- **📈 Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
+  cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
+- **⚙️ Configurazione**: porta COM, baud, la tabella dei canali, i nomi delle uscite, i grafici, le tessere
+  per riga. Tutto si salva in `%APPDATA%\NanoHamPC\settings.json` e si ricarica all'avvio.
+- **📒 Log**: un CSV al giorno (UTC), separatore `;`, valori già scalati e allarmi attivi. Continua a
+  registrare anche se cambi pagina.
 
 Valore mostrato = valore ricevuto × rapporto + offset. Tipi di canale:
 
-- `analog`: tensioni, correnti, temperature (°C)…
-- `logic`: uno stato. Ricevuto ≥ 0,5 = ON. Testi a scelta (es. `PTT` / `RX`) e allarme nello stato scelto.
+- `analog`: tensioni, correnti, temperature…
+- `logic`: uno stato. Ricevuto ≥ 0,5 = ON. Testi a scelta (es. `TX` / `RX`) e allarme nello stato scelto.
 
-## Canali
+## Canali della NanoHam
 
-| canale | nome | tipo | firmware |
+Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e scale si cambiano dal programma.
+
+| canale | predefinito | sorgente | valore |
 |---|---|---|---|
-| CH1 | V Helix (kV) | analog | inviato |
-| CH2 | V Master (V) | analog | inviato |
-| CH3 | V Slave (V) | analog | inviato |
-| CH4 | V Aux (V) | analog | inviato |
-| CH5 | T box (°C, LM35 su A6) | analog | inviato |
-| CH6 | T heatsink (°C, LM35 su A7) | analog | inviato |
-| CH7 | In 1 (GPIO 6) | logic | inviato |
-| CH8 | In 2 (GPIO 7) | logic | inviato |
+| CH1 | V Helix (kV) | ADC di precisione DFR1184 0x48, AIN1 | 0..10 V |
+| CH2 | V Master | A1, partitore 1:10 | volt reali |
+| CH3 | V Slave | A2, partitore 1:5 | volt reali |
+| CH4 | V Aux | A3, partitore 1:5 | volt reali |
+| CH5 | T box | LM35 su A6 | °C |
+| CH6 | T heatsink | LM35 su A7 | °C |
+| CH7 | PTT (In 1) | ingresso logico GPIO 6 | 0/1 |
+| CH8 | In 2 | ingresso logico GPIO 7 | 0/1 |
+| CH9 | I A0 (ACS712) | ACS712-30A su A0 | ampere |
+| CH10 | I INA219 | INA219 0x40, shunt 0,1 Ω | ampere |
+| CH11 | ADC A · AIN2 | DFR1184 0x48, AIN2 | 0..10 V |
+| CH12 | ADC B · AIN1 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
+| CH13 | ADC B · AIN2 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
+| CH14 | V INA219 | tensione del bus dell'INA219 | volt |
+| CH21 | (uscita 1) | stato di Out 1, GPIO 4 | 0/1 |
+| CH22 | (uscita 2) | stato di Out 2, GPIO 5 | 0/1 |
 
-CH5..CH8 li manda `ReadingBoardADC.ino` sulla NanoHam come nel firmware nanoHam_09; la GIGA li ignora.
-Con un firmware più vecchio, che manda solo CH1..CH4, togli «Attivo» a CH5..CH8 in Configurazione per non
-avere l'allarme NO DATA. Numeri, nomi e tipi si cambiano comunque a piacere.
+CH12 e CH13 partono spenti: attivali in Configurazione quando monti il secondo DFR1184
+(selettori A1=0 A0=1, a scheda spenta). Un canale che non arriva per 1 s diventa `NO DATA`.
+
+## Uscite
+
+Out 1 = GPIO 4, Out 2 = GPIO 5, come nel firmware nanoHam_09 (HIGH = acceso). All'accensione della
+NanoHam sono spente. Il PC manda nella fibra una riga:
+
+```
+OUT1,1     accende Out 1
+OUT2,0     spegne Out 2
+```
+
+La NanoHam esegue e rimanda subito lo stato in CH21 / CH22 (poi ogni 100 ms). La tessera dell'uscita mostra
+lo stato **confermato dalla scheda**, non l'ultimo pulsante premuto: se resta «?», la NanoHam non risponde
+(fibra di ritorno, firmware vecchio). Dal monitor seriale USB della NanoHam si comandano anche con `OUT 1 1`.
 
 ## Test
 

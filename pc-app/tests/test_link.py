@@ -73,14 +73,49 @@ def test_logic_channel():
 def test_board_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setenv("NANOHAM_PC_HOME", str(tmp_path))
     d = settings.load()
-    assert [c.name for c in d["boards"][0].channels][:4] == ["V Helix", "V Master", "V Slave", "V Aux"]
-    d["boards"][0].channels[1].alarm_max = 15.0
-    d["boards"].append(link.Board(name="24 GHz", port="COM9"))
+    assert d["board"].port == "" and "graphs" not in d
+    assert [c.name for c in d["board"].channels][:4] == ["V Helix", "V Master", "V Slave", "V Aux"]
+    d["board"].channels[1].alarm_max = 15.0
+    d["board"].channels[1].name = "Tensione rete"
+    d["board"].outputs[0].name = "Relè TX"
+    d["board"].port = "COM9"
+    d["graphs"] = [{"title": "V", "series": [2, 3], "height": 300}]
     settings.save(d)
     e = settings.load()
-    assert [b.name for b in e["boards"]] == ["10 GHz", "24 GHz"]
-    assert e["boards"][0].channels[1].alarm_max == 15.0
-    assert e["boards"][1].port == "COM9"
+    assert e["board"].port == "COM9"
+    assert e["board"].channels[1].alarm_max == 15.0 and e["board"].channels[1].name == "Tensione rete"
+    assert e["board"].outputs[0].name == "Relè TX"
+    assert e["graphs"] == [{"title": "V", "series": [2, 3], "height": 300}]
+
+
+def test_old_settings_with_boards(tmp_path, monkeypatch):
+    """0.1.0 saved a list of boards and graph series as «board|n»: the first board becomes the NanoHam."""
+    monkeypatch.setenv("NANOHAM_PC_HOME", str(tmp_path))
+    old = {"boards": [link.Board(name="10 GHz", port="COM5").to_dict(), link.Board(name="24 GHz").to_dict()],
+           "graphs": [{"title": "kV", "series": ["10 GHz|1", "24 GHz|1", "10 GHz|2"], "height": 320}]}
+    (settings.config_dir() / "settings.json").write_text(__import__("json").dumps(old), encoding="utf-8")
+    e = settings.load()
+    assert e["board"].name == "10 GHz" and e["board"].port == "COM5" and "boards" not in e
+    assert e["graphs"][0]["series"] == [1, 2]
+
+
+def test_outputs_command_and_demo():
+    assert link.out_command(1, True) == b"OUT1,1\n"
+    assert link.out_command(2, False) == b"OUT2,0\n"
+    r = link.Reader(link.DEMO_PORT + "7")
+    time.sleep(0.3)
+    assert r.raw(21) == 0.0 and r.raw(22) == 0.0
+    assert r.set_output(2, True)
+    time.sleep(0.4)
+    assert r.raw(22) == 1.0 and r.raw(21) == 0.0
+    r.stop()
+
+
+def test_send_without_port():
+    r = link.Reader("COM_DOES_NOT_EXIST_99")
+    time.sleep(0.2)
+    assert not r.set_output(1, True)
+    r.stop()
 
 
 def test_csv_log(tmp_path):
@@ -107,3 +142,4 @@ def test_demo_reader():
     assert r.status() == "LINK"
     assert 6.5 < r.raw(1) < 7.5
     assert r.raw(8) == 0.0
+    assert r.raw(10) is not None and r.raw(14) is not None

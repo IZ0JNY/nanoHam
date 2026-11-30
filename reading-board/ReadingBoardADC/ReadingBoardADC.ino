@@ -15,16 +15,28 @@
  *   CH6 T heatsink  LM35 su A7, gradi C
  *   CH7 In 1        ingresso logico GPIO 6, 0/1 (HIGH = 1)
  *   CH8 In 2        ingresso logico GPIO 7, 0/1
+ *   CH9 I A0        corrente ACS712-30A su A0, ampere (formula di nanoHam_09)
+ *   CH10 I INA219   corrente INA219 0x40 (shunt 0,1 ohm), ampere
+ *   CH11            DFR1184 0x48 ingresso AIN2, 0..10 V
+ *   CH12 / CH13     secondo DFR1184 0x49 (switch A1=0 A0=1), AIN1 / AIN2, 0..10 V
+ *                   (facoltativo: se manca, CH12/CH13 non vengono mandati)
+ *   CH14 V INA219   tensione del bus dell'INA219, volt
+ *   CH21 / CH22     stato delle uscite Out 1 (GPIO 4) / Out 2 (GPIO 5), 0/1
  *   Per CH2..CH4 si manda la tensione vera all'ingresso della NanoHam
  *   (pin x partitore), quindi sulla GIGA la scala di questi canali e' 1.
- *   CH5..CH8 li legge il programma per PC (pc-app/); la GIGA li ignora.
+ *   CH5..CH22 li legge il programma per PC (pc-app/); la GIGA li ignora.
+ *
+ * Uscite (solo NanoHam): GPIO 4 = Out 1, GPIO 5 = Out 2, spente all'accensione.
+ * Si comandano dalla fibra con una riga "OUT<n>,<0|1>\n" (es. "OUT1,1"),
+ * oppure dal monitor seriale USB con "OUT 1 1". Lo stato torna in CH21/CH22.
  *
  * Altre schede (UNO R4 WiFi, prove): due DFR1184
  *   Modulo A  0x48 (A1=0 A0=0)  AIN1 -> CH1, AIN2 -> CH2
  *   Modulo B  0x49 (A1=0 A0=1)  AIN1 -> CH3, AIN2 -> CH4
  *
  * Protocollo (vedi control-board/GigaMeasureDisplay/PROTOCOLLO.md):
- *   una riga per misura "CH<n>,<volt>\n", 115200 8N1.
+ *   una riga per misura "CH<n>,<valore>\n", 115200 8N1; verso la NanoHam
+ *   solo "OUT<n>,<0|1>\n".
  *
  * Il DFR1184 ha un microcontrollore a bordo davanti all'ADS1115: si scrive il
  * canale nel registro 0x20, il modulo impiega ~50 ms ad aggiornare, poi si
@@ -71,19 +83,16 @@ const uint16_t MATRIX_STEP_MS  = 200;   // aggiornamento della matrice
 const uint16_t PRINT_MS        = 500;
 
 // Numero di moduli DFR1184 montati (1 o 2).
-#ifdef NANOHAM
-#define NUM_MODULES   1
-#else
-#define NUM_MODULES   2
-#endif
+#define NUM_MODULES   2        // sulla NanoHam il secondo (0x49) e' facoltativo
 
 #ifdef NANOHAM
 // Ingressi analogici della NanoHam (come nel firmware nanoHam_09):
 // pin, rapporto (valore mandato = volt al pin x rapporto), canale del protocollo.
 // LM35: 10 mV/grado C, quindi rapporto 100 -> gradi C (come readTemperature).
 struct NanoInput { uint8_t pin; float ratio; uint8_t ch; uint32_t sumMv; uint16_t n; };
-#define NANO_NIN 5
+#define NANO_NIN 6
 NanoInput nanoIn[NANO_NIN] = {
+  { A0,   1.0f, 9, 0, 0 },   // ACS712 (volt al pin, convertiti in A in nanoTask)
   { A1,  10.0f, 2, 0, 0 },   // V_in2 -> V Master
   { A2,   5.0f, 3, 0, 0 },   // V_in3 -> V Slave
   { A3,   5.0f, 4, 0, 0 },   // V_in4 -> V Aux
@@ -96,6 +105,20 @@ NanoDigital nanoDin[2] = {
   { 6, 7 },                  // In 1
   { 7, 8 },                  // In 2
 };
+// Uscite (nanoHam_09: Out_1 = GPIO 4, Out_2 = GPIO 5, HIGH = acceso): pin, canale di stato.
+struct NanoOutput { uint8_t pin; uint8_t ch; bool on; };
+NanoOutput nanoOut[2] = {
+  { 4, 21, false },          // Out 1
+  { 5, 22, false },          // Out 2
+};
+// ACS712-30A su A0, come readCurrent() di nanoHam_09: I = 1.51 * (V - 1.65) / sensibilita'.
+const float ACS_ZERO_V = 1.65f;
+const float ACS_SENS   = 0.056f;  // V/A
+const float ACS_K      = 1.51f;
+// INA219 (0x40, default di accensione: 32 V, +-320 mV, 12 bit, continuo).
+const uint8_t  ADDR_INA219  = 0x40;
+const float    INA_SHUNT    = 0.1f;   // ohm, R100 del modulo (3,2 A max)
+const uint16_t INA_MS       = 100;
 // Oversampling: l'ADC della ESP32 e' a 12 bit; con 4^4 = 256 campioni mediati
 // per ogni invio si guadagnano 4 bit di risoluzione (16 bit equivalenti). Il
 // rumore dell'ADC fa da "dither". Migliora la risoluzione, non la linearita':
@@ -103,7 +126,7 @@ NanoDigital nanoDin[2] = {
 const uint16_t NANO_OVERSAMPLE = 256;    // campioni per misura e per canale
 const uint8_t  NANO_BURST      = 26;     // campioni per canale a ogni passo
 const uint16_t NANO_SAMPLE_MS  = 10;     // un passo ogni 10 ms -> 256 in ~100 ms
-const uint16_t NANO_SEND_MS    = 100;    // invio CH2..CH8
+const uint16_t NANO_SEND_MS    = 100;    // invio CH2..CH10, CH14, CH21, CH22
 #endif
 
 // Seriale di debug su USB (commentare per disattivare).
@@ -137,11 +160,11 @@ struct Module {
 
 Module mods[NUM_MODULES] = {
 #ifdef NANOHAM
-  { ADDR_MOD_A, {1, 0}, false, false, 0 },   // solo AIN1 = V Helix
+  { ADDR_MOD_A, {1, 11}, false, false, 0 },  // AIN1 = V Helix, AIN2 = CH11
+  { ADDR_MOD_B, {12, 13}, false, false, 0 }, // facoltativo
 #else
   { ADDR_MOD_A, {1, 2}, false, false, 0 },
 #endif
-#if NUM_MODULES > 1
   { ADDR_MOD_B, {3, 4}, false, false, 0 },
 #endif
 };
@@ -345,7 +368,54 @@ uint32_t nanoLastSample = 0, nanoLastSend = 0;
 // bloccare il resto) e li somma. Quando un canale ha NANO_OVERSAMPLE campioni,
 // ne fa la media e la manda. analogReadMilliVolts usa la calibrazione di
 // fabbrica dell'ADC ESP32 (correzione della curva).
-float nanoV[NANO_NIN] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };   // ultima media per canale
+float nanoV[NANO_NIN] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };   // ultima media per canale
+
+// INA219: legge un registro a 16 bit; false se non risponde.
+bool inaRead(uint8_t reg, int16_t &out) {
+  I2C_BUS.beginTransmission(ADDR_INA219);
+  I2C_BUS.write(reg);
+  if (I2C_BUS.endTransmission() != 0) return false;
+  if (I2C_BUS.requestFrom(ADDR_INA219, (uint8_t)2) != 2) return false;
+  out = (int16_t)(((uint16_t)I2C_BUS.read() << 8) | I2C_BUS.read());
+  return true;
+}
+
+uint32_t inaLast = 0;
+void inaTask() {
+  if (millis() - inaLast < INA_MS) return;
+  inaLast = millis();
+  int16_t sh, bus;
+  if (!inaRead(0x01, sh) || !inaRead(0x02, bus)) return;    // assente: niente CH10/CH14
+  sendMeasure(10, sh * 0.00001f / INA_SHUNT);                  // shunt: 10 uV per bit
+  sendMeasure(14, ((uint16_t)bus >> 3) * 0.004f);              // bus: 4 mV per bit
+}
+
+void setOutput(uint8_t n, bool on) {
+  if (n < 1 || n > 2) return;
+  nanoOut[n - 1].on = on;
+  digitalWrite(nanoOut[n - 1].pin, on ? HIGH : LOW);
+  sendMeasure(nanoOut[n - 1].ch, on ? 1.0f : 0.0f);           // conferma subito
+}
+
+// Comandi dalla fibra: solo righe esatte "OUT<n>,<0|1>". Il resto si scarta.
+char linkBuf[24];
+uint8_t linkLen = 0;
+void linkCommandTask() {
+  while (LINK_SERIAL.available()) {
+    char c = LINK_SERIAL.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (linkLen < sizeof(linkBuf) - 1) linkBuf[linkLen++] = c;
+      else linkLen = sizeof(linkBuf);                          // troppo lunga: scartata
+      continue;
+    }
+    if (linkLen == 6 && strncmp(linkBuf, "OUT", 3) == 0 && linkBuf[4] == ','
+        && (linkBuf[3] == '1' || linkBuf[3] == '2') && (linkBuf[5] == '0' || linkBuf[5] == '1')) {
+      setOutput(linkBuf[3] - '0', linkBuf[5] == '1');
+    }
+    linkLen = 0;
+  }
+}
 
 void nanoTask() {
   if (millis() - nanoLastSample >= NANO_SAMPLE_MS) {
@@ -365,8 +435,14 @@ void nanoTask() {
   }
   if (millis() - nanoLastSend >= NANO_SEND_MS) {
     nanoLastSend = millis();
-    for (uint8_t i = 0; i < NANO_NIN; i++) if (nanoV[i] >= 0.0f) sendMeasure(nanoIn[i].ch, nanoV[i]);
+    for (uint8_t i = 0; i < NANO_NIN; i++) {
+      if (nanoV[i] < 0.0f) continue;
+      float v = nanoV[i];
+      if (nanoIn[i].ch == 9) v = ACS_K * (v - ACS_ZERO_V) / ACS_SENS;   // ACS712 -> ampere
+      sendMeasure(nanoIn[i].ch, v);
+    }
     for (NanoDigital &d : nanoDin) sendMeasure(d.ch, digitalRead(d.pin) == HIGH ? 1.0f : 0.0f);
+    for (NanoOutput &o : nanoOut) sendMeasure(o.ch, o.on ? 1.0f : 0.0f);
   }
 }
 #endif
@@ -493,7 +569,17 @@ void handleCommand(char *line) {
   for (char *c = line; *c; c++) *c = toupper(*c);
   if (wizCh) { wizInput(line); return; }
   char *tok = strtok(line, " \t");
-  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET"); return; }
+#ifdef NANOHAM
+  if (tok && strcmp(tok, "OUT") == 0) {
+    char *a = strtok(NULL, " \t"), *b = strtok(NULL, " \t");
+    if (a && b && (atoi(a) == 1 || atoi(a) == 2) && (strcmp(b, "0") == 0 || strcmp(b, "1") == 0)) {
+      setOutput(atoi(a), b[0] == '1');
+      calReply("OK");
+    } else calReply("Uso: OUT <1|2> <0|1>");
+    return;
+  }
+#endif
+  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1"); return; }
 
   tok = strtok(NULL, " \t");
   if (!tok || strcmp(tok, "SHOW") == 0) { for (uint8_t i = 1; i <= 4; i++) calPrintCh(i); return; }
@@ -577,6 +663,7 @@ void setup() {
   analogReadResolution(12);
   for (NanoInput &n : nanoIn) analogSetPinAttenuation(n.pin, ADC_11db);
   for (NanoDigital &d : nanoDin) pinMode(d.pin, INPUT);   // come nanoHam_09, senza pull-up
+  for (NanoOutput &o : nanoOut) { digitalWrite(o.pin, LOW); pinMode(o.pin, OUTPUT); }   // spente
 #endif
   I2C_BUS.begin();
   I2C_BUS.setClock(100000);
@@ -606,6 +693,8 @@ void loop() {
 #endif
 #ifdef NANOHAM
   nanoTask();
+  inaTask();
+  linkCommandTask();
 #endif
   printSummary();
 #ifdef DEBUG_SERIAL

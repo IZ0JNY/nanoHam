@@ -85,7 +85,24 @@ La NanoHam manda anche queste misure, con lo stesso formato; la GIGA le ignora (
 | CH6 | T heatsink | °C (LM35 su A7) |
 | CH7 | In 1 | 0 o 1 (GPIO 6) |
 | CH8 | In 2 | 0 o 1 (GPIO 7) |
+| CH9 | I A0 | ampere (ACS712-30A su A0, formula di nanoHam_09) |
+| CH10 | I INA219 | ampere (INA219 0x40, shunt 0,1 Ω) |
+| CH11 | ADC A AIN2 | 0..10 V (DFR1184 0x48) |
+| CH12, CH13 | ADC B AIN1, AIN2 | 0..10 V (secondo DFR1184 0x49, se montato) |
+| CH14 | V INA219 | volt (bus dell'INA219) |
+| CH21, CH22 | Out 1, Out 2 | 0 o 1, stato delle uscite GPIO 4 e 5 |
 
 Come nel firmware nanoHam_09: temperatura = volt al pin × 100 (LM35, 10 mV/°C), ingressi senza pull-up,
-HIGH = 1. Valori ogni 100 ms, come CH2..CH4. Il programma per PC in `pc-app/` legge qualsiasi `CH<n>` con
-nome, unità, scala e soglie modificabili.
+HIGH = 1. Valori ogni 100 ms. Il programma per PC in `pc-app/` legge qualsiasi `CH<n>` con nome, unità,
+scala e soglie modificabili.
+
+## Comandi verso la NanoHam
+
+La fibra è bidirezionale. Dal PC (programma `pc-app/`) arrivano solo righe esatte:
+
+```
+OUT<n>,<0|1>\n      n = 1 (GPIO 4) o 2 (GPIO 5)
+```
+
+La NanoHam accende o spegne l'uscita e manda subito `CH21` / `CH22` con il nuovo stato. Ogni altra riga
+viene scartata. All'accensione le uscite sono spente. La GIGA non manda nulla.

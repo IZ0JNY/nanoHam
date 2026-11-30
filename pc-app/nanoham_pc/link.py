@@ -1,20 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
-"""NanoHam link on the PC: reads the reading board's lines from a serial (COM) port, keeps the latest values and a
-short history, checks the alarm thresholds and writes a CSV log.
+"""NanoHam link on the PC: reads the NanoHam's lines from a serial (COM) port, keeps the latest values and a short
+history, checks the alarm thresholds and writes a CSV log. The only thing sent to the board is the command
+of its two outputs, «OUT<n>,<0|1>» (n = 1 → GPIO 4, 2 → GPIO 5), confirmed by the board in CH21 / CH22.
 
-No Streamlit here: this module is the core that can be moved into EMELab as a tab later.
+No Streamlit here. Same code as EMELab's nanoHam tab (emelab/nanoham.py), without setups and bands: NanoHam PC
+reads one generic NanoHam, whose channels (number, name, unit, scale, thresholds) are chosen by the user.
 
 Protocol (nanoHam repo, control-board/GigaMeasureDisplay/PROTOCOLLO.md): UART 115200 8N1, one ASCII line per
 measurement «CH<n>,<value>\\n» (a «\\r» is ignored), value with a decimal point, e.g. «CH1,7.532». Each channel
 arrives every 100 ms or more often; a channel with no data for 1 s is shown as «NO DATA».
 
 On the PC the fiber goes into a TEL0153 module and a 3.3 V USB-TTL cable (e.g. Waveshare FT232RNL): Windows sees
-a COM port. Several boards (one per band: 10, 24, 47 GHz…) each have their own port and Reader.
+a COM port.
 
 Every channel is generic: name, unit, value shown = value received × scale + offset, decimals, alarm thresholds.
 Two kinds: «analog» (voltages, currents, temperatures in °C…) and «logic» (a state: received ≥ 0.5 = ON, shown
-with the user's words, e.g. «PTT» / «RX», alarm when it is in the state chosen as alarm).
+with the user's words, e.g. «TX» / «RX», alarm when it is in the state chosen as alarm).
 The defaults are the NanoHam channels: CH1..CH4 voltages, CH5/CH6 temperatures (LM35), CH7/CH8 logic inputs."""
 from __future__ import annotations
 
@@ -86,26 +88,60 @@ class Channel:
 
 
 def nanoham_channels() -> list[Channel]:
-    """The NanoHam channels (PROTOCOLLO.md): CH1..CH4 voltages, CH5/CH6 temperatures, CH7/CH8 logic inputs."""
+    """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
+    2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
     return [
-        Channel(1, "V Helix", "kV", full_scale=10.0),                   # DFR1184: 0..10 V = 0..10 kV
-        Channel(2, "V Master", "V", full_scale=24.0),                   # NanoHam sends real volts (divider applied)
-        Channel(3, "V Slave", "V", full_scale=24.0),
-        Channel(4, "V Aux", "V", full_scale=24.0),
+        Channel(1, "V Helix", "kV", full_scale=10.0),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
+        Channel(2, "V Master", "V", full_scale=24.0),                   # A1, real volts (divider applied)
+        Channel(3, "V Slave", "V", full_scale=24.0),                    # A2
+        Channel(4, "V Aux", "V", full_scale=24.0),                      # A3
         Channel(5, "T box", "°C", decimals=1, full_scale=100.0, alarm_max=60.0),      # LM35 on A6
         Channel(6, "T heatsink", "°C", decimals=1, full_scale=100.0, alarm_max=70.0), # LM35 on A7
-        Channel(7, "In 1", "", kind="logic"),                                       # GPIO 6
+        Channel(7, "PTT (In 1)", "", kind="logic", on_text="TX", off_text="RX"),     # GPIO 6
         Channel(8, "In 2", "", kind="logic"),                                       # GPIO 7
+        Channel(9, "I A0 (ACS712)", "A", decimals=2, full_scale=30.0),               # ACS712-30A on A0
+        Channel(10, "I INA219", "A", decimals=3, full_scale=3.2),                    # INA219 0x40
+        Channel(11, "ADC A · AIN2", "V", full_scale=10.0),                           # DFR1184 0x48 AIN2
+        # second DFR1184 (0x49) is optional: switched off until it is mounted
+        Channel(12, "ADC B · AIN1", "V", full_scale=10.0, enabled=False),
+        Channel(13, "ADC B · AIN2", "V", full_scale=10.0, enabled=False),
+        Channel(14, "V INA219", "V", decimals=2, full_scale=26.0),                   # INA219 bus voltage
     ]
 
 
 @dataclass
+class Output:
+    """A NanoHam output driven from the PC: «OUT<n>,<0|1>» over the fiber, state read back in CH<state_ch>."""
+    n: int                                 # 1 = GPIO 4, 2 = GPIO 5
+    name: str = ""
+    on_text: str = "ON"
+    off_text: str = "OFF"
+    enabled: bool = True
+
+    @property
+    def state_ch(self) -> int:
+        return OUT_STATE_CH + self.n
+
+
+OUT_STATE_CH = 20                          # Out 1 → CH21, Out 2 → CH22
+
+
+def nanoham_outputs() -> list[Output]:
+    return [Output(1, "Out 1"), Output(2, "Out 2")]
+
+
+def out_command(n: int, on: bool) -> bytes:
+    return f"OUT{int(n)},{1 if on else 0}\n".encode("ascii")
+
+
+@dataclass
 class Board:
-    name: str = "10 GHz"                   # user label, e.g. the band
-    port: str = DEMO_PORT
+    name: str = "NanoHam"                  # user label
+    port: str = ""                         # "" = no COM port chosen yet (nothing is opened)
     baud: int = BAUD
     enabled: bool = True
     channels: list[Channel] = field(default_factory=nanoham_channels)
+    outputs: list[Output] = field(default_factory=nanoham_outputs)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -114,11 +150,32 @@ class Board:
     def from_dict(cls, d: dict) -> "Board":
         chans = [Channel(**{k: v for k, v in c.items() if k in Channel.__dataclass_fields__})
                  for c in d.get("channels") or []] or nanoham_channels()
-        return cls(name=str(d.get("name") or "NanoHam"), port=str(d.get("port") or DEMO_PORT),
-                   baud=int(d.get("baud") or BAUD), enabled=bool(d.get("enabled", True)), channels=chans)
+        outs = [Output(**{k: v for k, v in o.items() if k in Output.__dataclass_fields__})
+                for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in (1, 2)] or nanoham_outputs()
+        return cls(name=str(d.get("name") or "NanoHam"), port=str(d.get("port") or ""),
+                   baud=int(d.get("baud") or BAUD), enabled=bool(d.get("enabled", True)), channels=chans,
+                   outputs=outs)
 
     def channel(self, n: int) -> Channel | None:
         return next((c for c in self.channels if c.n == n), None)
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.port.strip())
+
+    @property
+    def demo(self) -> bool:
+        return self.port.strip().upper().startswith(DEMO_PORT)
+
+
+def link_state(board: Board, rd: "Reader | None", now: float | None = None) -> str:
+    """State of the fiber link of one board: SPENTA (switched off), NO PORTA (no COM port chosen), ERRORE (port
+    not opened), NO DATA (port open, nothing for 1 s: fiber, module or board), LINK (data arriving)."""
+    if not board.enabled:
+        return "SPENTA"
+    if not board.configured:
+        return "NO PORTA"
+    return rd.status(now) if rd else "NO DATA"
 
 
 def alarm_of(ch: Channel, value: float | None) -> str | None:
@@ -146,12 +203,14 @@ def serial_ports() -> list[tuple[str, str]]:
 
 
 class _DemoSerial:
-    """A NanoHam that is not there: CH1..CH8 every 100 ms, slowly moving, CH1 near 7 kV, In 1 toggling every 20 s."""
+    """A NanoHam that is not there: every channel each 100 ms, slowly moving, CH1 near 7 kV, In 1 toggling every
+    20 s; it obeys «OUT<n>,<0|1>» as the real one does and sends the state back in CH21/CH22."""
 
     def __init__(self, seed: float = 0.0):
         self._t0 = time.time() - seed * 37
         self._buf: list[bytes] = []
         self._next = time.time()
+        self.out = [0.0, 0.0]
 
     def readline(self) -> bytes:
         if not self._buf:
@@ -160,11 +219,20 @@ class _DemoSerial:
                 time.sleep(self._next - now)
             self._next = max(self._next + 0.1, time.time() - 0.5)
             t = time.time() - self._t0
-            vals = (7.0 + 0.15 * math.sin(t / 7), 12.0 + 0.2 * math.sin(t / 3), 12.0 + 0.1 * math.cos(t / 5),
-                    5.0 + 0.05 * math.sin(t), 31.0 + 2 * math.sin(t / 60), 45.0 + 5 * math.sin(t / 40),
-                    float(int(t / 20) % 2), 0.0)
-            self._buf = [f"CH{i},{v:.3f}\n".encode() for i, v in enumerate(vals, 1)]
+            vals = {1: 7.0 + 0.15 * math.sin(t / 7), 2: 12.0 + 0.2 * math.sin(t / 3), 3: 12.0 + 0.1 * math.cos(t / 5),
+                    4: 5.0 + 0.05 * math.sin(t), 5: 31.0 + 2 * math.sin(t / 60), 6: 45.0 + 5 * math.sin(t / 40),
+                    7: float(int(t / 20) % 2), 8: 0.0, 9: 4.0 + 0.5 * math.sin(t / 9), 10: 1.2 + 0.1 * math.sin(t / 4),
+                    11: 2.5 + 0.02 * math.sin(t / 2), 14: 13.8 + 0.05 * math.sin(t / 11),
+                    21: self.out[0], 22: self.out[1]}
+            self._buf = [f"CH{i},{v:.3f}\n".encode() for i, v in vals.items()]
         return self._buf.pop(0)
+
+    def write(self, data: bytes) -> int:
+        m = re.fullmatch(rb"OUT([12]),([01])\n", data)
+        if m:
+            self.out[int(m.group(1)) - 1] = float(m.group(2))
+            self._buf.append(f"CH{OUT_STATE_CH + int(m.group(1))},{self.out[int(m.group(1)) - 1]:.3f}\n".encode())
+        return len(data)
 
     def close(self):
         pass
@@ -185,6 +253,7 @@ class Reader:
         self.error: str | None = None
         self.connected = False
         self._stop = threading.Event()
+        self._ser = None                                             # open port, for send()
         self._rate = collections.deque(maxlen=200)                   # arrival times, for lines/s
         self._thread = threading.Thread(target=self._run, daemon=True, name=f"nanoham-{port}")
         self._thread.start()
@@ -193,8 +262,9 @@ class Reader:
     def _open(self):
         if self._opener:
             return self._opener(self.port, self.baud)
-        if self.port.upper() == DEMO_PORT:
-            return _DemoSerial()
+        if self.port.upper().startswith(DEMO_PORT):                   # DEMO, DEMO2…: each its own simulated board
+            sfx = self.port[len(DEMO_PORT):]
+            return _DemoSerial(float(sfx) if sfx.isdigit() else 0.0)
         import serial
         return serial.Serial(self.port, self.baud, timeout=0.5)
 
@@ -222,6 +292,7 @@ class Reader:
             s = None
             try:
                 s = self._open()
+                self._ser = s
                 self.connected, self.error = True, None
                 while not self._stop.is_set():
                     ln = s.readline()
@@ -230,6 +301,7 @@ class Reader:
             except Exception as e:                                   # port busy, missing, cable pulled…
                 self.connected, self.error = False, str(e)
             finally:
+                self._ser = None
                 try:
                     if s:
                         s.close()
@@ -240,6 +312,21 @@ class Reader:
 
     def stop(self):
         self._stop.set()
+
+    def send(self, data: bytes) -> bool:
+        """Writes to the board (the fiber is duplex); False when the port is not open."""
+        s = self._ser
+        if s is None or not self.connected:
+            return False
+        try:
+            s.write(data)
+            return True
+        except Exception as e:
+            self.error = str(e)
+            return False
+
+    def set_output(self, n: int, on: bool) -> bool:
+        return self.send(out_command(n, on))
 
     # --- what the UI reads
     def raw(self, n: int, now: float | None = None, stale_s: float = STALE_S) -> float | None:
@@ -364,7 +451,7 @@ class Logger:
             with self._lock:
                 log, boards, every = self._log, list(self.boards), self.every_s
             if log:
-                for b in boards:
+                for b in (x for x in boards if x.configured):
                     try:
                         p = log.write(b, reader(b.port, b.baud), every)
                         if p:
