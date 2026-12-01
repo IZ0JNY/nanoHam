@@ -579,7 +579,7 @@ class App:
             self.root.bell()
             if self.cfg.get("alarm_popup", True):
                 self._alarm_popup(new_alarms)
-        title = f"{b.name} — {T('nanoHam Console — misure in fibra ottica')}"
+        title = f"{b.name} — {'nanoHam Console'}"
         self.root.title((f"{T('ALLARME')} " + " | ".join(alarms) + " — " + title) if alarms and not b.demo else title)
 
     def _alarm_popup(self, lines: list[str]):
