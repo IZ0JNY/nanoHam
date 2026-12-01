@@ -14,20 +14,21 @@ Questo manuale vale per la versione **0.6** e successive.
 ## Indice
 
 1. [Cosa serve](#cosa-serve)
-2. [Installazione](#installazione)
-3. [Primo avvio](#primo-avvio)
-4. [Come è fatta la finestra](#come-è-fatta-la-finestra)
-5. [Pagina Misure](#pagina-misure)
-6. [Pagina Grafici](#pagina-grafici)
-7. [Pagina Configurazione](#pagina-configurazione)
-8. [Pagina Log](#pagina-log)
-9. [Pagina Analisi](#pagina-analisi)
-10. [Allarmi](#allarmi)
-11. [Nome e numero di serie](#nome-e-numero-di-serie)
-12. [Comandi dal monitor seriale USB](#comandi-dal-monitor-seriale-usb)
-13. [Dove salva le impostazioni](#dove-salva-le-impostazioni)
-14. [Problemi e soluzioni](#problemi-e-soluzioni)
-15. [Riferimento rapido](#riferimento-rapido)
+2. [Senza fibra: cavo USB-seriale diretto](#senza-fibra-cavo-usb-seriale-diretto)
+3. [Installazione](#installazione)
+4. [Primo avvio](#primo-avvio)
+5. [Come è fatta la finestra](#come-è-fatta-la-finestra)
+6. [Pagina Misure](#pagina-misure)
+7. [Pagina Grafici](#pagina-grafici)
+8. [Pagina Configurazione](#pagina-configurazione)
+9. [Pagina Log](#pagina-log)
+10. [Pagina Analisi](#pagina-analisi)
+11. [Allarmi](#allarmi)
+12. [Nome e numero di serie](#nome-e-numero-di-serie)
+13. [Comandi dal monitor seriale USB](#comandi-dal-monitor-seriale-usb)
+14. [Dove salva le impostazioni](#dove-salva-le-impostazioni)
+15. [Problemi e soluzioni](#problemi-e-soluzioni)
+16. [Riferimento rapido](#riferimento-rapido)
 
 ---
 
@@ -43,6 +44,7 @@ Questo manuale vale per la versione **0.6** e successive.
 | Secondo modulo TEL0153 vicino al PC | riceve la fibra |
 | Cavo USB-seriale a 3,3 V (es. Waveshare USB TO TTL con FT232RNL) | porta la fibra nel PC come porta COM |
 | In alternativa: rete Wi-Fi a 2,4 GHz | la NanoHam entra nella rete di casa o della stazione |
+| Senza fibra: lo stesso cavo USB-seriale a 3,3 V, attaccato direttamente alla NanoHam | vedi [Senza fibra](#senza-fibra-cavo-usb-seriale-diretto) |
 
 La fibra è la scelta migliore vicino ai trasmettitori, perché è immune alla RF e tiene la NanoHam isolata dal PC.
 Il Wi-Fi è comodo quando il PC è lontano o in un'altra stanza.
@@ -52,6 +54,41 @@ Il Wi-Fi è comodo quando il PC è lontano o in un'altra stanza.
 - Windows 10 o 11, a 64 bit. Python non serve.
 - Il firmware della NanoHam con il Wi-Fi e la ricerca reti, dal 1° dicembre 2026 in poi. Senza Wi-Fi nel firmware
   la fibra funziona lo stesso, ma la parte Wi-Fi resta vuota.
+
+---
+
+## Senza fibra: cavo USB-seriale diretto
+
+Chi non vuole la fibra collega la NanoHam al PC con un cavo USB-seriale a 3,3 V, lo stesso che si usa lato PC con
+la fibra: il **Waveshare USB TO TTL (D)**, con chip FTDI FT232RNL. Va bene anche un altro cavo USB-seriale a 3,3 V,
+ma questo è quello provato.
+
+![Waveshare USB TO TTL (D)](docs/adattatore.jpg)
+
+Il cavo prende il posto del modulo TEL0153 sulla NanoHam, sugli stessi pin. Il TEL0153 va staccato, perché due
+dispositivi sugli stessi pin non funzionano.
+
+| cavo Waveshare | NanoHam |
+|---|---|
+| selettore **3V3** (mai 5V) | |
+| GND (nero) | GND |
+| TXD (verde) | D0 (RX) |
+| RXD (blu) | D1 (TX) |
+| VCC (rosso) | **non collegarlo**: la NanoHam ha la sua alimentazione |
+
+- TX e RX si incrociano: il TXD del cavo va all'RX della NanoHam (D0) e viceversa.
+- Il selettore deve stare su **3V3**: i pin della Nano ESP32 non reggono i 5 V.
+- I colori dei fili sono quelli stampati sul cavo: controllali sull'etichetta del tuo.
+- Per il programma è uguale alla fibra: il cavo FTDI viene trovato da solo e lo stato è **LINK OPTICAL**.
+- Senza fibra il PC e la NanoHam non sono più isolati (la massa è in comune) e il cavo raccoglie la RF. Vicino ai
+  trasmettitori usa un cavo corto, oppure il Wi-Fi.
+
+È anche il modo consigliato per **impostare il Wi-Fi la prima volta** senza fibra: colleghi il cavo, imposti la rete
+come in [Primo avvio](#primo-avvio), scegli **Wi-Fi** e poi stacchi il cavo.
+
+**Non usare la USB della Nano ESP32 per leggere le misure.** Aprire e chiudere quella porta può lasciare la scheda
+ferma nel bootloader (compare un'altra porta COM): serve un reset. La USB della Nano serve solo per caricare il
+firmware e per la calibrazione.
 
 ---
 
@@ -83,7 +120,7 @@ Se il cavo non viene trovato, vai in **Configurazione → Collegamento**, scegli
 
 **In Wi-Fi**
 
-La prima volta la rete si imposta dalla fibra (o dalla USB, vedi più avanti):
+La prima volta la rete si imposta dalla fibra o, senza fibra, dal cavo USB-seriale diretto (vedi [Senza fibra](#senza-fibra-cavo-usb-seriale-diretto)):
 
 1. Con la NanoHam in LINK sulla fibra, vai in **Configurazione → Collegamento**.
 2. Scegli **Fibra e Wi-Fi**.

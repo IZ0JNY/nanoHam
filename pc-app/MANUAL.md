@@ -15,20 +15,21 @@ screenshots here are in English.
 ## Contents
 
 1. [What you need](#what-you-need)
-2. [Installation](#installation)
-3. [First start](#first-start)
-4. [The window](#the-window)
-5. [Measurements page](#measurements-page)
-6. [Charts page](#charts-page)
-7. [Settings page](#settings-page)
-8. [Log page](#log-page)
-9. [Analysis page](#analysis-page)
-10. [Alarms](#alarms)
-11. [Name and serial number](#name-and-serial-number)
-12. [USB serial monitor commands](#usb-serial-monitor-commands)
-13. [Where settings are stored](#where-settings-are-stored)
-14. [Troubleshooting](#troubleshooting)
-15. [Quick reference](#quick-reference)
+2. [Without fiber: direct USB-serial cable](#without-fiber-direct-usb-serial-cable)
+3. [Installation](#installation)
+4. [First start](#first-start)
+5. [The window](#the-window)
+6. [Measurements page](#measurements-page)
+7. [Charts page](#charts-page)
+8. [Settings page](#settings-page)
+9. [Log page](#log-page)
+10. [Analysis page](#analysis-page)
+11. [Alarms](#alarms)
+12. [Name and serial number](#name-and-serial-number)
+13. [USB serial monitor commands](#usb-serial-monitor-commands)
+14. [Where settings are stored](#where-settings-are-stored)
+15. [Troubleshooting](#troubleshooting)
+16. [Quick reference](#quick-reference)
 
 ---
 
@@ -44,6 +45,7 @@ screenshots here are in English.
 | Second TEL0153 module near the PC | receives the fiber |
 | 3.3 V USB-serial cable (e.g. Waveshare USB TO TTL with FT232RNL) | brings the fiber into the PC as a COM port |
 | Or: a 2.4 GHz Wi-Fi network | the NanoHam joins the home or station network |
+| Without fiber: the same 3.3 V USB-serial cable, wired straight to the NanoHam | see [Without fiber](#without-fiber-direct-usb-serial-cable) |
 
 Fiber is the best choice near transmitters: it is immune to RF and keeps the NanoHam isolated from the PC. Wi-Fi is
 handy when the PC is far away or in another room.
@@ -53,6 +55,41 @@ handy when the PC is far away or in another room.
 - Windows 10 or 11, 64-bit. Python is not needed.
 - NanoHam firmware with Wi-Fi and network search (1 December 2026 or later). Without Wi-Fi in the firmware the fiber
   still works, the Wi-Fi part just stays empty.
+
+---
+
+## Without fiber: direct USB-serial cable
+
+If you do not want the fiber, connect the NanoHam to the PC with a 3.3 V USB-serial cable, the same one used on the
+PC side with the fiber: the **Waveshare USB TO TTL (D)**, with the FTDI FT232RNL chip. Another 3.3 V USB-serial cable
+also works, but this is the tested one.
+
+![Waveshare USB TO TTL (D)](docs/adattatore.jpg)
+
+The cable takes the place of the TEL0153 module on the NanoHam, on the same pins. Unplug the TEL0153: two devices on
+the same pins do not work.
+
+| Waveshare cable | NanoHam |
+|---|---|
+| selector on **3V3** (never 5V) | |
+| GND (black) | GND |
+| TXD (green) | D0 (RX) |
+| RXD (blue) | D1 (TX) |
+| VCC (red) | **leave unconnected**: the NanoHam has its own supply |
+
+- TX and RX cross over: the cable's TXD goes to the NanoHam's RX (D0) and vice versa.
+- The selector must be on **3V3**: the Nano ESP32 pins do not take 5 V.
+- The wire colours are the ones printed on the cable: check the label on yours.
+- For the program it is the same as the fiber: the FTDI cable is found by itself and the state is **LINK OPTICAL**.
+- Without fiber the PC and the NanoHam are no longer isolated (common ground) and the cable picks up RF. Near
+  transmitters use a short cable, or Wi-Fi.
+
+It is also the recommended way to **set up the Wi-Fi the first time** without fiber: plug in the cable, set the
+network as in [First start](#first-start), choose **Wi-Fi**, then unplug the cable.
+
+**Do not use the Nano ESP32's own USB to read the measurements.** Opening and closing that port can leave the board
+stuck in the bootloader (another COM port appears): it needs a reset. The Nano's USB is only for uploading firmware
+and for calibration.
 
 ---
 
@@ -84,7 +121,7 @@ If the cable is not found, go to **Settings → Link**, choose the COM port and 
 
 **Over Wi-Fi**
 
-The first time, the network is set over the fiber (or over USB, see below):
+The first time, the network is set over the fiber or, without fiber, over the direct USB-serial cable (see [Without fiber](#without-fiber-direct-usb-serial-cable)):
 
 1. With the NanoHam in LINK on the fiber, go to **Settings → Link**.
 2. Choose **Fiber and Wi-Fi**.
