@@ -142,6 +142,23 @@ def round_rect(cv: tk.Canvas, x1, y1, x2, y2, r=8, **kw):
     return cv.create_polygon(pts, smooth=True, **kw)
 
 
+def signal_look(rssi: int) -> tuple[int, str, str]:
+    """dBm → (bars 0..4, colour, word) as in the network list."""
+    bars = link.signal_bars(rssi)
+    col = OK if bars >= 3 else (WARN if bars == 2 else BAD)
+    word = ("molto debole", "debole", "discreto", "buono", "ottimo")[bars]
+    return bars, col, word
+
+
+def draw_bars(cv: tk.Canvas, rssi: int | None):
+    """Four signal bars, as on a phone (grey when unknown)."""
+    cv.delete("all")
+    bars, col, _ = signal_look(rssi) if rssi is not None else (0, OFF, "")
+    for i in range(4):
+        h = 5 + i * 4
+        cv.create_rectangle(3 + i * 6, 18 - h, 7 + i * 6, 18, outline="", fill=col if i < bars else "#dee2e6")
+
+
 class Btn(tk.Frame):
     """A flat button as in EMELab: red with white text for the main action, white with a thin grey border
     otherwise. The border is a 1-pixel frame around the button: on Windows a tk.Button draws no coloured border."""
@@ -808,7 +825,19 @@ class App:
                                                                               sticky="w", pady=(4, 0))
         self.scan_box = tk.Frame(self.wifi_rows, bg=CARD)               # networks found by the NanoHam
         self.scan_box.grid(row=3, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        self.wifi_state = tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
+        self.scan_box.grid_remove()                                       # shown only after «Cerca reti»
+        self.state_box = tk.Frame(lk, bg=CARD)
+        self.wifi_conn = tk.Frame(self.state_box, bg=CARD, highlightthickness=1, highlightbackground=LINE)
+        self.conn_cv = tk.Canvas(self.wifi_conn, width=30, height=20, bg=CARD, highlightthickness=0)
+        self.conn_cv.pack(side="left", padx=(10, 8), pady=6)
+        self.conn_main = tk.Label(self.wifi_conn, bg=CARD, fg=TEXT, font=(FONT, 11, "bold"), anchor="w")
+        self.conn_main.pack(side="left")
+        self.conn_sig = tk.Label(self.wifi_conn, bg=CARD, fg=OK, font=(FONT, 10, "bold"), anchor="w")
+        self.conn_sig.pack(side="left", padx=(14, 0))
+        self.conn_sub = tk.Label(self.wifi_conn, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w")
+        self.conn_sub.pack(side="left", padx=(14, 10))
+        self.wifi_state = tk.Label(self.state_box, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
+        self.wifi_state.pack(anchor="w")
         bb = tk.Frame(lk, bg=CARD)
         self.link_bb = bb
         self.wifi_btn = Btn(bb, T("Salva e manda alla NanoHam"), self._apply_link, primary=True)
@@ -1174,13 +1203,13 @@ class App:
         """Only the fields the chosen link needs: COM port for the fiber, network for the Wi-Fi."""
         m = self.v_mode.get()
         self.link_help.configure(text=T(self.LINK_HELP[m]))
-        for w in (self.fiber_row, self.wifi_rows, self.wifi_state, self.link_bb):
+        for w in (self.fiber_row, self.wifi_rows, self.state_box, self.link_bb):
             w.pack_forget()
         if m in ("FIBER", "BOTH"):
             self.fiber_row.pack(anchor="w", padx=10, pady=(8, 0))
         if m in ("WIFI", "BOTH"):
             self.wifi_rows.pack(anchor="w", padx=10, pady=(8, 0))
-        self.wifi_state.pack(anchor="w", padx=10, pady=(8, 0))
+        self.state_box.pack(anchor="w", padx=10, pady=(8, 0))
         self.link_bb.pack(anchor="w", padx=10, pady=(10, 0))
 
     def _update_wifi(self):
@@ -1199,16 +1228,34 @@ class App:
                 self.save()
                 self._update_head()
         w = rd.wifi() if rd else None
+        conn = bool(w and w["state"] == "OK" and w["ip"])
+        if conn:                                             # the network in use and its signal, in plain sight
+            try:
+                rssi = int(w["rssi"])
+            except ValueError:
+                rssi = None
+            draw_bars(self.conn_cv, rssi)
+            self.conn_main.configure(text=f"{T('Collegata a')} «{w['ssid']}»")
+            if rssi is not None:
+                _, col, word = signal_look(rssi)
+                self.conn_sig.configure(text=f"{rssi} dBm · {T('segnale')} {T(word)}", fg=col)
+            else:
+                self.conn_sig.configure(text="")
+            self.conn_sub.configure(text=f"IP {w['ip']} · {w['name']}.local")
+            if not self.wifi_conn.winfo_ismapped():
+                self.wifi_conn.pack(anchor="w", pady=(0, 6), before=self.wifi_state)
+        elif self.wifi_conn.winfo_ismapped():
+            self.wifi_conn.pack_forget()
         if not w:
             self.wifi_state.configure(text=T("Stato del Wi-Fi: nessuna risposta (NanoHam non letta, o firmware senza Wi-Fi)."),
                                       fg=MUTED)
             return
         txt = f"NanoHam: {T(MODE_TEXT.get(w['mode'], w['mode']))} · Wi-Fi {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}"
-        if w["ip"]:
-            txt += f" · IP {w['ip']} · {w['rssi']} dBm · {w['name']}.local"
-        if w["ssid"]:
+        if conn:                                             # network and signal are in the box above
+            txt = f"NanoHam: {T(MODE_TEXT.get(w['mode'], w['mode']))}"
+        elif w["ssid"]:
             txt += f" · {T('rete')} «{w['ssid']}»"
-        self.wifi_state.configure(text=txt, fg=OK if w["state"] == "OK" else TEXT)
+        self.wifi_state.configure(text=txt, fg=MUTED if conn else TEXT)
         if not self._wifi_filled:                            # first answer: the board's own values in the fields
             self._wifi_filled = True
             if w["ssid"] and not self.v_ssid.get():
@@ -1227,6 +1274,7 @@ class App:
         self.scan_btn.btn.configure(text=T("Cerco…"))
         for w in self.scan_box.winfo_children():
             w.destroy()
+        self.scan_box.grid()
         tk.Label(self.scan_box, text=T("La NanoHam sta cercando le reti (qualche secondo)…"), bg=CARD, fg=MUTED,
                  font=(FONT, 9)).pack(anchor="w")
 
@@ -1248,6 +1296,7 @@ class App:
     def _show_networks(self, nets):
         for w in self.scan_box.winfo_children():
             w.destroy()
+        self.scan_box.grid()
         if nets is None:
             tk.Label(self.scan_box, bg=CARD, fg=BAD, font=(FONT, 9),
                      text=T("Nessuna risposta: aggiorna il firmware della NanoHam (serve la ricerca reti) e riprova.")) \
@@ -1262,17 +1311,13 @@ class App:
         lst = tk.Frame(self.scan_box, bg=CARD, highlightthickness=1, highlightbackground=LINE)
         lst.pack(anchor="w", pady=(4, 0))
         for n in nets[:12]:
-            bars = link.signal_bars(n["rssi"])
-            col = OK if bars >= 3 else (WARN if bars == 2 else BAD)
+            bars, col, word = signal_look(n["rssi"])
             row = tk.Frame(lst, bg=CARD, cursor="hand2")
             row.pack(fill="x")
             cv = tk.Canvas(row, width=30, height=20, bg=CARD, highlightthickness=0)
-            for i in range(4):                               # signal bars, as on a phone
-                h = 5 + i * 4
-                cv.create_rectangle(3 + i * 6, 18 - h, 7 + i * 6, 18, outline="",
-                                    fill=col if i < bars else "#dee2e6")
+            draw_bars(cv, n["rssi"])
             cv.pack(side="left", padx=(8, 6), pady=3)
-            q = (T("ottimo"), T("buono"), T("discreto"), T("debole"), T("molto debole"))[4 - bars] if bars else T("molto debole")
+            q = T(word)
             a = tk.Label(row, text=f"{n['rssi']} dBm", width=8, anchor="e", bg=CARD, fg=col, font=(FONT, 10, "bold"))
             a.pack(side="left")
             b2 = tk.Label(row, text=q, width=11, anchor="w", bg=CARD, fg=MUTED, font=(FONT, 9))
@@ -1288,6 +1333,7 @@ class App:
                 self.v_ssid.set(ssid)
                 for w in self.scan_box.winfo_children():
                     w.destroy()
+                self.scan_box.grid_remove()
                 self.e_pass.focus_set()
 
             def hover(_e, ps=parts, on=True):
