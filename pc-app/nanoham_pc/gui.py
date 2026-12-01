@@ -43,7 +43,7 @@ LINK_TEXT_WIFI = {"LINK": "dati in arrivo dal Wi-Fi",
                   "ERRORE": "NanoHam non raggiungibile in Wi-Fi",
                   "NO PORTA": "scrivi l'indirizzo della NanoHam in Configurazione",
                   "SPENTA": "lettura spenta in Configurazione"}
-WIFI_STATE_TEXT = {"OFF": "Wi-Fi spento", "NOSSID": "manca la rete", "CONNECTING": "si sta collegando",
+WIFI_STATE_TEXT = {"OFF": "spento", "NOSSID": "manca la rete", "CONNECTING": "si sta collegando",
                    "OK": "collegata"}
 MODE_TEXT = {"FIBER": "Solo fibra", "WIFI": "Solo Wi-Fi", "BOTH": "Fibra e Wi-Fi"}
 GRAPH_MIN = [1, 5, 15, 30, 60]

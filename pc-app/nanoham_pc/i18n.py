@@ -84,6 +84,7 @@ EN = {
     "Nome": "Name", "Fibra ottica": "Optical fiber", "Codice di fabbrica": "Factory code",
     "Indirizzo IP (facoltativo)": "IP address (optional)",
     "Salva e manda alla NanoHam": "Save and send to the NanoHam",
+    "spento": "off",
     "Cerca reti": "Find networks",
     "Cerco…": "Searching…",
     "Per cercare le reti la NanoHam deve essere collegata (stato LINK): le reti le cerca lei, col suo segnale.":
