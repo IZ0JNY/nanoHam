@@ -27,6 +27,8 @@ WizardStyle=modern
 UsePreviousAppDir=no
 UninstallDisplayIcon={app}\nanoHamConsole.exe
 SetupIconFile=..\nanoham_pc\assets\nanoham.ico
+; tells Explorer to redraw icons at the end, so shortcuts show the new icon and not the cached one
+ChangesAssociations=yes
 
 [Languages]
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
@@ -37,6 +39,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\nanoHamConsole.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\nanoham_pc\assets\nanoham.ico"; DestDir: "{app}"; DestName: "nanoHamConsole.ico"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; DestName: "LEGGIMI.md"; Flags: ignoreversion
 
 [InstallDelete]
@@ -50,9 +53,11 @@ Type: dirifempty; Name: "{autoprograms}\NanoHam PC"
 Type: files; Name: "{autodesktop}\NanoHam PC.lnk"
 
 [Icons]
-Name: "{group}\nanoHam Console"; Filename: "{app}\nanoHamConsole.exe"
+Name: "{group}\nanoHam Console"; Filename: "{app}\nanoHamConsole.exe"; IconFilename: "{app}\nanoHamConsole.ico"
 Name: "{group}\{cm:UninstallProgram,nanoHam Console}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\nanoHam Console"; Filename: "{app}\nanoHamConsole.exe"; Tasks: desktopicon
+Name: "{autodesktop}\nanoHam Console"; Filename: "{app}\nanoHamConsole.exe"; IconFilename: "{app}\nanoHamConsole.ico"; Tasks: desktopicon
 
 [Run]
+; refreshes the Windows icon cache (an icon already seen for nanoHamConsole.exe stays otherwise)
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoesntexist
 Filename: "{app}\nanoHamConsole.exe"; Description: "{cm:LaunchProgram,nanoHam Console}"; Flags: nowait postinstall skipifsilent
