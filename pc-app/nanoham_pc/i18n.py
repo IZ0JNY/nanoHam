@@ -97,6 +97,11 @@ EN = {
         "Networks seen by the NanoHam, strongest on top. Click one to choose it:",
     "ottimo": "excellent", "buono": "good", "discreto": "fair", "debole": "weak", "molto debole": "very weak",
     "aperta": "open", "protetta": "secured",
+    "Linee": "Lines", "Gradini": "Steps", "Punti": "Points", "Area": "Area", "Barre": "Bars",
+    "Impostazioni": "Settings", "Tipo": "Type",
+    "Nessun canale attivo: attivali nella tabella Canali.": "No active channel: switch them on in the Channels table.",
+    "Spunta i canali di ogni grafico (ci sono solo quelli attivi). Il tipo si cambia anche dalla pagina Grafici. Il colore di ogni linea si sceglie nella colonna Colore dei canali.":
+        "Tick the channels of each chart (only the active ones are listed). The type can also be changed on the Charts page. The colour of each line is chosen in the Colour column of the channels.",
     "Collegata a": "Connected to", "segnale": "signal",
     "Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. Il codice di fabbrica viene dal chip ed è il suo numero di serie.":
         "The name is saved in the NanoHam too (e.g. 10GHz, 47GHz), so you recognise it on any PC. The factory code comes from the chip and is its serial number.",

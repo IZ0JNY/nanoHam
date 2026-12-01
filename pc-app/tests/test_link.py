@@ -368,3 +368,14 @@ def test_wifi_scan_lines():
         assert link.signal_bars(-48) == 4 and link.signal_bars(-90) == 0
     finally:
         rd.stop()
+
+
+def test_graph_type_saved_and_bins():
+    from nanoham_pc import settings
+    g = settings._graphs([{"title": "V", "series": [2], "height": 200, "type": "bars"},
+                          {"title": "x", "series": [1], "type": "pie"}])
+    assert g[0]["type"] == "bars" and "type" not in g[1]
+    from nanoham_pc.gui import bins_of, tint
+    b = bins_of([(0.5, 1.0), (0.6, 3.0), (9.5, 5.0)], 0, 10, n=10)
+    assert b[0] == 2.0 and b[9] == 5.0 and b[5] is None
+    assert tint("#000000", 0.5) == "#7f7f7f"

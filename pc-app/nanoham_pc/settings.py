@@ -29,8 +29,11 @@ def default_log_dir() -> str:
     return str(Path.home() / "Documents" / "NanoHam log")
 
 
+GRAPH_KINDS = ("line", "step", "points", "area", "bars")    # chart types (gui.GRAPH_TYPES)
+
+
 def _graphs(raw) -> list[dict] | None:
-    """Graphs as {title, series: [channel numbers], height}; series saved by 0.1.0 as «board|n» become n."""
+    """Graphs as {title, series: [channel numbers], height, type}; series saved by 0.1.0 as «board|n» become n."""
     if not isinstance(raw, list):
         return None
     out = []
@@ -42,7 +45,9 @@ def _graphs(raw) -> list[dict] | None:
             s = str(s).rpartition("|")[2]
             if s.isdigit() and int(s) not in ser:
                 ser.append(int(s))
-        out.append({"title": str(g.get("title") or ""), "series": ser, "height": int(g.get("height") or 320)})
+        kind = g.get("type") if g.get("type") in GRAPH_KINDS else "line"
+        out.append({"title": str(g.get("title") or ""), "series": ser, "height": int(g.get("height") or 320)}
+                   | ({"type": kind} if kind != "line" else {}))  # «line» is the default: not written
     return out
 
 

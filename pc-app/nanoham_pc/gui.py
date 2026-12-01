@@ -47,6 +47,30 @@ WIFI_STATE_TEXT = {"OFF": "spento", "NOSSID": "manca la rete", "CONNECTING": "si
                    "OK": "collegata"}
 MODE_TEXT = {"FIBER": "Solo fibra", "WIFI": "Solo Wi-Fi", "BOTH": "Fibra e Wi-Fi"}
 GRAPH_MIN = [1, 5, 15, 30, 60]
+# chart types that suit time series of measurements (pie charts and the like make no sense here)
+GRAPH_TYPES = [("line", "Linee"), ("step", "Gradini"), ("points", "Punti"), ("area", "Area"), ("bars", "Barre")]
+GRAPH_TYPE_NAME = dict(GRAPH_TYPES)
+BAR_BINS = 40                      # «Barre»: the time window split in this many columns (mean of each)
+
+
+def tint(color: str, f: float = 0.78) -> str:
+    """The colour mixed with white (Tk canvases have no transparency): for filled areas."""
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(int(c + (255 - c) * f) for c in (r, g, b))
+
+
+def bins_of(pts: list[tuple[float, float]], t0: float, t1: float, n: int = BAR_BINS) -> list[float | None]:
+    """Mean value in each of n equal time slices of [t0, t1] (None where there is no data)."""
+    sums, cnt = [0.0] * n, [0] * n
+    span = (t1 - t0) or 1.0
+    for t, v in pts:
+        k = int((t - t0) / span * n)
+        if 0 <= k < n:
+            sums[k] += v
+            cnt[k] += 1
+    return [sums[k] / cnt[k] if cnt[k] else None for k in range(n)]
+
+
 PALETTE = ["#1971c2", "#e03131", "#2f9e44", "#f08c00", "#7048e8", "#0c8599", "#c2255c", "#5c940d"]
 
 # channel editor: field, header, entry width (characters); "check" / "combo" are not text entries
@@ -346,6 +370,7 @@ class App:
         if "graphs" not in self.cfg:
             self.cfg["graphs"] = default_graphs(self.cfg["board"])
         self.alarms_on: dict[int, bool] = {}
+        self._g_bound: set[str] = set()                # chart header tags already bound to a click
         self.alarm_arm = link.AlarmArm()               # no alarms at start-up until the link is steady
         self._armed_link = None
         self._renaming = False
@@ -679,14 +704,71 @@ class App:
                 row_h = 0
             h = int(g.get("height") or 260)
             row_h = max(row_h, h + 20)
-            self._draw_one(cv, 10 + col * gw, y0 + 10, gw - 10, h, g, b, rd, minutes, now)
+            self._draw_one(cv, 10 + col * gw, y0 + 10, gw - 10, h, g, b, rd, minutes, now, gi=i)
         cv.configure(scrollregion=(0, 0, W, y0 + row_h + 10))
 
-    def _draw_one(self, cv, x, y, w, h, g, b, rd, minutes, now):
+    def _graph_header(self, cv, gi: int, xr: float, y: float, kind: str):
+        """Right side of a chart's header: the chart types (one click changes it) and a button to its settings."""
+        items = [(f"gc_{gi}", "⚙ " + T("Impostazioni"), False)] + \
+                [(f"gt_{gi}_{k}", T(name), k == kind) for k, name in reversed(GRAPH_TYPES)]
+        x = xr
+        for tag, text, sel in items:
+            tid = cv.create_text(x - 8, y + 10, anchor="e", text=text, font=(FONT, 9, "bold" if sel else "normal"),
+                                 fill="#fff" if sel else (GROUP if tag.startswith("gc") else TEXT), tags=(tag,))
+            x1, y1, x2, y2 = cv.bbox(tid)
+            bg = round_rect(cv, x1 - 7, y1 - 2, x2 + 7, y2 + 2, 7, fill=ACCENT if sel else "#fff",
+                            outline=ACCENT if sel else "#c9cdd6", tags=(tag,))
+            cv.tag_lower(bg, tid)
+            x = x1 - 7 - (14 if tag.startswith("gc") else 4)
+            if tag not in self._g_bound:                     # tag bindings outlive the redraw: bind once
+                self._g_bound.add(tag)
+                if tag.startswith("gc"):
+                    cv.tag_bind(tag, "<Button-1>", lambda e, i=gi: self._goto_graph_cfg(i))
+                else:
+                    cv.tag_bind(tag, "<Button-1>", lambda e, i=gi, k=tag.split("_", 2)[2]: self._set_graph_type(i, k))
+                cv.tag_bind(tag, "<Enter>", lambda e: cv.configure(cursor="hand2"))
+                cv.tag_bind(tag, "<Leave>", lambda e: cv.configure(cursor=""))
+
+    def _set_graph_type(self, i: int, kind: str):
+        if 0 <= i < len(self.cfg["graphs"]):
+            if kind == "line":
+                self.cfg["graphs"][i].pop("type", None)
+            else:
+                self.cfg["graphs"][i]["type"] = kind
+            self.save()
+            if 0 <= i < len(getattr(self, "graphs_edit", [])):
+                self.graphs_edit[i]["type"] = kind
+                if i < len(self.g_vars):
+                    self.g_vars[i][3].set(T(GRAPH_TYPE_NAME[kind]))
+            self._draw_graphs(time.time())
+
+    def _goto_graph_cfg(self, i: int):
+        """Opens Configurazione at this chart's row and makes it blink."""
+        self.nb.select(2)
+        rows = getattr(self, "g_rows", [])
+        if not 0 <= i < len(rows):
+            return
+        fr = rows[i]
+        self.root.update_idletasks()
+        inner, cv = self.p_cfg.inner, self.p_cfg.cv
+        total = max(1, inner.winfo_height())
+        cv.yview_moveto(max(0.0, (fr.winfo_rooty() - inner.winfo_rooty() - 40) / total))
+
+        def blink(k=0):
+            if fr.winfo_exists():
+                fr.configure(highlightthickness=2 if k < 6 else 1,
+                             highlightbackground=(ACCENT if k % 2 == 0 else "#ffc9c9") if k < 6 else "#dee2e6")
+                if k < 6:
+                    self.root.after(350, blink, k + 1)
+        blink()
+
+    def _draw_one(self, cv, x, y, w, h, g, b, rd, minutes, now, gi=0):
         round_rect(cv, x, y, x + w, y + h, 9, outline=LINE, fill="#fff", width=1)
         title = g.get("title") or ""
         cv.create_text(x + 10, y + 8, anchor="nw", text=T(title) if title in ("stati", "valore") else title,
                        font=(FONT, 11, "bold"), fill=TEXT)
+        kind = g.get("type") if g.get("type") in GRAPH_TYPE_NAME else "line"
+        self._graph_header(cv, gi, x + w - 10, y + 7, kind)
         L, R, T_, B = x + 56, x + w - 12, y + 34, y + h - 44
         t0 = now - minutes * 60
         series, lo, hi, logic, min_span = [], None, None, False, 0.0
@@ -725,20 +807,45 @@ class App:
         cv.create_line(L, B, R, B, fill="#ced4da")
         nlog = sum(1 for c, _, _ in series if c.logic)
         klog = 0
-        for c, pts, color in series:
+        base = Y(min(max(0.0, lo), hi))                      # bars and areas start from 0 (or the bottom)
+        if kind == "bars":                                   # columns: mean of each time slice, series side by side
+            ns = max(1, len(series))
+            slot = (R - L) / BAR_BINS
+            bw = max(1.0, slot * 0.8 / ns)
+            for k, (c, pts, color) in enumerate(series):
+                for j, v in enumerate(bins_of(pts, t0, now)):
+                    if v is None:
+                        continue
+                    bx = L + j * slot + slot * 0.1 + k * bw
+                    cv.create_rectangle(bx, min(base, Y(v)), bx + bw - (1 if bw > 3 else 0), max(base, Y(v)),
+                                        fill=color, outline="")
+        lines = []
+        for c, pts, color in (series if kind != "bars" else []):
             dy = 0.0
             if c.logic and nlog > 1:                         # logic traces side by side, not one on the other
                 dy = (klog - (nlog - 1) / 2) * 0.04
                 klog += 1
             if len(pts) < 2:
                 continue
-            step = max(1, len(pts) // max(50, int(R - L)))  # at most ~1 point per pixel
+            per_px = 1 if kind != "points" else 3            # points: at most one every 3 pixels
+            step = max(1, len(pts) // max(50, int((R - L) / per_px)))
+            if kind == "points":
+                for t, v in pts[::step]:
+                    px, py = X(t), Y(v + dy)
+                    cv.create_oval(px - 2, py - 2, px + 2, py + 2, fill=color, outline="")
+                continue
             xy, prev = [], None
+            stepped = c.logic or kind == "step"
             for t, v in pts[::step]:
-                if c.logic and prev is not None:
-                    xy += [X(t), Y(prev + dy)]              # steps for logic states
+                if stepped and prev is not None:
+                    xy += [X(t), Y(prev + dy)]              # steps: the value holds until the next one
                 xy += [X(t), Y(v + dy)]
                 prev = v
+            lines.append((xy, color))
+        if kind == "area":                                   # the highest area behind, so the lower ones show
+            for xy, color in sorted(lines, key=lambda l: min(l[0][1::2])):
+                cv.create_polygon(xy[0], base, *xy, xy[-2], base, fill=tint(color), outline="")
+        for xy, color in lines:                              # lines over all the areas
             cv.create_line(*xy, fill=color, width=2)
         lx, ly = x + 12, B + 28
         for c, pts, color in series:                         # legend; a channel with no data is greyed out
@@ -896,8 +1003,9 @@ class App:
 
         # graphs
         ttk.Label(f, text=T("Grafici"), style="H.TLabel").grid(row=12, column=0, pady=(18, 2), **pad)
-        ttk.Label(f, style="Muted.TLabel", text=T("Spunta i canali di ogni grafico. Il colore di ogni linea si sceglie "
-                                                  "nella colonna Colore dei canali.")).grid(row=13, column=0, **pad)
+        ttk.Label(f, style="Muted.TLabel", text=T("Spunta i canali di ogni grafico (ci sono solo quelli attivi). Il tipo "
+                                                  "si cambia anche dalla pagina Grafici. Il colore di ogni linea si "
+                                                  "sceglie nella colonna Colore dei canali.")).grid(row=13, column=0, **pad)
         self.g_box = tk.Frame(f, bg=BG)
         self.g_box.grid(row=14, column=0, pady=4, **pad)
         self.graphs_edit = [dict(g, series=list(g["series"])) for g in self.cfg["graphs"]]
@@ -1080,10 +1188,12 @@ class App:
         for w in box.winfo_children():
             w.destroy()
         chans = self.board.channels
-        self.g_vars = []
+        rd = self.rd()
+        self.g_vars, self.g_rows = [], []
         for i, g in enumerate(self.graphs_edit):
             fr = tk.Frame(box, bg=BG, highlightthickness=1, highlightbackground="#dee2e6")
             fr.grid(row=i, column=0, sticky="w", pady=3)
+            self.g_rows.append(fr)
             top = tk.Frame(fr, bg=BG)
             top.pack(anchor="w", padx=6, pady=(4, 0))
             tk.Label(top, text=T("Titolo"), bg=BG).pack(side="left")
@@ -1092,25 +1202,38 @@ class App:
             tk.Label(top, text=T("Altezza"), bg=BG).pack(side="left", padx=(10, 0))
             vh = tk.StringVar(value=str(g["height"]))
             ttk.Spinbox(top, textvariable=vh, from_=120, to=1200, increment=20, width=6).pack(side="left", padx=4)
+            tk.Label(top, text=T("Tipo"), bg=BG).pack(side="left", padx=(10, 0))
+            vty = tk.StringVar(value=T(GRAPH_TYPE_NAME.get(g.get("type"), "Linee")))
+            ttk.Combobox(top, textvariable=vty, values=[T(n) for _, n in GRAPH_TYPES], width=9,
+                         state="readonly").pack(side="left", padx=4)
             Btn(top, T("Togli"), lambda i=i: self._del_graph(i)).pack(side="left", padx=10)
             ticks = tk.Frame(fr, bg=BG)
             ticks.pack(anchor="w", padx=6, pady=(0, 4))
             vch = {}
-            for j, c in enumerate(chans):
+            shown = [c for c in chans if c.enabled or c.n in g["series"]]   # only the active channels
+            for j, c in enumerate(shown):
                 v = tk.BooleanVar(value=c.n in g["series"])
-                ttk.Checkbutton(ticks, text=f"CH{c.n} {c.name}", variable=v).grid(row=j // 7, column=j % 7, sticky="w",
-                                                                                   padx=(0, 10))
+                live = rd is not None and rd.raw(c.n, stale_s=5.0) is not None
+                cb = ttk.Checkbutton(ticks, text=f"CH{c.n} {c.name}" + ("" if live or rd is None else
+                                                                         f" · {T('nessun dato')}"), variable=v)
+                cb.grid(row=j // 7, column=j % 7, sticky="w", padx=(0, 10))
                 vch[c.n] = v
-            self.g_vars.append((vt, vh, vch))
+            if not shown:
+                tk.Label(ticks, text=T("Nessun canale attivo: attivali nella tabella Canali."), bg=BG,
+                         fg=MUTED).grid(row=0, column=0, sticky="w")
+            self.g_vars.append((vt, vh, vch, vty))
 
     def _read_graphs(self) -> list[dict]:
         out = []
-        for vt, vh, vch in self.g_vars:
+        by_name = {T(n): k for k, n in GRAPH_TYPES}
+        for vt, vh, vch, vty in self.g_vars:
             try:
                 h = max(120, min(1200, int(vh.get())))
             except ValueError:
                 h = 260
-            out.append({"title": vt.get().strip(), "series": [n for n, v in vch.items() if v.get()], "height": h})
+            kind = by_name.get(vty.get(), "line")
+            out.append({"title": vt.get().strip(), "series": [n for n, v in vch.items() if v.get()], "height": h}
+                       | ({"type": kind} if kind != "line" else {}))
         return out
 
     def _save_graphs(self):
@@ -1124,6 +1247,7 @@ class App:
         self.graphs_edit = self._read_graphs() + [
             {"title": f"{T('Grafico')} {len(self.g_vars) + 1}", "series": [], "height": 260}]
         self._fill_graph_editor()
+        self.root.after(50, self._goto_graph_cfg, len(self.graphs_edit) - 1)   # show the new row
 
     def _del_graph(self, i: int):
         cur = self._read_graphs()

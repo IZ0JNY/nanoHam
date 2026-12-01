@@ -103,8 +103,10 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   finestra mostra l'allarme e compare una finestra di avviso in primo piano (si spegne in Configurazione con
   «Finestra di allarme»). All'avvio, e dopo «Connetti», gli allarmi restano spenti finché il collegamento non è in LINK da 5 secondi. Le soglie sono «Allarme sotto» / «Allarme sopra» di ogni canale. Le misure degli ADC
   di precisione I2C (DFR1184) hanno l'etichetta «15 bit»; l'etichetta di ogni canale si cambia in Configurazione.
-- **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
-  cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.
+- **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Sopra ogni grafico si sceglie il
+  tipo con un clic: Linee, Gradini, Punti, Area o Barre (media di 40 intervalli; per gli stati = quota del tempo
+  in ON). «⚙ Impostazioni» apre la sua riga in Configurazione, dove si cambiano titolo, altezza e canali
+  (si possono spuntare solo i canali attivi).
 - **Configurazione**: lingua (italiano / inglese), nome della NanoHam, collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
   scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere
