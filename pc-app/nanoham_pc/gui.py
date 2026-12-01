@@ -1289,6 +1289,20 @@ class App:
             self.root.after(1000, self._tick_graphs)
 
 
+def set_icon(root: tk.Tk):
+    """The small populated PCB as window/taskbar icon (assets/, also inside the PyInstaller exe)."""
+    base = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "nanoham_pc", "assets")
+    try:
+        if sys.platform == "win32":
+            root.iconbitmap(default=os.path.join(base, "nanoham.ico"))
+        imgs = [tk.PhotoImage(file=os.path.join(base, f"icon-{s}.png")) for s in (256, 48, 32, 16)]
+        root.iconphoto(True, *imgs)
+        root._icons = imgs                                    # keep a reference, or Tk drops the images
+    except Exception:
+        pass
+
+
 def main():
     if sys.platform == "win32":
         try:                                                  # sharp text on high-DPI screens
@@ -1302,8 +1316,15 @@ def main():
         import traceback
         with open(log, "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "".join(traceback.format_exception(*exc)) + "\n")
+    if sys.platform == "win32":
+        try:                                                  # own taskbar button and icon, not Python's
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("IZ0JNY.nanoHamConsole")
+        except Exception:
+            pass
     root = tk.Tk()
     root.report_callback_exception = report
+    set_icon(root)
     try:
         App(root)
         root.mainloop()

@@ -26,6 +26,7 @@ SolidCompression=yes
 WizardStyle=modern
 UsePreviousAppDir=no
 UninstallDisplayIcon={app}\nanoHamConsole.exe
+SetupIconFile=..\nanoham_pc\assets\nanoham.ico
 
 [Languages]
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"

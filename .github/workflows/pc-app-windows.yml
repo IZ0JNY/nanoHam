@@ -32,7 +32,8 @@ jobs:
       - name: Test
         run: python -m pytest -q tests
       - name: Build exe
-        run: python -m PyInstaller --onefile --windowed --name nanoHamConsole --paths . nanoham_pc_app.py
+        run: python -m PyInstaller --onefile --windowed --name nanoHamConsole --icon nanoham_pc/assets/nanoham.ico
+          --add-data "nanoham_pc/assets;nanoham_pc/assets" --paths . nanoham_pc_app.py
       - name: Version
         id: v
         run: echo "ver=$(python -c 'import nanoham_pc; print(nanoham_pc.__version__)')" >> "$GITHUB_OUTPUT"
