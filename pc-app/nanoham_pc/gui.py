@@ -141,16 +141,26 @@ def round_rect(cv: tk.Canvas, x1, y1, x2, y2, r=8, **kw):
     return cv.create_polygon(pts, smooth=True, **kw)
 
 
-def Btn(master, text: str, command=None, width: int = 0, primary: bool = False):
-    """A flat button as in EMELab: red with white text for the main action, white with a thin border otherwise."""
-    bg, fg, act = (ACCENT, "#fff", "#e03e3e") if primary else ("#fff", TEXT, "#f5f6f8")
-    b = tk.Button(master, text=text, command=command, bg=bg, fg=fg, activebackground=act,
-                  activeforeground=fg, relief="flat", bd=0, highlightthickness=1,
-                  highlightbackground=ACCENT if primary else "#d0d4dc", highlightcolor=ACCENT,
-                  font=(FONT, 10, "bold" if primary else "normal"), padx=12, pady=4, cursor="hand2")
-    if width:
-        b.configure(width=width)
-    return b
+class Btn(tk.Frame):
+    """A flat button as in EMELab: red with white text for the main action, white with a thin grey border
+    otherwise. The border is a 1-pixel frame around the button: on Windows a tk.Button draws no coloured border."""
+
+    def __init__(self, master, text: str, command=None, width: int = 0, primary: bool = False):
+        bg, fg, act = (ACCENT, "#fff", "#e03e3e") if primary else ("#fff", TEXT, "#f1f3f6")
+        super().__init__(master, bg=ACCENT if primary else "#c9cdd6", padx=1, pady=1)
+        self.btn = tk.Button(self, text=text, command=command, bg=bg, fg=fg, activebackground=act,
+                             activeforeground=fg, relief="flat", bd=0, highlightthickness=0,
+                             font=(FONT, 10, "bold" if primary else "normal"), padx=12, pady=3, cursor="hand2")
+        if width:
+            self.btn.configure(width=width)
+        self.btn.pack(fill="both", expand=True)
+
+    def configure(self, cnf=None, **kw):
+        if "state" in kw:                                    # state goes to the button, the rest to the frame
+            self.btn.configure(state=kw.pop("state"))
+        return super().configure(cnf, **kw) if (cnf or kw) else None
+
+    config = configure
 
 
 class TabBar(tk.Frame):
