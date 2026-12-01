@@ -108,6 +108,7 @@ From here you can stay on **Fiber and Wi-Fi** or switch to **Wi-Fi** and unplug 
 | State | Colour | Meaning |
 |---|---|---|
 | LINK OPTICAL | green | data arrives from the fiber |
+| LINK OPTICAL + Wi-Fi | green | data arrives from the fiber and the NanoHam is also on the Wi-Fi network (another PC can read it there) |
 | LINK Wi-Fi | green | data arrives from the Wi-Fi |
 | NO DATA | orange | port open but nothing for more than 1 s: fiber, modules or NanoHam |
 | ERROR | red | COM port cannot be opened, or NanoHam not reachable on the network; retried every 2 s |
@@ -196,6 +197,8 @@ One single place to choose how the NanoHam transmits and how the PC reads it.
 - **Refresh**: reads the ports again (after plugging the cable).
 
 The speed is fixed at 115200 baud: nothing to set.
+
+While it reads the fiber, the program checks that the NanoHam has its Wi-Fi on or off as chosen here. If not, it tells the NanoHam by itself, over the fiber, within about ten seconds.
 
 **Wi-Fi**
 
@@ -462,7 +465,7 @@ Uninstalling the program keeps settings and logs.
 
 - Fiber: 115200 baud, 8N1. The FTDI cable is found by itself.
 - Wi-Fi: TCP port 4000, `<name>.local`, one PC at a time reads over Wi-Fi.
-- States: LINK OPTICAL, LINK Wi-Fi, NO DATA, ERROR, NO PORT, OFF.
+- States: LINK OPTICAL, LINK OPTICAL + Wi-Fi, LINK Wi-Fi, NO DATA, ERROR, NO PORT, OFF.
 - Charts: Lines, Steps, Points, Area, Bars; ⚙ Settings jumps to the chart's row.
 - Log: one CSV per day in UTC, one column per active channel.
 - Analysis: many CSV files at once, chart with zoom, table, exportable summary; all on the PC.

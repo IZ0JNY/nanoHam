@@ -166,6 +166,16 @@ def round_rect(cv: tk.Canvas, x1, y1, x2, y2, r=8, **kw):
     return cv.create_polygon(pts, smooth=True, **kw)
 
 
+def link_label(on_wifi: bool, w: dict | None) -> str:
+    """«LINK OPTICAL», «LINK Wi-Fi», or «LINK OPTICAL + Wi-Fi» when read on the fiber while the NanoHam is also
+    connected to the Wi-Fi network (so another PC can read it there)."""
+    if on_wifi:
+        return "LINK Wi-Fi"
+    if w and w["mode"] == "BOTH" and w["state"] == "OK":
+        return "LINK OPTICAL + Wi-Fi"
+    return "LINK OPTICAL"
+
+
 def signal_look(rssi: int) -> tuple[int, str, str]:
     """dBm → (bars 0..4, colour, word) as in the network list."""
     bars = link.signal_bars(rssi)
@@ -575,7 +585,7 @@ class App:
                           (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else ""), MUTED, (FONT, 9)))
         if b.demo and b.enabled:
             lines.append(("⚠ " + T("DEMO: dati simulati, non sono misure vere"), DEMO_COLOR, (FONT, 9, "bold")))
-        shown = (f"LINK {'Wi-Fi' if b.wifi else 'OPTICAL'}") if stt == "LINK" else T(stt)   # which link is in use
+        shown = T(stt) if stt != "LINK" else link_label(b.wifi, w)        # which link is in use
         self.link_card.show(b.name, shown, color, lines)
         self.side_state.configure(text=f"● {shown}", fg=color)
         self.group_name.configure(text=b.name)
@@ -1551,6 +1561,13 @@ class App:
         tries the fiber again. So a NanoHam left on «Solo Wi-Fi» comes back by itself."""
         b = self.board
         fb = self.__dict__.setdefault("_fb", {"since": None, "retry_at": 0.0, "sync_at": 0.0})
+        if not b.wifi and b.enabled and b.mode in ("BOTH", "FIBER"):   # reading the fiber: the NanoHam must have
+            rd = self.rd()                                               # the Wi-Fi on or off as chosen here
+            w = rd.wifi() if rd is not None and link.link_state(b, rd, now) == "LINK" else None
+            if (w and w["mode"] != b.mode and (b.mode == "FIBER" or b.wifi_ssid or w["ssid"])
+                    and now - fb.get("sync_at", 0.0) > 10.0):
+                fb["sync_at"] = now
+                rd.send(f"WIFIMODE,{b.mode}\n".encode())        # safe on the fiber: it keeps transmitting there
         has_wifi = bool(b.host.strip()) and (b.mode == "BOTH" or bool(b.wifi_ssid))
         if b.mode not in ("BOTH", "FIBER") or not b.enabled or not has_wifi or not b.port:
             fb["since"] = None
