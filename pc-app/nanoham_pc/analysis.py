@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ON_WORDS = {"ON", "TX", "1", "HIGH", "ACCESO", "ACCESA", "SI", "SÌ", "YES", "TRUE", "APERTO", "ALARM", "ALLARME"}
+OFF_WORDS = {"OFF", "RX", "0", "LOW", "SPENTO", "SPENTA", "NO", "FALSE", "CHIUSO", "OK"}
 HEAD_RE = re.compile(r"^(.*?)\s*\(([^()]*)\)\s*$")
 
 
@@ -135,7 +136,9 @@ def _decide_logic(s: Series):
     if not s.texts:
         return
     words = sorted(s.texts, key=lambda w: s.texts[w])
-    on = next((w for w in words if w.upper() in ON_WORDS), words[0])
+    on = next((w for w in words if w.upper() in ON_WORDS), None)
+    if on is None:                                   # never ON in the period (e.g. only «OFF» or «RX»)
+        on = "" if len(words) == 1 and words[0].upper() in OFF_WORDS else words[0]
     off = next((w for w in words if w != on), "")
     s.logic, s.on_text, s.off_text = True, on, off
     it = iter(s.raw)
@@ -416,6 +419,9 @@ def summary(res: dict, lang: str = "it") -> str:
         out.append("")
         out.append(L("STATI", "STATES"))
         for l in res["logic"]:
+            if not l["count"]:
+                out.append(L(f"• {l['name']}: sempre {l['off_text'] or '—'}.", f"• {l['name']}: always {l['off_text'] or '—'}."))
+                continue
             out.append(L(f"• {l['name']}: {l['on_text']} per il {l['duty']:.1f}% del tempo, {l['count']} volte; "
                          f"durata media {_dur(l['mean_on'])}, la più lunga {_dur(l['max_on'])}.",
                          f"• {l['name']}: {l['on_text']} {l['duty']:.1f}% of the time, {l['count']} times; "

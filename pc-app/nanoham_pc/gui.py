@@ -1546,23 +1546,24 @@ class App:
         threading.Thread(target=work, daemon=True, name="nanoham-link").start()
 
     def _link_guard(self, now: float):
-        """«Fibra e Wi-Fi»: if the fiber stays silent the PC reads the Wi-Fi instead; over the Wi-Fi it checks that
-        the NanoHam really transmits on the fiber too (and asks for it), then tries the fiber again."""
+        """Fiber read but silent, and the NanoHam has a Wi-Fi: the PC reads the Wi-Fi instead; there it checks that
+        the NanoHam transmits on the fiber as chosen here (asks for it: «Fibra e Wi-Fi» or «Solo fibra»), then
+        tries the fiber again. So a NanoHam left on «Solo Wi-Fi» comes back by itself."""
         b = self.board
         fb = self.__dict__.setdefault("_fb", {"since": None, "retry_at": 0.0, "sync_at": 0.0})
-        if b.mode != "BOTH" or not b.enabled or not b.host.strip():
+        has_wifi = bool(b.host.strip()) and (b.mode == "BOTH" or bool(b.wifi_ssid))
+        if b.mode not in ("BOTH", "FIBER") or not b.enabled or not has_wifi or not b.port:
             fb["since"] = None
             return
         rd = self.rd()
         stt = link.link_state(b, rd, now)
         if not b.wifi:                                       # reading the fiber
-            if stt in ("NO DATA", "ERRORE"):
+            if stt in ("NO DATA", "ERRORE") and now >= fb.get("next_try", 0.0):
                 fb["since"] = fb["since"] or now
                 if now - fb["since"] > 6.0:                  # silent fiber: go to the Wi-Fi
                     fb["since"] = None
                     fb["retry_at"] = now + 300.0
-                    b.source = "wifi"
-                    self.save()
+                    self._guard_switch("wifi")
             else:
                 fb["since"] = None
             return
@@ -1570,19 +1571,25 @@ class App:
             fb["wsince"] = fb.get("wsince") or now           # back to the fiber after 10 s
             if b.port and now - fb["wsince"] > 10.0:
                 fb["wsince"] = None
-                b.source = "fiber"
-                self.save()
+                fb["next_try"] = now + 300.0                 # no Wi-Fi either: stay on the fiber (and its alarms)
+                self._guard_switch("fiber")
             return
         fb["wsince"] = None
         w = rd.wifi()
-        if w and w["mode"] != "BOTH" and now - fb.get("sync_at", 0.0) > 10.0:
+        if w and w["mode"] != b.mode and now - fb.get("sync_at", 0.0) > 10.0:
             fb["sync_at"] = now
-            rd.send(b"WIFIMODE,BOTH\n")                     # the board was left on «Wi-Fi only»
+            rd.send(f"WIFIMODE,{b.mode}\n".encode())        # the board was left on «Wi-Fi only»
             fb["retry_at"] = now + 5.0
-        elif w and w["mode"] == "BOTH" and b.port and now >= fb["retry_at"]:
+        elif w and w["mode"] == b.mode and now >= fb["retry_at"]:
             fb["retry_at"] = now + 300.0                     # the fiber should talk now: try it again
-            b.source = "fiber"
-            self.save()
+            self._guard_switch("fiber")
+
+    def _guard_switch(self, source: str):
+        """Changes the link without starting the quiet time of the alarms again (a real fault must still ring)."""
+        self.board.source = source
+        armed = self.alarm_arm.armed
+        self._armed_link = self.board.link if armed else self._armed_link
+        self.save()
 
     def _tick(self):
         try:
