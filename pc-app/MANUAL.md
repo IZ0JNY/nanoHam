@@ -17,7 +17,7 @@ screenshots here are in English.
 1. [What you need](#what-you-need)
 2. [Without fiber: direct USB-serial cable](#without-fiber-direct-usb-serial-cable)
 3. [Installation](#installation)
-4. [First start](#first-start)
+4. [First-time setup](#first-time-setup)
 5. [The window](#the-window)
 6. [Measurements page](#measurements-page)
 7. [Charts page](#charts-page)
@@ -60,6 +60,11 @@ handy when the PC is far away or in another room.
 
 ## Without fiber: direct USB-serial cable
 
+**With the fiber the Waveshare converter is always needed**: it connects the PC-side TEL0153 to the PC's USB.
+**Without fiber it is only needed for the [first-time setup](#first-time-setup)**: a new NanoHam has no Wi-Fi
+network, and the network name and password reach it from the PC over a cable. The NanoHam's own USB also works
+instead of the converter. Afterwards the NanoHam joins the Wi-Fi by itself at every power-on and the cable comes off.
+
 If you do not want the fiber, connect the NanoHam to the PC with a 3.3 V USB-serial cable, the same one used on the
 PC side with the fiber: the **Waveshare USB TO TTL (D)**, with the FTDI FT232RNL chip. Another 3.3 V USB-serial cable
 also works, but this is the tested one. It is sold for example on Amazon: <https://www.amazon.it/dp/B0CTK7YZQK>.
@@ -84,12 +89,7 @@ the same pins do not work.
 - Without fiber the PC and the NanoHam are no longer isolated (common ground) and the cable picks up RF. Near
   transmitters use a short cable, or Wi-Fi.
 
-It is also the recommended way to **set up the Wi-Fi the first time** without fiber: plug in the cable, set the
-network as in [First start](#first-start), choose **Wi-Fi**, then unplug the cable.
-
-**Do not use the Nano ESP32's own USB to read the measurements.** Opening and closing that port can leave the board
-stuck in the bootloader (another COM port appears): it needs a reset. The Nano's USB is only for uploading firmware
-and for calibration.
+**The Nano ESP32's own USB is not for reading the measurements**: it is for the first configuration, uploading firmware and calibration. Opening and closing that port can leave the board stuck in the bootloader (another COM port appears): press the reset button once.
 
 ---
 
@@ -109,28 +109,66 @@ replaced and its settings are copied over by themselves.
 
 ---
 
-## First start
+## First-time setup
 
-**Over fiber**
+You do it once, with the NanoHam powered on. First install nanoHam Console (see [Installation](#installation)).
 
-1. Plug the fiber's USB-serial cable into the PC.
-2. Open nanoHam Console. It looks for the cable by itself (FTDI, CP210x, CH340, Prolific) and picks it.
-3. After a few seconds the state becomes **LINK OPTICAL**, in green, and the measurements arrive.
+**1. Connect the NanoHam to the PC.** Pick one of three ways:
 
-If the cable is not found, go to **Settings → Link**, choose the COM port and press **Connect**.
+| You have… | Connect |
+|---|---|
+| **the fiber** | TEL0153 on the NanoHam → fiber → PC-side TEL0153 → Waveshare converter → PC USB. With the fiber the converter is always needed. |
+| **no fiber, the Waveshare converter** | the converter straight onto the NanoHam's D0/D1 pins (see [Without fiber](#without-fiber-direct-usb-serial-cable)) |
+| **no fiber, no converter** | the Nano ESP32's USB cable: go to step **6** |
 
-**Over Wi-Fi**
+**2. Open nanoHam Console.** The program finds the converter by itself (FTDI, CP210x, CH340, Prolific) and opens
+it. After a few seconds **LINK OPTICAL** appears top left, in green, and the measurements arrive.
+If not, go to **Settings → Link**, choose the converter's COM port and press **Connect**.
 
-The first time, the network is set over the fiber or, without fiber, over the direct USB-serial cable (see [Without fiber](#without-fiber-direct-usb-serial-cable)):
+**3. Name the NanoHam.** In **Settings → NanoHam** type the **Name** (e.g. `10GHz`) and press
+**Save and send to the NanoHam**. The name is stored in the board: every PC recognises it that way. There you also
+see the **Factory code**, the serial number.
 
-1. With the NanoHam in LINK on the fiber, go to **Settings → Link**.
-2. Choose **Fiber and Wi-Fi**.
-3. Press **Find networks** and click your network in the list.
-4. Type the password and a **Network name** (e.g. `nanoham-10g`).
-5. Press **Save and send to the NanoHam**.
-6. After about ten seconds "Connected to «your network»" appears, with the signal.
+**4. Put the NanoHam on the network** (if you want Wi-Fi):
 
-From here you can stay on **Fiber and Wi-Fi** or switch to **Wi-Fi** and unplug the fiber.
+1. In **Link** click **Fiber and Wi-Fi**.
+2. Press **Find networks**: after a few seconds the networks the NanoHam sees appear, strongest first, with signal
+   bars. Click yours (2.4 GHz only).
+3. Type the network **Password**.
+4. Type the **Network name** (e.g. `nanoham-10g`): the PC will find it as `nanoham-10g.local`.
+5. Press **Save and send to the NanoHam**. "Saved and sent to the NanoHam" appears.
+6. After about ten seconds "Connected to «your network»" appears below with the signal, and the state at the top
+   becomes **LINK OPTICAL + Wi-Fi**.
+
+**5. Choose how to stay.**
+
+- **With the fiber**: keep **Fiber and Wi-Fi** (this PC reads the fiber, another PC can read it over Wi-Fi) or
+  choose **Optical fiber** to switch the NanoHam's Wi-Fi off.
+- **Without fiber, with the converter**: click **Wi-Fi**, press **Save and send to the NanoHam** and confirm. The
+  PC moves to the Wi-Fi by itself: the state becomes **LINK Wi-Fi**. You can now unplug the converter.
+
+**6. No fiber and no converter: from the NanoHam's USB.**
+
+1. Plug the Nano ESP32's USB into the PC and open the Arduino IDE serial monitor (115200 baud, line ending "newline").
+2. Type, one at a time:
+   ```
+   WIFI SSID your-network
+   WIFI PASS your-password
+   WIFI NAME nanoham-10g
+   LABEL 10GHz
+   WIFI MODE WIFI
+   WIFI
+   ```
+   The last one shows the state: after a few seconds it must say connected, with the IP address.
+3. Close the monitor and unplug the USB. If the NanoHam no longer transmits (another COM port appears for the
+   Nano), press the reset button **once**.
+4. In nanoHam Console, **Settings → Link**: click **Wi-Fi**, type the same **Network** and **Network name**, leave
+   the password empty and press **Save and send to the NanoHam**.
+5. After a few seconds the state becomes **LINK Wi-Fi**. If the PC cannot find `nanoham-10g.local`, type the
+   address shown by the `WIFI` command in **IP address**.
+
+From now on the NanoHam rejoins the network by itself at every power-on. The converter or the USB are needed again
+only to change network when the saved one is gone.
 
 ---
 
