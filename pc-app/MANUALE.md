@@ -61,9 +61,9 @@ Il Wi-Fi è comodo quando il PC è lontano o in un'altra stanza.
 
 Chi non vuole la fibra collega la NanoHam al PC con un cavo USB-seriale a 3,3 V, lo stesso che si usa lato PC con
 la fibra: il **Waveshare USB TO TTL (D)**, con chip FTDI FT232RNL. Va bene anche un altro cavo USB-seriale a 3,3 V,
-ma questo è quello provato.
+ma questo è quello provato. Si trova per esempio su Amazon: <https://www.amazon.it/dp/B0CTK7YZQK>.
 
-![Waveshare USB TO TTL (D)](docs/adattatore.jpg)
+![Waveshare USB TO TTL (D)](docs/img/waveshare-usb-ttl.jpg)
 
 Il cavo prende il posto del modulo TEL0153 sulla NanoHam, sugli stessi pin. Il TEL0153 va staccato, perché due
 dispositivi sugli stessi pin non funzionano.

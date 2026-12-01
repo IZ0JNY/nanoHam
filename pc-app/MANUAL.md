@@ -62,9 +62,9 @@ handy when the PC is far away or in another room.
 
 If you do not want the fiber, connect the NanoHam to the PC with a 3.3 V USB-serial cable, the same one used on the
 PC side with the fiber: the **Waveshare USB TO TTL (D)**, with the FTDI FT232RNL chip. Another 3.3 V USB-serial cable
-also works, but this is the tested one.
+also works, but this is the tested one. It is sold for example on Amazon: <https://www.amazon.it/dp/B0CTK7YZQK>.
 
-![Waveshare USB TO TTL (D)](docs/adattatore.jpg)
+![Waveshare USB TO TTL (D)](docs/img/waveshare-usb-ttl.jpg)
 
 The cable takes the place of the TEL0153 module on the NanoHam, on the same pins. Unplug the TEL0153: two devices on
 the same pins do not work.
