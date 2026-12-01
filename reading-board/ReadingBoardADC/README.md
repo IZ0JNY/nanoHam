@@ -52,8 +52,10 @@ ogni ~100 ms senza bloccare il loop. `SETTLE_MS` nello sketch regola l'attesa.
 
 ## Uscita
 
-UART `LINK_SERIAL` su D0/D1 (`Serial1` sulla UNO R4, `Serial0` sulla Nano ESP32 della NanoHam), 115200 8N1, righe `CH<n>,<volt>\n`
-come da `control-board/GigaMeasureDisplay/PROTOCOLLO.md`.
+UART `LINK_SERIAL` su D0/D1 (`Serial1` sulla UNO R4, `Serial0` sulla Nano ESP32 della NanoHam), 115200 8N1, righe `CH<n>,<valore>\n`
+come da `control-board/GigaMeasureDisplay/PROTOCOLLO.md` (CH1..CH14, CH21/CH22 sulla NanoHam).
+Sulla NanoHam la stessa UART riceve i comandi `OUT<n>,<0|1>` per le uscite GPIO 4 e 5 (programma `pc-app/`).
+Sulla NanoHam il secondo DFR1184 (0x49, CH12/CH13) è facoltativo.
 Se un modulo non risponde i suoi canali smettono di essere inviati (la GIGA mostra
 `NODATA` dopo 1 s) e il firmware riprova a trovarlo ogni secondo.
 

@@ -74,3 +74,86 @@ Se succede, il lato GIGA (pin, modulo, software) è a posto.
 
 Toccando una riga a sinistra, l'arco a destra mostra quel canale (marcatore teal accanto alla riga).
 Il simbolo HIGH VOLTAGE compare solo con V Helix.
+
+## Canali in più e programma per PC
+
+La NanoHam manda anche queste misure, con lo stesso formato; la GIGA le ignora (scarta `n > 4`):
+
+| canale | nome | valore |
+|---|---|---|
+| CH5 | T box | °C (LM35 su A6) |
+| CH6 | T heatsink | °C (LM35 su A7) |
+| CH7 | In 1 | 0 o 1 (GPIO 6) |
+| CH8 | In 2 | 0 o 1 (GPIO 7) |
+| CH9 | I A0 | ampere (ACS712-30A su A0, formula di nanoHam_09) |
+| CH10 | I INA219 | ampere (INA219 0x40, shunt 0,1 Ω) |
+| CH11 | ADC A AIN2 | 0..10 V (DFR1184 0x48) |
+| CH12, CH13 | ADC B AIN1, AIN2 | 0..10 V (secondo DFR1184 0x49, se montato) |
+| CH14 | V INA219 | volt (bus dell'INA219) |
+| CH21, CH22 | Out 1, Out 2 | 0 o 1, stato delle uscite GPIO 4 e 5 |
+
+Come nel firmware nanoHam_09: temperatura = volt al pin × 100 (LM35, 10 mV/°C), ingressi senza pull-up,
+HIGH = 1. Valori ogni 100 ms. Il programma per PC in `pc-app/` legge qualsiasi `CH<n>` con nome, unità,
+scala e soglie modificabili.
+
+## Comandi verso la NanoHam
+
+La fibra è bidirezionale. Dal PC (programma `pc-app/`) arrivano solo righe esatte:
+
+```
+OUT<n>,<0|1>\n      n = 1 (GPIO 4) o 2 (GPIO 5)
+```
+
+La NanoHam accende o spegne l'uscita e manda subito `CH21` / `CH22` con il nuovo stato. Ogni altra riga
+viene scartata. All'accensione le uscite sono spente. La GIGA non manda nulla.
+
+## Wi-Fi della NanoHam
+
+La NanoHam può anche entrare nella rete Wi-Fi di casa. È un server TCP sulla porta 4000, con un client alla volta, e si
+chiama `<nome>.local` (predefinito `nanoham.local`). Sul Wi-Fi passano le stesse righe `CH<n>,<valore>` e gli
+stessi comandi `OUT<n>,<0|1>` della fibra.
+
+Configurazione (righe esatte, dalla fibra o dal Wi-Fi; si salvano nella scheda):
+
+```
+WIFISSID,<rete>          al massimo 32 caratteri, anche con virgole e spazi
+WIFIPASS,<password>      al massimo 63 caratteri
+WIFINAME,<nome>          lettere, cifre e '-', al massimo 24: diventa <nome>.local
+WIFIMODE,<FIBER|WIFI|BOTH>
+```
+
+- `FIBER`: solo fibra, Wi-Fi spento. È il valore predefinito.
+- `WIFI`: solo Wi-Fi. La fibra non trasmette più, ma accetta ancora i comandi.
+- `BOTH`: fibra e Wi-Fi insieme.
+
+Dal monitor seriale USB: `WIFI SSID <rete>`, `WIFI PASS <password>`, `WIFI NAME <nome>`,
+`WIFI MODE <FIBER|WIFI|BOTH>`, oppure `WIFI` da solo per vedere lo stato.
+
+Ogni 5 s, e dopo ogni comando WIFI, la NanoHam manda una riga di stato su fibra e Wi-Fi:
+
+```
+#WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
+```
+
+Ricerca delle reti vicine: `WIFISCAN` da fibra o Wi-Fi (dal USB `WIFI SCAN`). Dopo 2-5 s la NanoHam risponde,
+la rete più forte per prima, un nome una volta sola, al massimo 20:
+
+```
+#SCAN,<n>
+#NET,<rssi dBm>,<0 aperta|1 protetta>,<rete>     n righe; la rete è l'ultimo campo (può contenere virgole)
+#SCANEND,<n>                                     n < 0: ricerca non riuscita (-1 troppo lunga, -2 rifiutata)
+```
+
+In modalità `FIBER` il Wi-Fi si accende solo per la ricerca e poi si rispegne. Le misure continuano.
+
+Insieme allo stato arriva l'identità della scheda:
+
+```
+#ID,<codice>,<nome>      codice = 12 cifre esadecimali del chip ESP32 (numero di serie), nome = scelto dall'utente
+LABEL,<nome>             verso la NanoHam: salva il nome (massimo 24 caratteri, senza virgole); dal USB «LABEL <nome>»
+```
+
+Le righe che iniziano con `#` sono informazioni, non misure: la GIGA le ignora.
+Senza modulo in fibra la UART trasmette lo stesso, perché non c'è controllo di flusso: i dati si perdono senza
+bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con il Wi-Fi acceso gli LM35 su A6/A7
+(CH5/CH6) possono leggere male.
