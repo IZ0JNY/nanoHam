@@ -197,7 +197,7 @@ Qui si sceglie in un posto solo come la NanoHam trasmette e come il PC la legge.
 
 La velocità è fissa a 115200 baud: non c'è niente da impostare.
 
-Mentre legge la fibra, il programma controlla che la NanoHam abbia il Wi-Fi acceso o spento come scelto qui. Se non è così glielo dice da solo, dalla fibra, entro una decina di secondi.
+Quando il PC legge la fibra, «Fibra ottica» e «Fibra e Wi-Fi» valgono appena li clicchi: non serve «Salva». «Wi-Fi» invece si conferma con «Salva e manda alla NanoHam». Mentre legge la fibra, il programma controlla che la NanoHam abbia il Wi-Fi acceso o spento come scelto qui. Se non è così glielo dice da solo, dalla fibra, entro una decina di secondi.
 
 **Wi-Fi**
 

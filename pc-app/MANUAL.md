@@ -198,7 +198,7 @@ One single place to choose how the NanoHam transmits and how the PC reads it.
 
 The speed is fixed at 115200 baud: nothing to set.
 
-While it reads the fiber, the program checks that the NanoHam has its Wi-Fi on or off as chosen here. If not, it tells the NanoHam by itself, over the fiber, within about ten seconds.
+When the PC reads the fiber, "Optical fiber" and "Fiber and Wi-Fi" take effect as soon as you click them: no need for "Save". "Wi-Fi" is confirmed with "Save and send to the NanoHam". While it reads the fiber, the program checks that the NanoHam has its Wi-Fi on or off as chosen here. If not, it tells the NanoHam by itself, over the fiber, within about ten seconds.
 
 **Wi-Fi**
 
