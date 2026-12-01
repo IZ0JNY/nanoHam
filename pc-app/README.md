@@ -47,12 +47,14 @@ In Configurazione, nel riquadro **Collegamento**, scegli una delle tre voci. Sot
 
 Scrivi rete (SSID), password e nome in rete, poi premi **Salva e manda alla NanoHam**. Le impostazioni si salvano
 sul PC e nella NanoHam, che si collega da sola. Lo stato (collegata, IP, segnale) compare nello stesso riquadro.
+**Cerca reti** fa cercare le reti alla NanoHam stessa: la lista mostra il segnale che riceve lei (dBm e tacche,
+la più forte in alto); un clic sceglie la rete. Serve il firmware con la ricerca reti.
 Per passare a «Wi-Fi» la prima volta la NanoHam deve essere collegata in fibra, perché il cambio si manda da lì.
 
 - Senza modulo in fibra la NanoHam funziona lo stesso: la seriale trasmette e i dati vanno persi.
 - Con più NanoHam in rete dai a ciascuna un nome in rete diverso (es. `nanoham-10g`, `nanoham-24g`).
 - Dal monitor seriale USB si configura anche con `WIFI SSID <rete>`, `WIFI PASS <password>`,
-  `WIFI MODE BOTH`; `WIFI` da solo mostra lo stato.
+  `WIFI MODE BOTH`, `WIFI SCAN` (reti vicine); `WIFI` da solo mostra lo stato.
 - La fibra resta la scelta migliore vicino ai trasmettitori, perché è immune alla RF. Con il Wi-Fi acceso gli LM35
   su A6/A7 (CH5/CH6) possono leggere male: sull'ESP32 quell'ADC è condiviso col Wi-Fi.
 

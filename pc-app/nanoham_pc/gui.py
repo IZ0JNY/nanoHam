@@ -789,8 +789,14 @@ class App:
         self.v_wname = tk.StringVar(value=b.wifi_name)
         auto = f"{b.wifi_name}.local"
         self.v_host = tk.StringVar(value="" if b.host in (auto, link.WIFI_HOST) else b.host)
-        for j, (lab, w) in enumerate(((T("Rete (SSID)"), ttk.Entry(self.wifi_rows, textvariable=self.v_ssid, width=22)),
-                                      (T("Password"), ttk.Entry(self.wifi_rows, textvariable=self.v_pass, width=22, show="•")),
+        ssid_box = tk.Frame(self.wifi_rows, bg=CARD)
+        self.e_ssid = ttk.Entry(ssid_box, textvariable=self.v_ssid, width=22)
+        self.e_ssid.pack(side="left")
+        self.scan_btn = Btn(ssid_box, T("Cerca reti"), self._scan_wifi)
+        self.scan_btn.pack(side="left", padx=(6, 0))
+        self.e_pass = ttk.Entry(self.wifi_rows, textvariable=self.v_pass, width=22, show="•")
+        for j, (lab, w) in enumerate(((T("Rete (SSID)"), ssid_box),
+                                      (T("Password"), self.e_pass),
                                       (T("Nome in rete"), ttk.Entry(self.wifi_rows, textvariable=self.v_wname, width=16)),
                                       (T("Indirizzo IP (facoltativo)"), ttk.Entry(self.wifi_rows, textvariable=self.v_host, width=18)))):
             tk.Label(self.wifi_rows, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=0, column=j, sticky="w", padx=(0, 12))
@@ -799,6 +805,8 @@ class App:
                  text=T("Password vuota = resta quella già salvata nella NanoHam. Il PC la cerca come <nome in rete>.local; "
                         "se non la trova, scrivi l'IP che vedi qui sotto.")).grid(row=2, column=0, columnspan=4,
                                                                               sticky="w", pady=(4, 0))
+        self.scan_box = tk.Frame(self.wifi_rows, bg=CARD)               # networks found by the NanoHam
+        self.scan_box.grid(row=3, column=0, columnspan=4, sticky="w", pady=(6, 0))
         self.wifi_state = tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
         bb = tk.Frame(lk, bg=CARD)
         self.link_bb = bb
@@ -1206,6 +1214,88 @@ class App:
                 self.v_ssid.set(w["ssid"])
             if w["name"]:
                 self.v_wname.set(w["name"])
+
+    def _scan_wifi(self):
+        """The NanoHam looks for the Wi-Fi networks around it: the list shows what it receives, strongest first."""
+        rd = self.rd()
+        if rd is None or rd.status() != "LINK":
+            messagebox.showwarning("nanoHam Console", T("Per cercare le reti la NanoHam deve essere collegata "
+                                                         "(stato LINK): le reti le cerca lei, col suo segnale."))
+            return
+        self.scan_btn.configure(state="disabled")
+        self.scan_btn.btn.configure(text=T("Cerco…"))
+        for w in self.scan_box.winfo_children():
+            w.destroy()
+        tk.Label(self.scan_box, text=T("La NanoHam sta cercando le reti (qualche secondo)…"), bg=CARD, fg=MUTED,
+                 font=(FONT, 9)).pack(anchor="w")
+
+        def work():
+            try:
+                nets = rd.scan_wifi()
+            except Exception:
+                nets = None
+            self.root.after(0, done, nets)
+
+        def done(nets):
+            if not self.scan_btn.winfo_exists():
+                return
+            self.scan_btn.configure(state="normal")
+            self.scan_btn.btn.configure(text=T("Cerca reti"))
+            self._show_networks(nets)
+        threading.Thread(target=work, daemon=True, name="nanoham-scan").start()
+
+    def _show_networks(self, nets):
+        for w in self.scan_box.winfo_children():
+            w.destroy()
+        if nets is None:
+            tk.Label(self.scan_box, bg=CARD, fg=BAD, font=(FONT, 9),
+                     text=T("Nessuna risposta: aggiorna il firmware della NanoHam (serve la ricerca reti) e riprova.")) \
+                .pack(anchor="w")
+            return
+        if not nets:
+            tk.Label(self.scan_box, text=T("La NanoHam non vede nessuna rete Wi-Fi (solo 2,4 GHz)."), bg=CARD, fg=TEXT,
+                     font=(FONT, 9)).pack(anchor="w")
+            return
+        tk.Label(self.scan_box, bg=CARD, fg=MUTED, font=(FONT, 9),
+                 text=T("Reti viste dalla NanoHam, la più forte in alto. Clicca per sceglierla:")).pack(anchor="w")
+        lst = tk.Frame(self.scan_box, bg=CARD, highlightthickness=1, highlightbackground=LINE)
+        lst.pack(anchor="w", pady=(4, 0))
+        for n in nets[:12]:
+            bars = link.signal_bars(n["rssi"])
+            col = OK if bars >= 3 else (WARN if bars == 2 else BAD)
+            row = tk.Frame(lst, bg=CARD, cursor="hand2")
+            row.pack(fill="x")
+            cv = tk.Canvas(row, width=30, height=20, bg=CARD, highlightthickness=0)
+            for i in range(4):                               # signal bars, as on a phone
+                h = 5 + i * 4
+                cv.create_rectangle(3 + i * 6, 18 - h, 7 + i * 6, 18, outline="",
+                                    fill=col if i < bars else "#dee2e6")
+            cv.pack(side="left", padx=(8, 6), pady=3)
+            q = (T("ottimo"), T("buono"), T("discreto"), T("debole"), T("molto debole"))[4 - bars] if bars else T("molto debole")
+            a = tk.Label(row, text=f"{n['rssi']} dBm", width=8, anchor="e", bg=CARD, fg=col, font=(FONT, 10, "bold"))
+            a.pack(side="left")
+            b2 = tk.Label(row, text=q, width=11, anchor="w", bg=CARD, fg=MUTED, font=(FONT, 9))
+            b2.pack(side="left", padx=(6, 0))
+            c = tk.Label(row, text=n["ssid"], width=30, anchor="w", bg=CARD, fg=TEXT, font=(FONT, 10))
+            c.pack(side="left")
+            d = tk.Label(row, text=T("protetta") if n["secure"] else T("aperta"), width=9, anchor="w", bg=CARD, fg=MUTED,
+                         font=(FONT, 9))
+            d.pack(side="left", padx=(0, 8))
+            parts = (row, cv, a, b2, c, d)
+
+            def pick(_e, ssid=n["ssid"]):
+                self.v_ssid.set(ssid)
+                for w in self.scan_box.winfo_children():
+                    w.destroy()
+                self.e_pass.focus_set()
+
+            def hover(_e, ps=parts, on=True):
+                for w in ps:
+                    w.configure(bg="#f1f3f6" if on else CARD)
+            for w in parts:
+                w.bind("<Button-1>", pick)
+                w.bind("<Enter>", hover)
+                w.bind("<Leave>", lambda e, ps=parts: hover(e, ps, False))
 
     def _apply_link(self):
         """Saves the link on this PC and sends name, mode and Wi-Fi to the NanoHam (if it is being read)."""

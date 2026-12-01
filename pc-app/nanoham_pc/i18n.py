@@ -84,6 +84,18 @@ EN = {
     "Nome": "Name", "Fibra ottica": "Optical fiber", "Codice di fabbrica": "Factory code",
     "Indirizzo IP (facoltativo)": "IP address (optional)",
     "Salva e manda alla NanoHam": "Save and send to the NanoHam",
+    "Cerca reti": "Find networks",
+    "Cerco…": "Searching…",
+    "Per cercare le reti la NanoHam deve essere collegata (stato LINK): le reti le cerca lei, col suo segnale.":
+        "To find networks the NanoHam must be connected (LINK state): it searches them itself, with its own signal.",
+    "La NanoHam sta cercando le reti (qualche secondo)…": "The NanoHam is looking for networks (a few seconds)…",
+    "Nessuna risposta: aggiorna il firmware della NanoHam (serve la ricerca reti) e riprova.":
+        "No answer: update the NanoHam firmware (network search needed) and try again.",
+    "La NanoHam non vede nessuna rete Wi-Fi (solo 2,4 GHz).": "The NanoHam sees no Wi-Fi network (2.4 GHz only).",
+    "Reti viste dalla NanoHam, la più forte in alto. Clicca per sceglierla:":
+        "Networks seen by the NanoHam, strongest on top. Click one to choose it:",
+    "ottimo": "excellent", "buono": "good", "discreto": "fair", "debole": "weak", "molto debole": "very weak",
+    "aperta": "open", "protetta": "secured",
     "Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. Il codice di fabbrica viene dal chip ed è il suo numero di serie.":
         "The name is saved in the NanoHam too (e.g. 10GHz, 47GHz), so you recognise it on any PC. The factory code comes from the chip and is its serial number.",
     "Password vuota = resta quella già salvata nella NanoHam. Il PC la cerca come <nome in rete>.local; se non la trova, scrivi l'IP che vedi qui sotto.":

@@ -135,6 +135,17 @@ Ogni 5 s, e dopo ogni comando WIFI, la NanoHam manda una riga di stato su fibra 
 #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
 ```
 
+Ricerca delle reti vicine: `WIFISCAN` da fibra o Wi-Fi (dal USB `WIFI SCAN`). Dopo 2-5 s la NanoHam risponde,
+la rete più forte per prima, un nome una volta sola, al massimo 20:
+
+```
+#SCAN,<n>
+#NET,<rssi dBm>,<0 aperta|1 protetta>,<rete>     n righe; la rete è l'ultimo campo (può contenere virgole)
+#SCANEND,<n>                                     n = -1: ricerca non riuscita
+```
+
+In modalità `FIBER` il Wi-Fi si accende solo per la ricerca e poi si rispegne. Le misure continuano.
+
 Insieme allo stato arriva l'identità della scheda:
 
 ```

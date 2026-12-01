@@ -342,3 +342,29 @@ def test_alarm_arm_quiet_at_start():
     assert a.update("NO DATA", 11)           # once armed, a lost link is an alarm
     a.reset()
     assert not a.update("LINK", 12)
+
+
+def test_wifi_scan_demo():
+    rd = link.Reader("DEMO")
+    try:
+        t0 = time.time()
+        while rd.status() != "LINK" and time.time() - t0 < 5:
+            time.sleep(0.05)
+        nets = rd.scan_wifi(timeout_s=5)
+        assert nets and nets[0]["ssid"] == "Casa-IZ0JNY" and nets[0]["rssi"] == -48
+        assert [n["rssi"] for n in nets] == sorted((n["rssi"] for n in nets), reverse=True)
+        assert any(not n["secure"] for n in nets)
+    finally:
+        rd.stop()
+
+
+def test_wifi_scan_lines():
+    rd = link.Reader("NONE", opener=lambda p, b: (_ for _ in ()).throw(OSError("x")))
+    try:
+        for l in ("#SCAN,3", "#NET,-70,1,a,b", "#NET,-50,0,c", "#NET,-60,1,a,b", "#SCANEND,3"):
+            rd.feed(l)
+        assert [n["ssid"] for n in rd._scan] == ["a,b", "c", "a,b"]
+        assert rd._scan_end[1] == 3
+        assert link.signal_bars(-48) == 4 and link.signal_bars(-90) == 0
+    finally:
+        rd.stop()

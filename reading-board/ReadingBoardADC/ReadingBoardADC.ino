@@ -45,6 +45,9 @@
  *   WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH> | WIFI
  * Stato ogni 5 s (e dopo ogni comando WIFI), su fibra e Wi-Fi:
  *   #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
+ * Ricerca reti: "WIFISCAN" da fibra o Wi-Fi, "WIFI SCAN" dal monitor seriale USB. Dopo 2-5 s:
+ *   "#SCAN,<n>", n righe "#NET,<rssi dBm>,<0 aperta|1 protetta>,<rete>" (piu' forte prima), "#SCANEND,<n>"
+ *   (n = -1: ricerca non riuscita). Il segnale e' quello che vede la NanoHam.
  * Identita' (ogni 5 s insieme allo stato Wi-Fi): "#ID,<codice>,<nome>"
  *   codice = codice di fabbrica del chip ESP32 (12 cifre esadecimali, non cambia: e' il numero di serie)
  *   nome   = nome scelto dall'utente (es. 10GHz), salvato nella scheda: "LABEL,<nome>" da fibra o Wi-Fi,
@@ -331,6 +334,10 @@ char     tcpOut[1024];
 uint16_t tcpOutLen = 0;
 uint32_t tcpFlushAt = 0, wifiStatusAt = 0, wifiRetryAt = 0;
 const uint32_t WIFI_RETRY_MS = 30000;   // rete non trovata: si riprova ogni 30 s
+bool     scanBusy = false, scanTempOn = false, scanToUsb = false;
+uint32_t scanAt = 0;
+const uint8_t  SCAN_MAX_NETS = 20;
+const uint32_t SCAN_TIMEOUT_MS = 15000;
 
 void tcpFlush() {
   if (!tcpOutLen) return;
@@ -449,7 +456,58 @@ bool wifiSet(const char *key, const char *val) {
   return true;
 }
 
+// Ricerca delle reti Wi-Fi vicine, senza bloccare il loop (le misure continuano).
+// In modalita' fibra il Wi-Fi e' spento: si accende solo per la ricerca e poi si rispegne.
+void wifiScanStart(bool toUsb) {
+  scanToUsb = scanToUsb || toUsb;
+  if (scanBusy) return;
+  scanTempOn = WiFi.getMode() == WIFI_OFF;
+  if (scanTempOn) WiFi.mode(WIFI_STA);
+  else if (WiFi.status() != WL_CONNECTED) WiFi.disconnect();   // un collegamento in corso blocca la ricerca
+  scanBusy = true;
+  scanAt = millis();
+  WiFi.scanNetworks(true);
+}
+
+void scanLine(const String &l) {
+  linkWrite(l.c_str(), l.length());
+  if (scanToUsb && DBG_OK()) DEBUG_SERIAL.print(l);
+}
+
+void wifiScanTask() {
+  if (!scanBusy) return;
+  int16_t n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING && millis() - scanAt < SCAN_TIMEOUT_MS) return;
+  if (n < 0) n = -1;                                     // fallita o troppo lunga
+  uint8_t sent = 0;
+  int16_t idx[SCAN_MAX_NETS];
+  for (int16_t i = 0; i < n && sent < SCAN_MAX_NETS; i++) {   // reti con nome, la piu' forte di ogni nome
+    String ss = WiFi.SSID(i);
+    bool ok = ss.length() > 0;
+    for (uint8_t k = 0; ok && k < ss.length(); k++) if ((uint8_t)ss[k] < 32) ok = false;
+    for (uint8_t j = 0; ok && j < sent; j++)
+      if (WiFi.SSID(idx[j]) == ss) { if (WiFi.RSSI(i) > WiFi.RSSI(idx[j])) idx[j] = i; ok = false; }
+    if (ok) idx[sent++] = i;
+  }
+  for (uint8_t a = 1; a < sent; a++)                    // piu' forte prima
+    for (uint8_t b = a; b > 0 && WiFi.RSSI(idx[b]) > WiFi.RSSI(idx[b - 1]); b--) { int16_t t = idx[b]; idx[b] = idx[b - 1]; idx[b - 1] = t; }
+  int16_t cnt = n < 0 ? -1 : sent;
+  scanLine(String("#SCAN,") + cnt + '\n');
+  for (uint8_t j = 0; j < sent; j++)
+    scanLine(String("#NET,") + WiFi.RSSI(idx[j]) + ',' + (WiFi.encryptionType(idx[j]) == WIFI_AUTH_OPEN ? '0' : '1')
+             + ',' + WiFi.SSID(idx[j]) + '\n');
+  scanLine(String("#SCANEND,") + cnt + '\n');
+  WiFi.scanDelete();
+  scanBusy = scanToUsb = false;
+  if (scanTempOn) WiFi.mode(WIFI_OFF);
+  else if (linkMode != MODE_FIBER && wifiSsid.length() && WiFi.status() != WL_CONNECTED) {
+    WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());     // si riprende il collegamento interrotto
+    wifiRetryAt = millis();
+  }
+}
+
 void wifiTask() {
+  wifiScanTask();
   if (linkMode != MODE_FIBER && wifiSsid.length()) {
     bool conn = WiFi.status() == WL_CONNECTED;
     if (conn && !wifiUp) {
@@ -458,7 +516,7 @@ void wifiTask() {
       tcpServer.begin();
       tcpServer.setNoDelay(true);
       wifiSendStatus();
-    } else if (!conn && wifiUp) {
+    } else if (!conn && wifiUp && !scanBusy) {
       wifiUp = false;
       if (tcpClient) tcpClient.stop();
       tcpServer.end();
@@ -472,7 +530,7 @@ void wifiTask() {
       tcpOutLen = 0;
       wifiSendStatus();
     }
-    if (!conn && millis() - wifiRetryAt >= WIFI_RETRY_MS) {   // rete spenta o fuori portata: riprova
+    if (!conn && !scanBusy && millis() - wifiRetryAt >= WIFI_RETRY_MS) {   // rete spenta o fuori portata: riprova
       wifiRetryAt = millis();
       WiFi.disconnect();
       WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
@@ -595,7 +653,8 @@ void setOutput(uint8_t n, bool on) {
 }
 
 // Comandi dalla fibra o dal Wi-Fi, righe esatte:
-//   "OUT<n>,<0|1>"  e  "WIFISSID,<rete>" "WIFIPASS,<password>" "WIFINAME,<nome>" "WIFIMODE,<FIBER|WIFI|BOTH>".
+//   "OUT<n>,<0|1>"  e  "WIFISSID,<rete>" "WIFIPASS,<password>" "WIFINAME,<nome>" "WIFIMODE,<FIBER|WIFI|BOTH>"
+//   "WIFISCAN" (ricerca reti) "LABEL,<nome>".
 // Il resto si scarta (un byte disturbato in fibra rovina la riga, il PC la rimanda).
 void linkLine(char *l, uint8_t len) {
   if (len == 6 && strncmp(l, "OUT", 3) == 0 && l[4] == ','
@@ -603,6 +662,8 @@ void linkLine(char *l, uint8_t len) {
     setOutput(l[3] - '0', l[5] == '1');
   } else if (len >= 6 && strncmp(l, "LABEL,", 6) == 0) {
     setLabel(l + 6);
+  } else if (len == 8 && strncmp(l, "WIFISCAN", 8) == 0) {
+    wifiScanStart(false);
   } else if (len > 9 && strncmp(l, "WIFI", 4) == 0 && l[8] == ',') {
     char key[5];
     memcpy(key, l + 4, 4);
@@ -799,8 +860,9 @@ void handleCommand(char *line) {
     uint8_t k = 0;
     while (*p && *p != ' ' && k < 4) key[k++] = toupper(*p++);
     if (*p == ' ') p++;
+    if (strcmp(key, "SCAN") == 0 && !*p) { calReply("Cerco le reti Wi-Fi..."); wifiScanStart(true); return; }
     if (*p && wifiSet(key, p)) calReply(wifiStatusLine().c_str());
-    else calReply("Uso: WIFI | WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH>");
+    else calReply("Uso: WIFI | WIFI SCAN | WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH>");
     return;
   }
 #endif

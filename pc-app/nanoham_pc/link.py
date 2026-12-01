@@ -338,6 +338,12 @@ class _DemoSerial:
         if m and label_ok(m.group(1).decode("utf-8", "replace")):
             self.label = m.group(1).decode("utf-8", "replace")
             self._buf.append(f"#ID,DEMO00000001,{self.label}\n".encode())
+        if data == b"WIFISCAN\n":
+            nets = [(-48, 1, "Casa-IZ0JNY"), (-63, 1, "Shack 2.4"), (-71, 1, "TIM-28391745"), (-80, 0, "Ospiti"),
+                    (-88, 1, "Vodafone-A1B2C3")]
+            self._buf.append(f"#SCAN,{len(nets)}\n".encode())
+            self._buf.extend(f"#NET,{r},{e},{n}\n".encode() for r, e, n in nets)
+            self._buf.append(f"#SCANEND,{len(nets)}\n".encode())
         m = re.fullmatch(rb"WIFI(SSID|PASS|NAME|MODE),(.+)\n", data)
         if m and wifi_value_ok(m.group(1).decode(), m.group(2).decode("utf-8", "replace")):
             self.wifi[m.group(1).decode()] = m.group(2).decode("utf-8", "replace")
@@ -381,6 +387,22 @@ def wifi_status(line: str) -> dict | None:
     if len(p) < 7 or p[0] != "#WIFI":
         return None
     return {"mode": p[1], "state": p[2], "ip": p[3], "rssi": p[4], "name": p[5], "ssid": p[6]}
+
+
+def wifi_net(line: str) -> dict | None:
+    """«#NET,-58,1,casa» (scan result) → {rssi, secure, ssid}; None if not that."""
+    p = line.strip().split(",", 3)
+    if len(p) < 4 or p[0] != "#NET" or not p[3]:
+        return None
+    try:
+        return {"rssi": int(p[1]), "secure": p[2] != "0", "ssid": p[3]}
+    except ValueError:
+        return None
+
+
+def signal_bars(rssi: int) -> int:
+    """dBm → 0..4 bars, as a phone shows them."""
+    return sum(rssi >= t for t in (-85, -75, -67, -55))
 
 
 class _TcpLink:
@@ -435,6 +457,8 @@ class Reader:
         self._ser = None                                             # open port, for send()
         self._rate = collections.deque(maxlen=200)                   # arrival times, for lines/s
         self.info: dict[str, tuple[float, str]] = {}                 # «#WIFI,…» → "WIFI": (time, line)
+        self._scan: list[dict] = []                                  # «#NET,…» lines of the scan in progress
+        self._scan_end: tuple[float, int] | None = None              # «#SCANEND,<n>»: (time, n)
         self._thread = threading.Thread(target=self._run, daemon=True, name=f"nanoham-{port}")
         self._thread.start()
 
@@ -460,7 +484,20 @@ class Reader:
                 txt = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
                 txt = txt.strip()
                 if txt.startswith("#") and "," in txt:                 # information from the board, not a measurement
-                    self.info[txt[1:].split(",", 1)[0]] = (t, txt)
+                    key = txt[1:].split(",", 1)[0]
+                    if key == "SCAN":
+                        self._scan = []
+                    elif key == "NET":
+                        net = wifi_net(txt)
+                        if net:
+                            self._scan.append(net)
+                    elif key == "SCANEND":
+                        try:
+                            self._scan_end = (t, int(txt.split(",")[1]))
+                        except ValueError:
+                            self._scan_end = (t, -1)
+                    else:
+                        self.info[key] = (t, txt)
                 elif txt:
                     self.lines_bad += 1
                 return False
@@ -562,6 +599,31 @@ class Reader:
                     return True
                 time.sleep(0.02)
         return False
+
+    def scan_wifi(self, timeout_s: float = 15.0) -> list[dict] | None:
+        """Asks the board for the Wi-Fi networks it sees («WIFISCAN») and waits for the list (blocking: call it
+        from a thread). Strongest first, one entry per name. None = no answer (port closed, old firmware, or the
+        search failed on the board)."""
+        t0 = time.time()
+        if not self.send(b"WIFISCAN\n"):
+            return None
+        resent = False
+        while time.time() - t0 < timeout_s and not self._stop.is_set():
+            with self._lock:
+                end, nets = self._scan_end, list(self._scan)
+            if end and end[0] >= t0:
+                if end[1] < 0:
+                    return None
+                best: dict[str, dict] = {}
+                for n in nets:
+                    if n["ssid"] not in best or n["rssi"] > best[n["ssid"]]["rssi"]:
+                        best[n["ssid"]] = n
+                return sorted(best.values(), key=lambda n: -n["rssi"])
+            if not resent and time.time() - t0 > 7.0:                  # the command may have been lost on the fiber
+                resent = True
+                self.send(b"WIFISCAN\n")
+            time.sleep(0.05)
+        return None
 
     def configure_wifi(self, mode: str, ssid: str, password: str | None, name: str, tries: int = 5,
                        wait_s: float = 0.4) -> tuple[bool, str]:
