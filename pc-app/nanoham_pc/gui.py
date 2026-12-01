@@ -449,13 +449,16 @@ class App:
         self.p_graph = tk.Frame(body, bg=BG)
         self.p_cfg = Scrollable(body)
         self.p_log = tk.Frame(body, bg=BG)
+        self.p_an = tk.Frame(body, bg=BG)
         for p, t, ic, col in ((self.p_meas, "Misure", "●", BAD), (self.p_graph, "Grafici", "∿", GROUP),
-                              (self.p_cfg, "Configurazione", "⚙", MUTED), (self.p_log, "Log", "▤", WARN)):
+                              (self.p_cfg, "Configurazione", "⚙", MUTED), (self.p_log, "Log", "▤", WARN),
+                              (self.p_an, "Analisi", "◑", "#7048e8")):
             self.nb.add(p, T(t), ic, col)
         self._build_measures()
         self._build_graphs()
         self._fill_config()
         self._build_log()
+        self._build_analysis()
         self._update_head()
 
     def _build_sidebar(self):
@@ -1541,6 +1544,260 @@ class App:
             self._update_log()
         finally:
             self.root.after(250, self._tick)
+
+    # ---------------------------------------------------------------- Analisi
+    def _build_analysis(self):
+        """Saved CSV logs (many days at once): a chart of the whole period, statistics and a written summary.
+        Everything is computed here, on this PC."""
+        f = self.p_an
+        ttk.Label(f, text=T("Analisi dei log salvati"), style="H.TLabel").pack(anchor="w", padx=10, pady=(10, 2))
+        ttk.Label(f, style="Muted.TLabel", text=T("Apri uno o più file CSV (anche di giorni diversi): il programma li "
+                                                  "unisce e cerca tendenze, salti, buchi nei dati, il comportamento in "
+                                                  "TX e RX e gli allarmi. Tutto sul PC, senza internet.")) \
+            .pack(anchor="w", padx=10)
+        bar = tk.Frame(f, bg=BG)
+        bar.pack(anchor="w", padx=10, pady=8)
+        self.an_open = Btn(bar, T("Apri file CSV…"), self._an_pick_files, primary=True)
+        self.an_open.pack(side="left")
+        Btn(bar, T("Tutti i log della cartella"), self._an_pick_folder).pack(side="left", padx=6)
+        Btn(bar, T("Esporta riassunto…"), self._an_export).pack(side="left")
+        self.an_msg = tk.Label(bar, bg=BG, fg=MUTED, font=(FONT, 9))
+        self.an_msg.pack(side="left", padx=12)
+        cb = tk.Frame(f, bg=BG)
+        cb.pack(fill="x", padx=10)
+        tk.Label(cb, text=T("Canale"), bg=BG).pack(side="left")
+        self.an_ch = tk.StringVar()
+        self.an_cb = ttk.Combobox(cb, textvariable=self.an_ch, width=36, state="readonly")
+        self.an_cb.pack(side="left", padx=6)
+        self.an_cb.bind("<<ComboboxSelected>>", lambda e: (self.__dict__.update(an_zoom=None), self._an_draw()))
+        tk.Label(cb, text=T("trascina sul grafico per ingrandire · doppio clic per tornare a tutto il periodo · "
+                            "in rosa le trasmissioni (TX)"), bg=BG, fg=MUTED, font=(FONT, 9)).pack(side="left", padx=8)
+        self.an_cv = tk.Canvas(f, bg="#fff", height=300, highlightthickness=1, highlightbackground=LINE)
+        self.an_cv.pack(fill="x", padx=10, pady=(6, 8))
+        self.an_cv.bind("<Configure>", lambda e: self._an_draw())
+        self.an_cv.bind("<ButtonPress-1>", self._an_press)
+        self.an_cv.bind("<B1-Motion>", self._an_drag)
+        self.an_cv.bind("<ButtonRelease-1>", self._an_release)
+        self.an_cv.bind("<Double-Button-1>", lambda e: (self.__dict__.update(an_zoom=None), self._an_draw()))
+        low = tk.Frame(f, bg=BG)
+        low.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        low.columnconfigure(0, weight=3)
+        low.columnconfigure(1, weight=2)
+        low.rowconfigure(0, weight=1)
+        cols = ("ch", "min", "max", "mean", "std", "trend", "spk", "miss")
+        heads = (T("Canale"), "Min", "Max", T("Media"), T("Dev. std"), T("Tendenza/giorno"), T("Salti"), T("Senza dati"))
+        tv = ttk.Treeview(low, columns=cols, show="headings", height=12)
+        for c, h, w in zip(cols, heads, (170, 90, 90, 90, 80, 125, 55, 80)):
+            tv.heading(c, text=h)
+            tv.column(c, width=w, anchor="w" if c == "ch" else "e", stretch=c == "ch")
+        tv.grid(row=0, column=0, sticky="nsew")
+        tv.bind("<<TreeviewSelect>>", self._an_row)
+        self.an_tv = tv
+        txt = tk.Text(low, wrap="word", font=(FONT, 10), relief="flat", bg="#fff", fg=TEXT, padx=10, pady=8,
+                      highlightthickness=1, highlightbackground=LINE)
+        txt.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+        tsb = ttk.Scrollbar(low, orient="vertical", command=txt.yview)
+        tsb.grid(row=0, column=2, sticky="ns")
+        txt.configure(yscrollcommand=tsb.set)
+        low.columnconfigure(2, weight=0)
+        txt.insert("1.0", T("Apri i file CSV salvati dal Log per vedere qui il riassunto."))
+        txt.configure(state="disabled")
+        self.an_txt = txt
+        self.an_data = self.an_res = self.an_zoom = None
+        self._an_keys: list[str] = []
+
+    def _an_pick_files(self):
+        paths = filedialog.askopenfilenames(title=T("File CSV di nanoHam Console"), initialdir=self.cfg["log_dir"],
+                                            filetypes=[("CSV", "*.csv"), (T("Tutti i file"), "*.*")])
+        if paths:
+            self._an_load(list(paths))
+
+    def _an_pick_folder(self):
+        d = filedialog.askdirectory(title=T("Cartella dei log"), initialdir=self.cfg["log_dir"])
+        if d:
+            paths = sorted(str(p) for p in __import__("pathlib").Path(d).glob("*.csv"))
+            if not paths:
+                messagebox.showinfo("nanoHam Console", T("Nella cartella non ci sono file CSV."))
+                return
+            self._an_load(paths)
+
+    def _an_load(self, paths: list[str]):
+        from nanoham_pc import analysis
+        self.an_open.configure(state="disabled")
+        self.an_msg.configure(text=T("Leggo i file…"), fg=MUTED)
+
+        def prog(k, n):
+            self.root.after(0, lambda: self.an_msg.configure(text=f"{T('Leggo i file…')} {k}/{n}"))
+
+        def work():
+            try:
+                data = analysis.load_csv(paths, prog)
+                self.root.after(0, lambda: self.an_msg.configure(text=T("Analizzo…")))
+                res = analysis.analyze(data)
+                txt = analysis.summary(res, i18n.LANG)
+                err = None
+            except Exception as e:                          # a broken file must not stop the program
+                data = res = txt = None
+                err = str(e)
+            self.root.after(0, done, data, res, txt, err)
+
+        def done(data, res, txt, err):
+            self.an_open.configure(state="normal")
+            if err:
+                self.an_msg.configure(text=f"{T('Errore')}: {err}", fg=BAD)
+                return
+            self.an_data, self.an_res, self.an_zoom = data, res, None
+            self.an_msg.configure(text=f"{len(res['files'])} {T('file')} · {res['rows']} {T('righe')}", fg=OK)
+            self.an_txt.configure(state="normal")
+            self.an_txt.delete("1.0", "end")
+            self.an_txt.insert("1.0", txt)
+            self.an_txt.configure(state="disabled")
+            self._an_fill_table()
+            self._an_keys = [k for k, s in data.series.items() if len(s.v)]
+            self.an_cb.configure(values=[data.series[k].name + (f" ({data.series[k].unit})" if data.series[k].unit
+                                                                else "") for k in self._an_keys])
+            if self._an_keys:
+                self.an_cb.current(0)
+            self._an_draw()
+        threading.Thread(target=work, daemon=True, name="nanoham-analysis").start()
+
+    def _an_fill_table(self):
+        from nanoham_pc.analysis import _f
+        tv = self.an_tv
+        tv.delete(*tv.get_children())
+        r = self.an_res
+        for c in r["channels"]:
+            u = c["unit"]
+            if not c["n"]:
+                tv.insert("", "end", iid=c["key"], values=(c["name"], "—", "—", "—", "—", "—", "—", "100%"))
+                continue
+            tr = _f(c["slope_day"], u) + (" ⚠" if c["drift"] else "")
+            tv.insert("", "end", iid=c["key"], values=(c["name"], _f(c["min"], u), _f(c["max"], u), _f(c["mean"], u),
+                                                       _f(c["std"], u), tr, c["spikes"] or "",
+                                                       f"{c['missing_pct']:.0f}%"))
+        for l in r["logic"]:
+            tv.insert("", "end", iid=l["key"], values=(l["name"], l["off_text"], l["on_text"],
+                                                       f"{l['on_text']} {l['duty']:.1f}%", "",
+                                                       f"{l['count']} × {l['on_text']}", "", f"{l['missing_pct']:.0f}%"))
+
+    def _an_row(self, _e=None):
+        sel = self.an_tv.selection()
+        if sel and sel[0] in self._an_keys:
+            self.an_cb.current(self._an_keys.index(sel[0]))
+            self.an_zoom = None
+            self._an_draw()
+
+    def _an_export(self):
+        if not self.an_res:
+            messagebox.showinfo("nanoHam Console", T("Prima apri i file CSV da analizzare."))
+            return
+        p = filedialog.asksaveasfilename(title=T("Esporta riassunto"), defaultextension=".txt",
+                                         initialfile="nanoham-analisi.txt", initialdir=self.cfg["log_dir"],
+                                         filetypes=[(T("Testo"), "*.txt"), ("Markdown", "*.md")])
+        if p:
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(self.an_txt.get("1.0", "end"))
+            self.an_msg.configure(text=f"{T('Salvato')}: {p}", fg=OK)
+
+    # chart of the whole period: min/max of each pixel column, so no spike is lost
+    def _an_draw(self):
+        cv = self.an_cv
+        cv.delete("all")
+        W, H = max(300, cv.winfo_width()), max(200, cv.winfo_height())
+        d = self.an_data
+        k = self.an_cb.current() if self._an_keys else -1
+        if not d or k < 0:
+            cv.create_text(20, 20, anchor="nw", text=T("Nessun file aperto."), fill=MUTED, font=(FONT, 11))
+            return
+        s = d.series[self._an_keys[k]]
+        t0, t1 = self.an_zoom or (d.times[0], d.times[-1])
+        if t1 <= t0:
+            t1 = t0 + 1
+        import bisect
+        i0, i1 = bisect.bisect_left(s.t, t0), bisect.bisect_right(s.t, t1)
+        L, R, T_, B = 64, W - 16, 14, H - 30
+        self._an_axes = (L, R, t0, t1)
+        vals = s.v[i0:i1]
+        if not len(vals):
+            cv.create_text(L, T_, anchor="nw", text=T("Nessun dato in questo intervallo."), fill=MUTED)
+            return
+        lo, hi = (-0.1, 1.1) if s.logic else nice_range(min(vals), max(vals))
+        X = lambda t: L + (t - t0) / (t1 - t0) * (R - L)
+        Y = lambda v: B - (v - lo) / (hi - lo) * (B - T_)
+        p = (self.an_res or {}).get("ptt")
+        if p and not s.logic:                                # TX periods in pink behind the trace
+            for l in self.an_res["logic"]:
+                if l["name"] == p["name"]:
+                    for a, b in l["periods"]:
+                        if b >= t0 and a <= t1:
+                            cv.create_rectangle(X(max(a, t0)), T_, X(min(b, t1)), B, fill="#ffe3e3", outline="")
+        fmt = tick_fmt(lo, hi)
+        for j in range(5):
+            v = lo + (hi - lo) * j / 4
+            cv.create_line(L, Y(v), R, Y(v), fill="#f1f3f5")
+            cv.create_text(L - 4, Y(v), anchor="e", text=(s.on_text if v > 0.5 else s.off_text) if s.logic and j in (1, 3)
+                           else ("" if s.logic else fmt.format(v)), font=(FONT, 8), fill=MUTED)
+        span = t1 - t0
+        tf = "%d/%m %H:%M" if span > 86400 else "%H:%M:%S" if span < 600 else "%d/%m %H:%M"
+        for j in range(6):
+            t = t0 + span * j / 5
+            cv.create_text(X(t), B + 6, anchor="nw" if j == 0 else ("ne" if j == 5 else "n"),
+                           text=time.strftime(tf, time.gmtime(t)), font=(FONT, 8), fill=MUTED)
+        cv.create_line(L, B, R, B, fill="#ced4da")
+        npx = int(R - L)
+        cols: dict[int, list[float]] = {}
+        ts = s.t
+        gap = max(10 * (self.an_res or {}).get("step", 1.0), 60.0)
+        segs, cur, last_t = [], [], None
+        for j in range(i0, i1):                              # one min/max pair per pixel, broken at data gaps
+            px = int((ts[j] - t0) / span * npx)
+            if last_t is not None and ts[j] - last_t > gap:
+                segs.append(cur)
+                cur = []
+            last_t = ts[j]
+            v = s.v[j]
+            if cur and cur[-1][0] == px:
+                c = cur[-1]
+                c[1], c[2] = min(c[1], v), max(c[2], v)
+            else:
+                cur.append([px, v, v])
+        segs.append(cur)
+        col = GROUP
+        for seg in segs:
+            if not seg:
+                continue
+            xy = []
+            for px, a, b in seg:
+                xy += [L + px, Y(a), L + px, Y(b)] if a != b else [L + px, Y(a)]
+            if len(xy) >= 4:
+                cv.create_line(*xy, fill=col, width=1.5)
+            else:
+                cv.create_oval(xy[0] - 1, xy[1] - 1, xy[0] + 1, xy[1] + 1, fill=col, outline=col)
+        cv.create_text(L + 6, T_ + 2, anchor="nw", text=f"{s.name}" + (f" ({s.unit})" if s.unit else ""),
+                       font=(FONT, 10, "bold"), fill=TEXT)
+
+    def _an_press(self, e):
+        self._an_drag0 = e.x
+        self.an_cv.delete("sel")
+
+    def _an_drag(self, e):
+        if getattr(self, "_an_drag0", None) is None:
+            return
+        self.an_cv.delete("sel")
+        self.an_cv.create_rectangle(self._an_drag0, 14, e.x, self.an_cv.winfo_height() - 30, outline=ACCENT,
+                                    dash=(3, 2), tags="sel")
+
+    def _an_release(self, e):
+        x0, self._an_drag0 = getattr(self, "_an_drag0", None), None
+        self.an_cv.delete("sel")
+        if x0 is None or abs(e.x - x0) < 6 or not getattr(self, "_an_axes", None):
+            return
+        L, R, t0, t1 = self._an_axes
+        f = lambda x: t0 + (min(max(x, L), R) - L) / (R - L) * (t1 - t0)
+        a, b = sorted((f(x0), f(e.x)))
+        if b - a > 2:
+            self.an_zoom = (a, b)
+            self._an_draw()
 
     def _tick_graphs(self):
         try:

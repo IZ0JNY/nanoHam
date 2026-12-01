@@ -107,6 +107,12 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   tipo con un clic: Linee, Gradini, Punti, Area o Barre (media di 40 intervalli; per gli stati = quota del tempo
   in ON). «⚙ Impostazioni» apre la sua riga in Configurazione, dove si cambiano titolo, altezza e canali
   (si possono spuntare solo i canali attivi).
+- **Analisi**: apre uno o più CSV salvati dal Log (anche di giorni diversi, o tutta la cartella) e li analizza sul
+  PC, senza internet e senza chiavi. Grafico di tutto il periodo (trascina per ingrandire, doppio clic per tornare;
+  le trasmissioni in rosa), tabella per canale (min, max, media, deviazione, tendenza al giorno, salti, dati
+  mancanti) e un riassunto scritto: buchi nei dati, derive lente, salti improvvisi, sensori fermi o scollegati,
+  quota di TX e numero di trasmissioni dal PTT, temperature in TX e in RX e quanto salgono in ogni TX, allarmi.
+  «Esporta riassunto» lo salva in .txt.
 - **Configurazione**: lingua (italiano / inglese), nome della NanoHam, collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
   scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere

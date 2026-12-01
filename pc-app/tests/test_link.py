@@ -379,3 +379,25 @@ def test_graph_type_saved_and_bins():
     b = bins_of([(0.5, 1.0), (0.6, 3.0), (9.5, 5.0)], 0, 10, n=10)
     assert b[0] == 2.0 and b[9] == 5.0 and b[5] is None
     assert tint("#000000", 0.5) == "#7f7f7f"
+
+
+def test_analysis_csv(tmp_path):
+    from nanoham_pc import analysis
+    rows = ["UTC;V Helix (kV);T heatsink (°C);PTT (In 1) ();Allarmi"]
+    for k in range(0, 3600, 5):
+        tx = 600 <= k < 1200
+        rows.append(f"2026-11-30 10:{k // 60:02d}:{k % 60:02d};7.000;{40 if tx else 30};{'TX' if tx else 'RX'};"
+                    + ("T heatsink: > 35" if tx else "") if k < 3600 else "")
+    rows = [r for r in rows if not r.startswith("2026-11-30 10:6")]
+    (tmp_path / "a.csv").write_text("\n".join(rows[:400]), encoding="utf-8")
+    (tmp_path / "b.csv").write_text("\n".join([rows[0]] + rows[300:]), encoding="utf-8")   # overlapping days
+    d = analysis.load_csv([tmp_path / "a.csv", tmp_path / "b.csv"])
+    r = analysis.analyze(d)
+    assert r["rows"] == len(rows) - 1                      # duplicates counted once
+    p = r["ptt"]
+    assert p and p["count"] == 1 and abs(p["mean_on"] - 595) < 6
+    t = next(c for c in p["channels"] if c["name"] == "T heatsink")
+    assert t["tx_mean"] == 40 and t["rx_mean"] == 30
+    assert "T heatsink: > 35" in r["alarms"]
+    txt = analysis.summary(r)
+    assert "TRASMISSIONE" in txt and "1 trasmissioni" in txt

@@ -102,6 +102,21 @@ EN = {
     "Nessun canale attivo: attivali nella tabella Canali.": "No active channel: switch them on in the Channels table.",
     "Spunta i canali di ogni grafico (ci sono solo quelli attivi). Il tipo si cambia anche dalla pagina Grafici. Il colore di ogni linea si sceglie nella colonna Colore dei canali.":
         "Tick the channels of each chart (only the active ones are listed). The type can also be changed on the Charts page. The colour of each line is chosen in the Colour column of the channels.",
+    "Analisi": "Analysis", "Analisi dei log salvati": "Analysis of saved logs",
+    "Apri uno o più file CSV (anche di giorni diversi): il programma li unisce e cerca tendenze, salti, buchi nei dati, il comportamento in TX e RX e gli allarmi. Tutto sul PC, senza internet.":
+        "Open one or more CSV files (also of different days): the program joins them and looks for trends, jumps, gaps in the data, the behaviour in TX and RX and the alarms. All on the PC, no internet.",
+    "Apri file CSV…": "Open CSV files…", "Tutti i log della cartella": "All logs in a folder",
+    "Esporta riassunto…": "Export summary…", "Esporta riassunto": "Export summary", "Canale": "Channel",
+    "trascina sul grafico per ingrandire · doppio clic per tornare a tutto il periodo · in rosa le trasmissioni (TX)":
+        "drag on the chart to zoom · double click for the whole period · transmissions (TX) in pink",
+    "Media": "Mean", "Dev. std": "Std dev", "Tendenza/giorno": "Trend/day", "Salti": "Jumps", "Senza dati": "No data",
+    "Apri i file CSV salvati dal Log per vedere qui il riassunto.": "Open the CSV files saved by the Log to see the summary here.",
+    "File CSV di nanoHam Console": "nanoHam Console CSV files", "Tutti i file": "All files",
+    "Cartella dei log": "Log folder", "Nella cartella non ci sono file CSV.": "There are no CSV files in the folder.",
+    "Leggo i file…": "Reading the files…", "Analizzo…": "Analysing…", "Errore": "Error", "file": "files",
+    "righe": "rows", "Prima apri i file CSV da analizzare.": "First open the CSV files to analyse.",
+    "Testo": "Text", "Salvato": "Saved", "Nessun file aperto.": "No file open.",
+    "Nessun dato in questo intervallo.": "No data in this interval.",
     "Collegata a": "Connected to", "segnale": "signal",
     "Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. Il codice di fabbrica viene dal chip ed è il suo numero di serie.":
         "The name is saved in the NanoHam too (e.g. 10GHz, 47GHz), so you recognise it on any PC. The factory code comes from the chip and is its serial number.",
