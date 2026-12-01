@@ -8,6 +8,10 @@ dove per ogni canale scegli il numero, il nome della misura, l'unità, il partit
 Streamlit. L'unico pacchetto in più è `pyserial`, per la porta COM. Il nucleo (`nanoham_pc/link.py`)
 non ha interfaccia ed è lo stesso della scheda nanoHam di EMELab.
 
+**Manuale d'uso completo:** [MANUALE.md](MANUALE.md) · [PDF](docs/nanoHam-Console-Manuale-IT.pdf)
+**Full user manual (English):** [MANUAL.md](MANUAL.md) · [PDF](docs/nanoHam-Console-Manual-EN.pdf)
+**Scarica / Download:** [ultima versione / latest release](https://github.com/IZ0JNY/nanoHam/releases/latest)
+
 ## Collegamento
 
 ![Banco di prova: NanoHam, due TEL0153, fibra SC duplex e display GIGA](docs/banco.jpg)

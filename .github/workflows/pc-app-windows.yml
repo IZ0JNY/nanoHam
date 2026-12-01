@@ -76,11 +76,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="nanoham-console-v${{ steps.v.outputs.ver }}"
+          ver="${{ steps.v.outputs.ver }}"
+          tag="nanoham-console-v$ver"
+          files=(dist/nanoHamConsole.exe "dist/nanoHamConsole-Setup-$ver.exe" docs/nanoHam-Console-Manuale-IT.pdf docs/nanoHam-Console-Manual-EN.pdf)
+          # Builds from the default branch are public releases (latest); builds from other branches are pre-releases.
+          if [ "${{ github.ref_name }}" = "${{ github.event.repository.default_branch }}" ]; then public=1; else public=0; fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/nanoHamConsole.exe "dist/nanoHamConsole-Setup-${{ steps.v.outputs.ver }}.exe" --clobber
+            gh release upload "$tag" "${files[@]}" --clobber
+            if [ $public = 1 ]; then gh release edit "$tag" --prerelease=false --latest; fi
           else
-            gh release create "$tag" dist/nanoHamConsole.exe "dist/nanoHamConsole-Setup-${{ steps.v.outputs.ver }}.exe" --prerelease --target "$GITHUB_SHA" \
-              --title "nanoHam Console ${{ steps.v.outputs.ver }}" \
-              --notes "nanoHam Console per Windows. nanoHamConsole-Setup: installazione con collegamenti nel menu Start e sul Desktop e disinstallazione. nanoHamConsole.exe: versione portatile, si apre senza installare. Non serve Python. Legge una NanoHam dalla fibra ottica (TEL0153 + cavo USB-TTL 3,3 V) o in Wi-Fi. Manuale: pc-app/README.md."
+            if [ $public = 1 ]; then kind=--latest; else kind=--prerelease; fi
+            gh release create "$tag" "${files[@]}" $kind --target "$GITHUB_SHA" \
+              --title "nanoHam Console $ver" \
+              --notes "nanoHam Console per Windows / for Windows.
+
+          - **nanoHamConsole-Setup-$ver.exe**: installazione con collegamenti nel menu Start e sul Desktop / installer with Start menu and Desktop shortcuts.
+          - **nanoHamConsole.exe**: versione portatile, si apre senza installare / portable, runs without installing.
+          - **Manuale (IT)**: nanoHam-Console-Manuale-IT.pdf · **Manual (EN)**: nanoHam-Console-Manual-EN.pdf
+
+          Non serve Python. Legge una NanoHam dalla fibra ottica (TEL0153 + cavo USB-TTL 3,3 V) o in Wi-Fi. Programma non firmato: Windows può chiedere «Ulteriori informazioni → Esegui comunque».
+          No Python needed. Reads a NanoHam over optical fiber (TEL0153 + 3.3 V USB-TTL cable) or Wi-Fi. Unsigned: Windows may ask «More info → Run anyway»."
           fi
