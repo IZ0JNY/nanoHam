@@ -99,7 +99,7 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   barra e soglie, e le due uscite con i pulsanti per accenderle e spegnerle. Bordo rosso e avviso quando
   un canale esce dalle soglie o resta senza dati: la tessera diventa rossa, suona un bip, il titolo della
   finestra mostra l'allarme e compare una finestra di avviso in primo piano (si spegne in Configurazione con
-  «Finestra di allarme»). Le soglie sono «Allarme sotto» / «Allarme sopra» di ogni canale. Le misure degli ADC
+  «Finestra di allarme»). All'avvio, e dopo «Connetti», gli allarmi restano spenti finché il collegamento non è in LINK da 5 secondi. Le soglie sono «Allarme sotto» / «Allarme sopra» di ogni canale. Le misure degli ADC
   di precisione I2C (DFR1184) hanno l'etichetta «15 bit»; l'etichetta di ogni canale si cambia in Configurazione.
 - **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Titoli, canali e altezza si
   cambiano in Configurazione; unità diverse nello stesso grafico vanno sull'asse di destra.

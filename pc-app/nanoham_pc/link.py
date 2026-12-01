@@ -208,6 +208,33 @@ class Board:
         return not self.wifi and self.port.strip().upper().startswith(DEMO_PORT)
 
 
+ALARM_GRACE_S = 5.0               # alarms stay quiet until the link has been up this long after start/connect
+
+
+class AlarmArm:
+    """Keeps the alarms quiet at start-up: no bell, popup or red tile until the link has been LINK for
+    ALARM_GRACE_S seconds. Once armed it stays armed, so a link lost later still raises NO DATA alarms.
+    reset() starts the quiet time again (a new port or a «Connetti»)."""
+
+    def __init__(self, grace_s: float = ALARM_GRACE_S):
+        self.grace_s = grace_s
+        self.reset()
+
+    def reset(self):
+        self.armed = False
+        self._since: float | None = None
+
+    def update(self, state: str, now: float) -> bool:
+        if not self.armed:
+            if state != "LINK":
+                self._since = None
+            else:
+                if self._since is None:
+                    self._since = now
+                self.armed = now - self._since >= self.grace_s
+        return self.armed
+
+
 def link_state(board: Board, rd: "Reader | None", now: float | None = None) -> str:
     """State of the fiber link of one board: SPENTA (switched off), NO PORTA (no COM port chosen), ERRORE (port
     not opened), NO DATA (port open, nothing for 1 s: fiber, module or board), LINK (data arriving)."""

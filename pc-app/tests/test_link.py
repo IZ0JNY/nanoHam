@@ -328,3 +328,17 @@ def test_guess_fiber_port():
     assert link.guess_fiber_port(ports) == "COM9"
     assert link.guess_fiber_port([("COM7", "USB Serial Device", 0x303A)]) == ""
     assert link.guess_fiber_port([("COM5", "USB Serial Port (FTDI)", None)]) == "COM5"
+
+
+def test_alarm_arm_quiet_at_start():
+    a = link.AlarmArm(grace_s=5)
+    assert not a.update("NO PORTA", 0)
+    assert not a.update("NO DATA", 1)
+    assert not a.update("LINK", 2)
+    assert not a.update("NO DATA", 4)        # link dropped before steady: start again
+    assert not a.update("LINK", 5)
+    assert not a.update("LINK", 9.9)
+    assert a.update("LINK", 10)
+    assert a.update("NO DATA", 11)           # once armed, a lost link is an alarm
+    a.reset()
+    assert not a.update("LINK", 12)

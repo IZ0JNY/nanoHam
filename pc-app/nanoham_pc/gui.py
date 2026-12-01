@@ -329,6 +329,8 @@ class App:
         if "graphs" not in self.cfg:
             self.cfg["graphs"] = default_graphs(self.cfg["board"])
         self.alarms_on: dict[int, bool] = {}
+        self.alarm_arm = link.AlarmArm()               # no alarms at start-up until the link is steady
+        self._armed_link = None
         self._renaming = False
         root.geometry("1600x900")
         root.minsize(900, 600)
@@ -353,6 +355,9 @@ class App:
     def apply(self):
         b = self.board
         want = {b.link} if b.enabled and b.configured else set()
+        if b.link != self._armed_link:                   # another port/host: quiet alarms again until it is steady
+            self._armed_link = b.link
+            self.alarm_arm.reset()
         for p in link.active_ports():
             if p not in want:
                 link.stop_reader(p)
@@ -536,10 +541,11 @@ class App:
         self.meas_msg.configure(text="" if rd else T("La NanoHam non viene letta: scegli la porta COM in Configurazione "
                                                      "(«DEMO» simula una NanoHam per provare il programma)."))
         alarms, new_alarms = [], []
+        armed = self.alarm_arm.update(stt, now)
         for n, (tile, c) in self.tiles.items():
             r = rd.raw(c.n, now) if rd else None
             v = None if r is None else c.value(r)
-            a = link.alarm_of(c, v) if rd else None
+            a = link.alarm_of(c, v) if rd and armed else None
             col = OFF if v is None else (BAD if a else (DEMO_COLOR if b.demo else OK))
             if c.logic:
                 lit = v is not None and v >= 0.5
@@ -906,6 +912,7 @@ class App:
             self._show_link_fields()
         b.source = "fiber"
         link.stop_reader(port)                               # a fresh try now, not in 2 s
+        self.alarm_arm.reset()
         self.save()
         self.wifi_msg.configure(text=f"{T('Collegamento a')} {port}…", fg=MUTED)
         self.nb.select(0)
