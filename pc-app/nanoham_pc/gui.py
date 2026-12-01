@@ -9,6 +9,7 @@ Pages: Misure (link state, one tile per channel, the two outputs), Grafici, Conf
 The core (link.py) has no GUI code: EMELab's nanoHam tab uses the same one."""
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import subprocess
@@ -328,6 +329,7 @@ class App:
         if "graphs" not in self.cfg:
             self.cfg["graphs"] = default_graphs(self.cfg["board"])
         self.alarms_on: dict[int, bool] = {}
+        self._renaming = False
         root.geometry("1600x900")
         root.minsize(900, 600)
         root.configure(bg=BG)
@@ -428,6 +430,8 @@ class App:
         self.side_board.pack(fill="x", padx=20, pady=(22, 0))
         self.side_state = tk.Label(sd, bg=SIDE, fg=MUTED, font=(FONT, 10, "bold"), anchor="w")
         self.side_state.pack(fill="x", padx=20, pady=(2, 0))
+        self.side_id = tk.Label(sd, bg=SIDE, fg=MUTED, font=(FONT, 9), anchor="w")
+        self.side_id.pack(fill="x", padx=20, pady=(2, 0))
         bottom = tk.Frame(sd, bg=SIDE)
         bottom.pack(side="bottom", fill="x", padx=20, pady=20)
         tk.Frame(bottom, bg="#dadde3", height=1).pack(fill="x", pady=(0, 14))
@@ -733,69 +737,68 @@ class App:
 
         ttk.Label(f, text="NanoHam", style="H.TLabel").grid(row=1, column=0, pady=(4, 2), **pad)
         ttk.Label(f, style="Muted.TLabel", wraplength=980, justify="left",
-                  text=T("NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V (es. Waveshare FT232RNL) → PC. "
-                         "Oppure in Wi-Fi: la NanoHam entra nella tua rete e il PC la legge su TCP (porta 4000). "
-                         "Protocollo: righe «CH<n>,<valore>» a 115200 baud, sempre: non c'è niente da impostare. Il programma manda alla NanoHam solo il "
-                         "comando delle due uscite e le impostazioni del Wi-Fi. Chiudi EMELab se usa la stessa porta.")).grid(row=2, column=0, **pad)
+                  text=T("In fibra: NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V → PC (115200 baud, fisso). "
+                         "In Wi-Fi: la NanoHam entra nella tua rete. Chiudi EMELab se usa la stessa porta COM.")) \
+            .grid(row=2, column=0, **pad)
         box3 = tk.Frame(f, bg=BG)
         box3.grid(row=3, column=0, pady=8, **pad)
         row = tk.Frame(box3, bg=BG)
         row.pack(anchor="w")
-        tk.Label(row, text=T("Nome della NanoHam"), bg=BG).pack(side="left")
+        tk.Label(row, text=T("Nome"), bg=BG).pack(side="left")
         self.v_name = tk.StringVar(value=b.name)
         ttk.Entry(row, textvariable=self.v_name, width=24).pack(side="left", padx=(4, 16))
-        tk.Label(row, text=T("Collegamento"), bg=BG).pack(side="left")
-        self._src_map = {T("Fibra ottica (porta COM)"): "fiber", T("Wi-Fi"): "wifi"}
-        self.v_src = tk.StringVar(value=next(k for k, v in self._src_map.items() if v == b.source))
-        ttk.Combobox(row, textvariable=self.v_src, values=list(self._src_map), width=22, state="readonly") \
-            .pack(side="left", padx=(4, 16))
         self.v_en = tk.BooleanVar(value=b.enabled)
         ttk.Checkbutton(row, text=T("Accesa"), variable=self.v_en).pack(side="left")
-        row = tk.Frame(box3, bg=BG)
-        row.pack(anchor="w", pady=(6, 0))
-        tk.Label(row, text=T("Porta COM"), bg=BG).pack(side="left")
+        self.id_lbl = tk.Label(row, bg=BG, fg=MUTED, font=(FONT, 9))
+        self.id_lbl.pack(side="left", padx=(20, 0))
+        tk.Label(box3, bg=BG, fg=MUTED, font=(FONT, 9), anchor="w",
+                 text=T("Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. "
+                        "Il codice di fabbrica viene dal chip ed è il suo numero di serie.")).pack(anchor="w", pady=(2, 0))
+
+        # the link: one place for fiber / Wi-Fi / both
+        lk = tk.Frame(box3, bg=CARD, highlightthickness=1, highlightbackground=LINE)
+        lk.pack(anchor="w", fill="x", pady=(14, 0), ipadx=10, ipady=8)
+        tk.Label(lk, text=T("Collegamento"), font=(FONT, 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", padx=10)
+        rr = tk.Frame(lk, bg=CARD)
+        rr.pack(anchor="w", padx=10, pady=(6, 4))
+        self.v_mode = tk.StringVar(value=b.mode)
+        for code, text in (("FIBER", T("Fibra ottica")), ("WIFI", T("Wi-Fi")), ("BOTH", T("Fibra e Wi-Fi"))):
+            tk.Radiobutton(rr, text=text, value=code, variable=self.v_mode, bg=CARD, activebackground=CARD,
+                           font=(FONT, 11), selectcolor="#fff", highlightthickness=0, command=self._show_link_fields) \
+                .pack(side="left", padx=(0, 22))
+        self.link_help = tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=980)
+        self.link_help.pack(anchor="w", padx=10)
+        self.fiber_row = tk.Frame(lk, bg=CARD)
+        tk.Label(self.fiber_row, text=T("Porta COM"), bg=CARD).pack(side="left")
         self.v_port = tk.StringVar()
-        self.cb_port = ttk.Combobox(row, textvariable=self.v_port, width=36, state="readonly")
+        self.cb_port = ttk.Combobox(self.fiber_row, textvariable=self.v_port, width=36, state="readonly")
         self.cb_port.pack(side="left", padx=4)
         self._refresh_ports()
-        Btn(row, T("Aggiorna"), self._refresh_ports).pack(side="left", padx=(0, 16))
-        row = tk.Frame(box3, bg=BG)
-        row.pack(anchor="w", pady=(6, 0))
-        tk.Label(row, text=T("Wi-Fi: indirizzo della NanoHam"), bg=BG).pack(side="left")
-        self.v_host = tk.StringVar(value=b.host)
-        ttk.Entry(row, textvariable=self.v_host, width=24).pack(side="left", padx=(4, 16))
-        tk.Label(row, text=T("Porta TCP"), bg=BG).pack(side="left")
-        self.v_tcp = tk.StringVar(value=str(b.tcp_port))
-        ttk.Entry(row, textvariable=self.v_tcp, width=7).pack(side="left", padx=4)
-        tk.Label(row, bg=BG, fg=MUTED, text=T("es. nanoham.local oppure l'IP, porta 4000")).pack(side="left", padx=8)
-
-        # the NanoHam's own Wi-Fi
-        wf = tk.Frame(box3, bg=CARD, highlightthickness=1, highlightbackground="#dee2e6")
-        wf.pack(anchor="w", pady=(12, 0), ipadx=8, ipady=6)
-        tk.Label(wf, text=T("Wi-Fi della NanoHam"), font=(FONT, 11, "bold"), bg=CARD, fg=TEXT) \
-            .grid(row=0, column=0, columnspan=8, sticky="w", padx=6)
-        self.wifi_state = tk.Label(wf, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
-        self.wifi_state.grid(row=1, column=0, columnspan=8, sticky="w", padx=6, pady=(0, 6))
-        self._mode_map = {T("Solo fibra"): "FIBER", T("Solo Wi-Fi"): "WIFI", T("Fibra e Wi-Fi"): "BOTH"}
-        self.v_wmode = tk.StringVar(value=T("Fibra e Wi-Fi"))
-        self.v_ssid, self.v_pass, self.v_wname = tk.StringVar(), tk.StringVar(), tk.StringVar(value="nanoham")
-        for j, (lab, w) in enumerate(((T("Modalità"), ttk.Combobox(wf, textvariable=self.v_wmode, width=14,
-                                                                     values=list(self._mode_map), state="readonly")),
-                                      (T("Rete (SSID)"), ttk.Entry(wf, textvariable=self.v_ssid, width=20)),
-                                      (T("Password"), ttk.Entry(wf, textvariable=self.v_pass, width=20, show="•")),
-                                      (T("Nome in rete"), ttk.Entry(wf, textvariable=self.v_wname, width=14)))):
-            tk.Label(wf, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=2, column=j, sticky="w", padx=6)
-            w.grid(row=3, column=j, sticky="w", padx=6)
-        self.wifi_btn = Btn(wf, T("Manda alla NanoHam"), self._send_wifi, primary=True)
-        self.wifi_btn.grid(row=3, column=4, padx=6)
-        self.wifi_msg = tk.Label(wf, bg=CARD, fg=OK, font=(FONT, 9))
-        self.wifi_msg.grid(row=3, column=5, sticky="w", padx=6)
-        tk.Label(wf, bg=CARD, fg=MUTED, font=(FONT, 9), wraplength=980, justify="left",
-                 text=T("Si manda dalla fibra (o dal Wi-Fi, ma cambiando rete il collegamento cade). La NanoHam lo "
-                        "salva e si collega da sola; il nome in rete diventa <nome>.local. Password vuota = resta "
-                        "quella salvata. «Solo Wi-Fi»: la fibra smette di trasmettere (accetta ancora i comandi). "
-                        "Con il Wi-Fi acceso gli LM35 su A6/A7 (CH5/CH6) possono leggere male: l'ESP32 usa lo stesso ADC.")) \
-            .grid(row=4, column=0, columnspan=8, sticky="w", padx=6, pady=(6, 0))
+        Btn(self.fiber_row, T("Aggiorna"), self._refresh_ports).pack(side="left", padx=(0, 16))
+        self.wifi_rows = tk.Frame(lk, bg=CARD)
+        self.v_ssid = tk.StringVar(value=b.wifi_ssid)
+        self.v_pass = tk.StringVar()
+        self.v_wname = tk.StringVar(value=b.wifi_name)
+        auto = f"{b.wifi_name}.local"
+        self.v_host = tk.StringVar(value="" if b.host in (auto, link.WIFI_HOST) else b.host)
+        for j, (lab, w) in enumerate(((T("Rete (SSID)"), ttk.Entry(self.wifi_rows, textvariable=self.v_ssid, width=22)),
+                                      (T("Password"), ttk.Entry(self.wifi_rows, textvariable=self.v_pass, width=22, show="•")),
+                                      (T("Nome in rete"), ttk.Entry(self.wifi_rows, textvariable=self.v_wname, width=16)),
+                                      (T("Indirizzo IP (facoltativo)"), ttk.Entry(self.wifi_rows, textvariable=self.v_host, width=18)))):
+            tk.Label(self.wifi_rows, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=0, column=j, sticky="w", padx=(0, 12))
+            w.grid(row=1, column=j, sticky="w", padx=(0, 12))
+        tk.Label(self.wifi_rows, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=980,
+                 text=T("Password vuota = resta quella già salvata nella NanoHam. Il PC la cerca come <nome in rete>.local; "
+                        "se non la trova, scrivi l'IP che vedi qui sotto.")).grid(row=2, column=0, columnspan=4,
+                                                                              sticky="w", pady=(4, 0))
+        self.wifi_state = tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
+        bb = tk.Frame(lk, bg=CARD)
+        self.link_bb = bb
+        self.wifi_btn = Btn(bb, T("Salva e manda alla NanoHam"), self._apply_link, primary=True)
+        self.wifi_btn.pack(side="left")
+        self.wifi_msg = tk.Label(bb, bg=CARD, fg=OK, font=(FONT, 9))
+        self.wifi_msg.pack(side="left", padx=10)
+        self._show_link_fields()
         self._wifi_filled = False
 
         # channels
@@ -971,17 +974,7 @@ class App:
             seen.add(c.n)
         chans.sort(key=lambda c: c.n)
         old = self.board
-        try:
-            tcp = int(self.v_tcp.get())
-            if not 1 <= tcp <= 65535:
-                raise ValueError
-        except ValueError:
-            messagebox.showwarning("nanoHam Console", f"{T('Porta TCP')}: {T('non è un numero')}")
-            return
-        new = link.Board(name=self.v_name.get().strip() or "NanoHam", port=self._port_map.get(self.v_port.get(), ""),
-                         baud=link.BAUD, enabled=self.v_en.get(), channels=chans, outputs=old.outputs,
-                         source=self._src_map.get(self.v_src.get(), "fiber"),
-                         host=self.v_host.get().strip() or link.WIFI_HOST, tcp_port=tcp)
+        new = dataclasses.replace(old, channels=chans, baud=link.BAUD)
         if self.cfg["graphs"] == default_graphs(old):
             self.cfg["graphs"] = default_graphs(new)        # charts never touched: they follow the channels
         self.cfg["board"] = new
@@ -1120,64 +1113,124 @@ class App:
                                       else T("In attesa di dati…"), fg=MUTED)
 
     # ---------------------------------------------------------------- timers
+    LINK_HELP = {
+        "FIBER": "La NanoHam trasmette solo in fibra, Wi-Fi spento. Il PC la legge dalla porta COM. Immune alla RF.",
+        "WIFI": "La NanoHam trasmette solo in Wi-Fi (la fibra resta muta, ma accetta ancora i comandi). Il PC la "
+                "legge in rete. Il cambio si manda dalla fibra: poi il PC passa da solo al Wi-Fi.",
+        "BOTH": "La NanoHam trasmette in fibra e in Wi-Fi. Questo PC la legge dalla fibra; in Wi-Fi la può leggere "
+                "un altro PC con nanoHam Console."}
+
+    def _show_link_fields(self):
+        """Only the fields the chosen link needs: COM port for the fiber, network for the Wi-Fi."""
+        m = self.v_mode.get()
+        self.link_help.configure(text=T(self.LINK_HELP[m]))
+        for w in (self.fiber_row, self.wifi_rows, self.wifi_state, self.link_bb):
+            w.pack_forget()
+        if m in ("FIBER", "BOTH"):
+            self.fiber_row.pack(anchor="w", padx=10, pady=(8, 0))
+        if m in ("WIFI", "BOTH"):
+            self.wifi_rows.pack(anchor="w", padx=10, pady=(8, 0))
+        self.wifi_state.pack(anchor="w", padx=10, pady=(8, 0))
+        self.link_bb.pack(anchor="w", padx=10, pady=(10, 0))
+
     def _update_wifi(self):
-        """The «Wi-Fi della NanoHam» box: the board's state, and its saved values in the fields the first time."""
+        """The board's identity and Wi-Fi state; its name, if it has one, becomes the name shown here."""
         if not getattr(self, "wifi_state", None) or not self.wifi_state.winfo_exists():
             return
         rd = self.rd()
+        bid = rd.board_id() if rd else None
+        b = self.board
+        if bid:
+            self.id_lbl.configure(text=f"{T('Codice di fabbrica')}: {bid['chip']}")
+            self.side_id.configure(text=f"S/N {bid['chip']}")
+            if bid["label"] and bid["label"] != b.name and not self._renaming:
+                b.name = bid["label"]                        # the name saved in the board wins
+                self.v_name.set(b.name)
+                self.save()
+                self._update_head()
         w = rd.wifi() if rd else None
         if not w:
             self.wifi_state.configure(text=T("Stato del Wi-Fi: nessuna risposta (NanoHam non letta, o firmware senza Wi-Fi)."),
                                       fg=MUTED)
             return
-        txt = f"{T('Modalità')}: {T(MODE_TEXT.get(w['mode'], w['mode']))} · {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}"
+        txt = f"NanoHam: {T(MODE_TEXT.get(w['mode'], w['mode']))} · Wi-Fi {T(WIFI_STATE_TEXT.get(w['state'], w['state']))}"
         if w["ip"]:
             txt += f" · IP {w['ip']} · {w['rssi']} dBm · {w['name']}.local"
         if w["ssid"]:
             txt += f" · {T('rete')} «{w['ssid']}»"
         self.wifi_state.configure(text=txt, fg=OK if w["state"] == "OK" else TEXT)
-        if not self._wifi_filled:
+        if not self._wifi_filled:                            # first answer: the board's own values in the fields
             self._wifi_filled = True
-            self.v_ssid.set(w["ssid"])
-            self.v_wname.set(w["name"] or "nanoham")
-            self.v_wmode.set(next((k for k, v in self._mode_map.items() if v == w["mode"]), T("Fibra e Wi-Fi")))
+            if w["ssid"] and not self.v_ssid.get():
+                self.v_ssid.set(w["ssid"])
+            if w["name"]:
+                self.v_wname.set(w["name"])
 
-    def _send_wifi(self):
+    def _apply_link(self):
+        """Saves the link on this PC and sends name, mode and Wi-Fi to the NanoHam (if it is being read)."""
+        mode = self.v_mode.get()
+        name = self.v_name.get().strip() or "NanoHam"
+        ssid, pw, wname = self.v_ssid.get().strip(), self.v_pass.get(), self.v_wname.get().strip() or "nanoham"
+        port = self._port_map.get(self.v_port.get(), "")
+        if not link.label_ok(name):
+            messagebox.showwarning("nanoHam Console", T("Nome: al massimo 24 caratteri, senza virgole."))
+            return
+        if mode != "FIBER":
+            if not ssid:
+                messagebox.showwarning("nanoHam Console", T("Scrivi il nome della rete Wi-Fi (SSID)."))
+                return
+            if not link.wifi_value_ok("NAME", wname):
+                messagebox.showwarning("nanoHam Console", T("Nome in rete: solo lettere, cifre e «-», al massimo 24."))
+                return
+        if mode != "WIFI" and not port:
+            messagebox.showwarning("nanoHam Console", T("Scegli la porta COM della fibra."))
+            return
         rd = self.rd()
-        if rd is None or not rd.connected:
-            messagebox.showwarning("nanoHam Console", T("Comando non mandato: la porta COM non è aperta."))
+        live = rd is not None and rd.status() == "LINK"
+        w = rd.wifi() if live else None
+        bid = rd.board_id() if live else None
+        send_wifi = live and w is not None and (pw or w["mode"] != mode or (mode != "FIBER" and (w["ssid"] != ssid or w["name"] != wname)))
+        send_name = live and bid is not None and bid["label"] != name
+        if mode == "WIFI" and send_wifi and not self.board.wifi and not messagebox.askyesno(
+                "nanoHam Console", T("La NanoHam smetterà di trasmettere in fibra e il PC passerà al Wi-Fi. Continuare?")):
             return
-        mode = self._mode_map.get(self.v_wmode.get(), "BOTH")
-        ssid, pw, name = self.v_ssid.get().strip(), self.v_pass.get(), self.v_wname.get().strip()
-        if mode != "FIBER" and not ssid:
-            messagebox.showwarning("nanoHam Console", T("Scrivi il nome della rete Wi-Fi (SSID)."))
-            return
-        if mode == "WIFI" and not self.board.wifi and not messagebox.askyesno(
-                "nanoHam Console", T("Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più "
-                                "niente finché non scegli Wi-Fi come collegamento. Continuare?")):
-            return
+        self._renaming = True
         self.wifi_btn.configure(state="disabled")
         self.wifi_msg.configure(text=T("Invio…"), fg=MUTED)
 
         def work():
+            ok, what = True, ""
             try:
-                ok, what = rd.configure_wifi(mode, ssid or "-", pw or None, name or "nanoham")
+                if send_name and not rd.set_label(name):
+                    ok, what = False, "NAME"
+                if ok and send_wifi:
+                    ok, what = rd.configure_wifi(mode, ssid, pw or None, wname)
             except Exception as e:
                 ok, what = False, str(e)
             self.root.after(0, done, ok, what)
 
         def done(ok, what):
+            self._renaming = False
             if not self.wifi_btn.winfo_exists():
                 return
             self.wifi_btn.configure(state="normal")
-            if ok:
-                self.v_pass.set("")
-                self.wifi_msg.configure(text=T("Salvato nella NanoHam."), fg=OK)
-            else:
-                field = {"SSID": T("Rete (SSID)"), "PASS": T("Password"), "NAME": T("Nome in rete"),
-                         "MODE": T("Modalità"), "PORT": T("porta COM non aperta")}.get(what, what)
-                self.wifi_msg.configure(text=f"{T('Non confermato')}: {field}", fg=BAD)
-        threading.Thread(target=work, daemon=True, name="nanoham-wifi").start()
+            if not ok:
+                field = {"SSID": T("Rete (SSID)"), "PASS": T("Password"), "NAME": T("Nome"),
+                         "MODE": T("Collegamento"), "PORT": T("porta COM non aperta")}.get(what, what)
+                self.wifi_msg.configure(text=f"{T('La NanoHam non ha confermato')}: {field}. {T('Riprova.')}", fg=BAD)
+                return
+            b = self.board
+            b.name, b.enabled, b.mode, b.port = name, self.v_en.get(), mode, port
+            b.wifi_ssid, b.wifi_name = ssid, wname
+            b.host = self.v_host.get().strip() or f"{wname}.local"
+            b.source = "wifi" if mode == "WIFI" else "fiber"
+            self.save()
+            self._update_head()
+            self.v_pass.set("")
+            self.wifi_msg.configure(fg=OK, text=T("Salvato e mandato alla NanoHam.") if (send_wifi or send_name) else
+                                    (T("Salvato.") if live else
+                                     T("Salvato sul PC. La NanoHam non è collegata: premi di nuovo quando arrivano i dati.")))
+        threading.Thread(target=work, daemon=True, name="nanoham-link").start()
 
     def _tick(self):
         try:

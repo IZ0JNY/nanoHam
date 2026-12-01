@@ -135,6 +135,13 @@ Ogni 5 s, e dopo ogni comando WIFI, la NanoHam manda una riga di stato su fibra 
 #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
 ```
 
+Insieme allo stato arriva l'identità della scheda:
+
+```
+#ID,<codice>,<nome>      codice = 12 cifre esadecimali del chip ESP32 (numero di serie), nome = scelto dall'utente
+LABEL,<nome>             verso la NanoHam: salva il nome (massimo 24 caratteri, senza virgole); dal USB «LABEL <nome>»
+```
+
 Le righe che iniziano con `#` sono informazioni, non misure: la GIGA le ignora.
 Senza modulo in fibra la UART trasmette lo stesso, perché non c'è controllo di flusso: i dati si perdono senza
 bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con il Wi-Fi acceso gli LM35 su A6/A7

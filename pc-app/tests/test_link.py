@@ -295,3 +295,28 @@ def test_settings_moved_from_old_name(tmp_path, monkeypatch):
     (old / "settings.json").write_text('{"board": {"name": "Vecchia", "port": "COM9"}}', encoding="utf-8")
     d = settings.load()
     assert d["board"].name == "Vecchia" and (tmp_path / "nanoHamConsole" / "settings.json").exists()
+
+
+def test_board_id_and_label_on_demo():
+    assert link.board_id("#ID,3C84279A1B2C,10GHz") == {"chip": "3C84279A1B2C", "label": "10GHz"}
+    assert link.board_id("#ID,3C84279A1B2C") == {"chip": "3C84279A1B2C", "label": ""}
+    assert link.label_ok("Pippo 47 GHz") and not link.label_ok("a,b") and not link.label_ok("x" * 25)
+    r = link.Reader("DEMO")
+    try:
+        t0 = time.time()
+        while not r.connected and time.time() - t0 < 3:
+            time.sleep(0.05)
+        assert r.set_label("10GHz")
+        assert r.board_id()["label"] == "10GHz" and r.board_id()["chip"]
+        ok, what = r.configure_wifi("FIBER", "", None, "")
+        assert ok, what
+        assert r.wifi()["mode"] == "FIBER"
+    finally:
+        r.stop()
+
+
+def test_board_mode_migration():
+    assert link.Board.from_dict({"source": "wifi"}).mode == "WIFI"
+    assert link.Board.from_dict({"port": "COM9"}).mode == "FIBER"
+    b = link.Board.from_dict({"mode": "BOTH", "wifi_ssid": "casa", "wifi_name": "nh10"})
+    assert (b.mode, b.wifi_ssid, b.wifi_name, b.source) == ("BOTH", "casa", "nh10", "fiber")

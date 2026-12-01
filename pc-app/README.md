@@ -37,28 +37,31 @@ per esempio il Waveshare **USB TO TTL (D)** (FT232RNL):
 
 ## Collegamento in Wi-Fi
 
-La NanoHam può anche entrare nella rete Wi-Fi di casa. Il PC la legge su TCP alla porta 4000, all'indirizzo
-`nanoham.local` o al suo IP. Passano le stesse misure e gli stessi comandi delle uscite.
+In Configurazione, nel riquadro **Collegamento**, scegli una delle tre voci. Sotto compaiono solo i campi che servono:
 
-1. Collegati in fibra, come sopra.
-2. In Configurazione → **Wi-Fi della NanoHam** scegli la modalità e scrivi rete (SSID), password e nome in rete,
-   poi premi «Manda alla NanoHam». La scheda li salva e si collega da sola. Lo stato (collegata, IP, segnale)
-   compare nello stesso riquadro.
-3. In **Collegamento** scegli «Wi-Fi», controlla l'indirizzo (es. `nanoham.local` oppure l'IP che vedi) e premi Salva.
+| scelta | la NanoHam trasmette | il PC legge da |
+|---|---|---|
+| Fibra ottica | solo in fibra, Wi-Fi spento (predefinita) | porta COM |
+| Wi-Fi | solo in Wi-Fi (la fibra non trasmette, ma accetta ancora i comandi) | rete, `<nome in rete>.local` oppure l'IP |
+| Fibra e Wi-Fi | in tutti e due | porta COM (in Wi-Fi la può leggere un altro PC) |
 
-| modalità | cosa fa |
-|---|---|
-| Solo fibra | Wi-Fi spento (predefinita) |
-| Solo Wi-Fi | la fibra non trasmette più, ma accetta ancora i comandi |
-| Fibra e Wi-Fi | tutti e due insieme |
+Scrivi rete (SSID), password e nome in rete, poi premi **Salva e manda alla NanoHam**. Le impostazioni si salvano
+sul PC e nella NanoHam, che si collega da sola. Lo stato (collegata, IP, segnale) compare nello stesso riquadro.
+Per passare a «Wi-Fi» la prima volta la NanoHam deve essere collegata in fibra, perché il cambio si manda da lì.
 
 - Senza modulo in fibra la NanoHam funziona lo stesso: la seriale trasmette e i dati vanno persi.
-- Con più NanoHam in rete dai a ciascuna un nome diverso (es. `nanoham-10g`, `nanoham-24g`).
-- Se `nanoham.local` non risponde, usa l'IP mostrato nel riquadro Wi-Fi.
+- Con più NanoHam in rete dai a ciascuna un nome in rete diverso (es. `nanoham-10g`, `nanoham-24g`).
 - Dal monitor seriale USB si configura anche con `WIFI SSID <rete>`, `WIFI PASS <password>`,
   `WIFI MODE BOTH`; `WIFI` da solo mostra lo stato.
 - La fibra resta la scelta migliore vicino ai trasmettitori, perché è immune alla RF. Con il Wi-Fi acceso gli LM35
   su A6/A7 (CH5/CH6) possono leggere male: sull'ESP32 quell'ADC è condiviso col Wi-Fi.
+
+## Nome e numero di serie
+
+Ogni NanoHam manda il **codice di fabbrica** del suo chip ESP32: 12 cifre esadecimali, che non cambiano mai e fanno da
+numero di serie. Lo vedi in Configurazione e nella colonna di sinistra («S/N»). Il **nome** lo scegli tu (es. 10GHz,
+47GHz, Pippo): si salva anche nella NanoHam, quindi la riconosci su qualsiasi PC. Dal monitor seriale USB:
+`LABEL <nome>`.
 
 ## Scaricare (Windows, senza Python)
 

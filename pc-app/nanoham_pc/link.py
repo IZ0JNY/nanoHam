@@ -155,6 +155,9 @@ class Board:
     source: str = "fiber"                  # "fiber" (COM port) or "wifi" (TCP to host:tcp_port)
     host: str = WIFI_HOST
     tcp_port: int = TCP_PORT
+    mode: str = "FIBER"                    # what the NanoHam sends on: FIBER, WIFI or BOTH (the PC reads the fiber
+    wifi_ssid: str = ""                    # unless WIFI); network and name last sent to it (never the password)
+    wifi_name: str = "nanoham"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -174,7 +177,9 @@ class Board:
         return cls(name=str(d.get("name") or "NanoHam"), port=str(d.get("port") or ""),
                    baud=int(d.get("baud") or BAUD), enabled=bool(d.get("enabled", True)), channels=chans,
                    outputs=outs, source="wifi" if d.get("source") == "wifi" else "fiber",
-                   host=str(d.get("host") or WIFI_HOST).strip(), tcp_port=tcp)
+                   host=str(d.get("host") or WIFI_HOST).strip(), tcp_port=tcp,
+                   mode=d.get("mode") if d.get("mode") in WIFI_MODES else ("WIFI" if d.get("source") == "wifi" else "FIBER"),
+                   wifi_ssid=str(d.get("wifi_ssid") or ""), wifi_name=str(d.get("wifi_name") or "nanoham"))
 
     def channel(self, n: int) -> Channel | None:
         return next((c for c in self.channels if c.n == n), None)
@@ -247,6 +252,7 @@ class _DemoSerial:
         self._next = time.time()
         self.out = [0.0, 0.0]
         self.wifi = {"MODE": "FIBER", "SSID": "", "PASS": "", "NAME": "nanoham"}
+        self.label = ""
         self._status_at = 0.0
 
     def readline(self) -> bytes:
@@ -264,6 +270,7 @@ class _DemoSerial:
             self._buf.extend(f"CH{i},{v:.3f}\n".encode() for i, v in vals.items())   # extend: write() may have added
             if now - self._status_at >= 5.0:
                 self._buf.append(self._status())
+                self._buf.append(f"#ID,DEMO00000001,{self.label}\n".encode())
         return self._buf.pop(0)
 
     def _status(self) -> bytes:
@@ -279,6 +286,10 @@ class _DemoSerial:
         if m:
             self.out[int(m.group(1)) - 1] = float(m.group(2))
             self._buf.append(f"CH{OUT_STATE_CH + int(m.group(1))},{self.out[int(m.group(1)) - 1]:.3f}\n".encode())
+        m = re.fullmatch(rb"LABEL,(.*)\n", data)
+        if m and label_ok(m.group(1).decode("utf-8", "replace")):
+            self.label = m.group(1).decode("utf-8", "replace")
+            self._buf.append(f"#ID,DEMO00000001,{self.label}\n".encode())
         m = re.fullmatch(rb"WIFI(SSID|PASS|NAME|MODE),(.+)\n", data)
         if m and wifi_value_ok(m.group(1).decode(), m.group(2).decode("utf-8", "replace")):
             self.wifi[m.group(1).decode()] = m.group(2).decode("utf-8", "replace")
@@ -300,6 +311,20 @@ def wifi_value_ok(key: str, val: str) -> bool:
     if key == "MODE":
         return val in WIFI_MODES
     return False
+
+
+def board_id(line: str) -> dict | None:
+    """«#ID,3C84279A1B2C,10GHz» → {chip, label}: the chip's own code (from the ESP32, never changes: it is the
+    serial number) and the name the user gave the board (saved in it, may be empty)."""
+    p = line.strip().split(",", 2)
+    if len(p) < 2 or p[0] != "#ID":
+        return None
+    return {"chip": p[1], "label": p[2] if len(p) > 2 else ""}
+
+
+def label_ok(val: str) -> bool:
+    """A board name: up to 24 characters, no comma (the line separator)."""
+    return len(val) <= 24 and "," not in val and val.isprintable()
 
 
 def wifi_status(line: str) -> dict | None:
@@ -466,20 +491,48 @@ class Reader:
             return None
         return wifi_status(x[1])
 
+    def board_id(self, max_age_s: float = 12.0) -> dict | None:
+        with self._lock:
+            x = self.info.get("ID")
+        if not x or time.time() - x[0] > max_age_s:
+            return None
+        return board_id(x[1])
+
+    def set_label(self, label: str, tries: int = 5, wait_s: float = 0.4) -> bool:
+        """Writes the board's name into it («LABEL,<text>») and waits for its «#ID» answer."""
+        if not label_ok(label):
+            return False
+        for _ in range(tries):
+            t0 = time.time()
+            if not self.send(f"LABEL,{label}\n".encode("utf-8")):
+                return False
+            end = t0 + wait_s
+            while time.time() < end:
+                with self._lock:
+                    x = self.info.get("ID")
+                if x and x[0] > t0 and (board_id(x[1]) or {}).get("label") == label:
+                    return True
+                time.sleep(0.02)
+        return False
+
     def configure_wifi(self, mode: str, ssid: str, password: str | None, name: str, tries: int = 5,
                        wait_s: float = 0.4) -> tuple[bool, str]:
         """Sends the Wi-Fi settings to the board and waits for its «#WIFI» answer after each one (blocking: call it
         from a thread). password None = leave the saved one. The mode goes last: switching to «WIFI» from the fiber
         silences the fiber, so nothing can be confirmed after it."""
-        for key, val in (("SSID", ssid), ("NAME", name)):
-            if not wifi_value_ok(key, val):
-                return False, key
         if mode not in WIFI_MODES:
             return False, "MODE"
-        if password is not None and not wifi_value_ok("PASS", password):
-            return False, "PASS"
-        steps = ([("PASS", password)] if password is not None else []) + [("SSID", ssid), ("NAME", name),
-                                                                          ("MODE", mode)]
+        if mode != "FIBER":
+            for key, val in (("SSID", ssid), ("NAME", name)):
+                if not wifi_value_ok(key, val):
+                    return False, key
+            if password is not None and not wifi_value_ok("PASS", password):
+                return False, "PASS"
+            steps = ([("PASS", password)] if password is not None else []) + [("SSID", ssid), ("NAME", name),
+                                                                              ("MODE", mode)]
+        else:
+            steps = [("MODE", mode)]                             # Wi-Fi off: network and name stay saved
+        over_tcp = self.port.upper().startswith(TCP_PREFIX)
         field_of = {"SSID": "ssid", "NAME": "name", "MODE": "mode"}
         for key, val in steps:
             ok = False
@@ -499,8 +552,8 @@ class Reader:
                 if ok:
                     break
             if not ok:
-                if key == "MODE" and mode == "WIFI":
-                    return True, ""                                  # fiber now silent: expected
+                if key == "MODE" and ((mode == "WIFI" and not over_tcp) or (mode == "FIBER" and over_tcp)):
+                    return True, ""                                  # the link we use went silent: expected
                 return False, key
         return True, ""
 

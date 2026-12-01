@@ -45,6 +45,10 @@
  *   WIFI SSID <rete> | WIFI PASS <password> | WIFI NAME <nome> | WIFI MODE <FIBER|WIFI|BOTH> | WIFI
  * Stato ogni 5 s (e dopo ogni comando WIFI), su fibra e Wi-Fi:
  *   #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
+ * Identita' (ogni 5 s insieme allo stato Wi-Fi): "#ID,<codice>,<nome>"
+ *   codice = codice di fabbrica del chip ESP32 (12 cifre esadecimali, non cambia: e' il numero di serie)
+ *   nome   = nome scelto dall'utente (es. 10GHz), salvato nella scheda: "LABEL,<nome>" da fibra o Wi-Fi,
+ *            "LABEL <nome>" dal monitor seriale USB (massimo 24 caratteri, senza virgole).
  * Attenzione: sull'ESP32-S3 l'ADC2 (A4..A7, quindi gli LM35 su A6/A7) e' condiviso
  * col Wi-Fi: con il Wi-Fi acceso CH5/CH6 possono saltare o leggere male.
  *
@@ -318,6 +322,8 @@ const uint16_t WIFI_FLUSH_MS   = 20;     // le righe per il client TCP partono a
 Preferences prefs;
 uint8_t  linkMode = MODE_FIBER;
 String   wifiSsid, wifiPass, wifiName = "nanoham";
+String   boardLabel;                     // nome scelto dall'utente (LABEL)
+char     chipCode[13];                   // codice di fabbrica del chip, 12 cifre esadecimali
 bool     wifiUp = false;                 // rete collegata, server e mDNS avviati
 WiFiServer tcpServer(WIFI_PORT);
 WiFiClient tcpClient;
@@ -369,11 +375,26 @@ String wifiStatusLine() {
        + ',' + wifiName + ',' + wifiSsid + '\n';
 }
 
-// Stato su fibra e Wi-Fi (ogni 5 s e dopo ogni cambio).
+String idLine() {
+  return String("#ID,") + chipCode + ',' + boardLabel + '\n';
+}
+
+// Stato e identita' su fibra e Wi-Fi (ogni 5 s e dopo ogni cambio).
 void wifiSendStatus() {
   wifiStatusAt = millis();
-  String l = wifiStatusLine();
+  String l = wifiStatusLine() + idLine();
   linkWrite(l.c_str(), l.length());
+}
+
+bool setLabel(const char *val) {
+  if (strlen(val) > 24 || strchr(val, ',')) return false;
+  for (const char *c = val; *c; c++) if ((uint8_t)*c < 32) return false;
+  boardLabel = val;
+  prefs.begin("nanoham", false);
+  prefs.putString("label", boardLabel);
+  prefs.end();
+  wifiSendStatus();
+  return true;
 }
 // Accende / spegne il Wi-Fi secondo modalita', rete e password salvate.
 void wifiApply() {
@@ -399,7 +420,10 @@ void wifiLoad() {
   wifiSsid = prefs.getString("ssid", "");
   wifiPass = prefs.getString("pass", "");
   wifiName = prefs.getString("name", "nanoham");
+  boardLabel = prefs.getString("label", "");
   prefs.end();
+  uint64_t mac = ESP.getEfuseMac();
+  snprintf(chipCode, sizeof(chipCode), "%012llX", (unsigned long long)(mac & 0xFFFFFFFFFFFFULL));
   wifiApply();
 }
 
@@ -577,6 +601,8 @@ void linkLine(char *l, uint8_t len) {
   if (len == 6 && strncmp(l, "OUT", 3) == 0 && l[4] == ','
       && (l[3] == '1' || l[3] == '2') && (l[5] == '0' || l[5] == '1')) {
     setOutput(l[3] - '0', l[5] == '1');
+  } else if (len >= 6 && strncmp(l, "LABEL,", 6) == 0) {
+    setLabel(l + 6);
   } else if (len > 9 && strncmp(l, "WIFI", 4) == 0 && l[8] == ',') {
     char key[5];
     memcpy(key, l + 4, 4);
@@ -757,6 +783,14 @@ void wizInput(char *line) {
 
 void handleCommand(char *line) {
 #ifdef NANOHAM
+  if (!wizCh && strncasecmp(line, "LABEL", 5) == 0 && (line[5] == 0 || line[5] == ' ')) {   // nome: niente maiuscole
+    const char *p = line + 5;
+    while (*p == ' ') p++;
+    if (*p && setLabel(p)) calReply(idLine().c_str());
+    else if (!*p) calReply(idLine().c_str());
+    else calReply("Uso: LABEL <nome> (massimo 24 caratteri, senza virgole)");
+    return;
+  }
   if (!wizCh && strncasecmp(line, "WIFI", 4) == 0 && (line[4] == 0 || line[4] == ' ')) {   // rete e password: niente maiuscole
     char *p = line + 4;
     while (*p == ' ') p++;
@@ -783,7 +817,7 @@ void handleCommand(char *line) {
     return;
   }
 #endif
-  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1 | WIFI"); return; }
+  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1 | WIFI | LABEL"); return; }
 
   tok = strtok(NULL, " \t");
   if (!tok || strcmp(tok, "SHOW") == 0) { for (uint8_t i = 1; i <= 4; i++) calPrintCh(i); return; }
