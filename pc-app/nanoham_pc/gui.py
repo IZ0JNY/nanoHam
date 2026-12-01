@@ -530,8 +530,9 @@ class App:
                           (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else ""), MUTED, (FONT, 9)))
         if b.demo and b.enabled:
             lines.append(("⚠ " + T("DEMO: dati simulati, non sono misure vere"), DEMO_COLOR, (FONT, 9, "bold")))
-        self.link_card.show(b.name, T(stt), color, lines)
-        self.side_state.configure(text=f"● {T(stt)}", fg=color)
+        shown = (f"LINK {'Wi-Fi' if b.wifi else 'OPTICAL'}") if stt == "LINK" else T(stt)   # which link is in use
+        self.link_card.show(b.name, shown, color, lines)
+        self.side_state.configure(text=f"● {shown}", fg=color)
         self.group_name.configure(text=b.name)
         sig = (tuple((c.n, c.name, c.enabled, c.tag) for c in b.channels),
                tuple((o.n, o.name, o.on_text, o.off_text, o.enabled) for o in b.outputs), self.cfg.get("per_row"))
