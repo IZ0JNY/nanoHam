@@ -141,7 +141,7 @@ la rete più forte per prima, un nome una volta sola, al massimo 20:
 ```
 #SCAN,<n>
 #NET,<rssi dBm>,<0 aperta|1 protetta>,<rete>     n righe; la rete è l'ultimo campo (può contenere virgole)
-#SCANEND,<n>                                     n = -1: ricerca non riuscita
+#SCANEND,<n>                                     n < 0: ricerca non riuscita (-1 troppo lunga, -2 rifiutata)
 ```
 
 In modalità `FIBER` il Wi-Fi si accende solo per la ricerca e poi si rispegne. Le misure continuano.

@@ -47,7 +47,7 @@
  *   #WIFI,<FIBER|WIFI|BOTH>,<OFF|NOSSID|CONNECTING|OK>,<ip>,<rssi dBm>,<nome>,<rete>
  * Ricerca reti: "WIFISCAN" da fibra o Wi-Fi, "WIFI SCAN" dal monitor seriale USB. Dopo 2-5 s:
  *   "#SCAN,<n>", n righe "#NET,<rssi dBm>,<0 aperta|1 protetta>,<rete>" (piu' forte prima), "#SCANEND,<n>"
- *   (n = -1: ricerca non riuscita). Il segnale e' quello che vede la NanoHam.
+ *   (n < 0: ricerca non riuscita, -1 troppo lunga, -2 rifiutata dal Wi-Fi). Il segnale e' quello che vede la NanoHam.
  * Identita' (ogni 5 s insieme allo stato Wi-Fi): "#ID,<codice>,<nome>"
  *   codice = codice di fabbrica del chip ESP32 (12 cifre esadecimali, non cambia: e' il numero di serie)
  *   nome   = nome scelto dall'utente (es. 10GHz), salvato nella scheda: "LABEL,<nome>" da fibra o Wi-Fi,
@@ -335,6 +335,7 @@ uint16_t tcpOutLen = 0;
 uint32_t tcpFlushAt = 0, wifiStatusAt = 0, wifiRetryAt = 0;
 const uint32_t WIFI_RETRY_MS = 30000;   // rete non trovata: si riprova ogni 30 s
 bool     scanBusy = false, scanTempOn = false, scanToUsb = false;
+uint8_t  scanTries = 0;
 uint32_t scanAt = 0;
 const uint8_t  SCAN_MAX_NETS = 20;
 const uint32_t SCAN_TIMEOUT_MS = 15000;
@@ -458,6 +459,8 @@ bool wifiSet(const char *key, const char *val) {
 
 // Ricerca delle reti Wi-Fi vicine, senza bloccare il loop (le misure continuano).
 // In modalita' fibra il Wi-Fi e' spento: si accende solo per la ricerca e poi si rispegne.
+void scanBegin();
+
 void wifiScanStart(bool toUsb) {
   scanToUsb = scanToUsb || toUsb;
   if (scanBusy) return;
@@ -465,8 +468,15 @@ void wifiScanStart(bool toUsb) {
   if (scanTempOn) WiFi.mode(WIFI_STA);
   else if (WiFi.status() != WL_CONNECTED) WiFi.disconnect();   // un collegamento in corso blocca la ricerca
   scanBusy = true;
+  scanTries = 1;
+  scanBegin();
+}
+
+// 150 ms per canale: con la NanoHam gia' collegata la ricerca torna spesso al canale della rete, cosi' resta breve.
+void scanBegin() {
   scanAt = millis();
-  WiFi.scanNetworks(true);
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true, false, false, 150);
 }
 
 void scanLine(const String &l) {
@@ -478,7 +488,13 @@ void wifiScanTask() {
   if (!scanBusy) return;
   int16_t n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING && millis() - scanAt < SCAN_TIMEOUT_MS) return;
-  if (n < 0) n = -1;                                     // fallita o troppo lunga
+  if (n == WIFI_SCAN_FAILED && scanTries < 3) {          // rifiutata dal Wi-Fi: si riprova (fino a 3 volte)
+    if (scanToUsb && DBG_OK()) DEBUG_SERIAL.printf("Ricerca non riuscita (%d), riprovo\n", n);
+    scanTries++;
+    scanBegin();
+    return;
+  }
+  if (n < 0 && scanToUsb && DBG_OK()) DEBUG_SERIAL.printf("Ricerca non riuscita (%d)\n", n);
   uint8_t sent = 0;
   int16_t idx[SCAN_MAX_NETS];
   for (int16_t i = 0; i < n && sent < SCAN_MAX_NETS; i++) {   // reti con nome, la piu' forte di ogni nome
@@ -491,7 +507,7 @@ void wifiScanTask() {
   }
   for (uint8_t a = 1; a < sent; a++)                    // piu' forte prima
     for (uint8_t b = a; b > 0 && WiFi.RSSI(idx[b]) > WiFi.RSSI(idx[b - 1]); b--) { int16_t t = idx[b]; idx[b] = idx[b - 1]; idx[b - 1] = t; }
-  int16_t cnt = n < 0 ? -1 : sent;
+  int16_t cnt = n < 0 ? n : sent;                       // -1 = troppo lunga, -2 = rifiutata dal Wi-Fi
   scanLine(String("#SCAN,") + cnt + '\n');
   for (uint8_t j = 0; j < sent; j++)
     scanLine(String("#NET,") + WiFi.RSSI(idx[j]) + ',' + (WiFi.encryptionType(idx[j]) == WIFI_AUTH_OPEN ? '0' : '1')
