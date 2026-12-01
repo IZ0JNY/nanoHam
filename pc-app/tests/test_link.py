@@ -401,3 +401,13 @@ def test_analysis_csv(tmp_path):
     assert "T heatsink: > 35" in r["alarms"]
     txt = analysis.summary(r)
     assert "TRASMISSIONE" in txt and "1 trasmissioni" in txt
+
+
+def test_link_label_both():
+    from nanoham_pc.gui import link_label
+    ok = {"mode": "BOTH", "state": "OK", "ip": "1.2.3.4", "rssi": "-60", "name": "n", "ssid": "s"}
+    assert link_label(False, ok) == "LINK OPTICAL + Wi-Fi"
+    assert link_label(False, dict(ok, state="CONNECTING")) == "LINK OPTICAL"
+    assert link_label(False, dict(ok, mode="FIBER", state="OFF")) == "LINK OPTICAL"
+    assert link_label(False, None) == "LINK OPTICAL"
+    assert link_label(True, ok) == "LINK Wi-Fi"

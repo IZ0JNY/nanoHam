@@ -107,6 +107,7 @@ Da qui puoi lasciare **Fibra e Wi-Fi** oppure passare a **Wi-Fi** e staccare la 
 | Stato | Colore | Significato |
 |---|---|---|
 | LINK OPTICAL | verde | i dati arrivano dalla fibra |
+| LINK OPTICAL + Wi-Fi | verde | i dati arrivano dalla fibra e la NanoHam è collegata anche alla rete Wi-Fi (un altro PC la può leggere lì) |
 | LINK Wi-Fi | verde | i dati arrivano dal Wi-Fi |
 | NO DATA | arancio | porta aperta ma niente dati da più di 1 s: fibra, moduli o NanoHam |
 | ERRORE | rosso | porta COM non apribile, o NanoHam non raggiungibile in rete; riprova ogni 2 s |
@@ -195,6 +196,8 @@ Qui si sceglie in un posto solo come la NanoHam trasmette e come il PC la legge.
 - **Aggiorna**: rilegge le porte (dopo aver attaccato il cavo).
 
 La velocità è fissa a 115200 baud: non c'è niente da impostare.
+
+Quando il PC legge la fibra, «Fibra ottica» e «Fibra e Wi-Fi» valgono appena li clicchi: non serve «Salva». «Wi-Fi» invece si conferma con «Salva e manda alla NanoHam». Mentre legge la fibra, il programma controlla che la NanoHam abbia il Wi-Fi acceso o spento come scelto qui. Se non è così glielo dice da solo, dalla fibra, entro una decina di secondi.
 
 **Wi-Fi**
 
@@ -464,7 +467,7 @@ Disinstallando il programma le impostazioni e i log restano.
 
 - Fibra: 115200 baud, 8N1. Il cavo FTDI viene trovato da solo.
 - Wi-Fi: porta TCP 4000, `<nome>.local`, un PC alla volta legge in Wi-Fi.
-- Stati: LINK OPTICAL, LINK Wi-Fi, NO DATA, ERRORE, NO PORTA, SPENTA.
+- Stati: LINK OPTICAL, LINK OPTICAL + Wi-Fi, LINK Wi-Fi, NO DATA, ERRORE, NO PORTA, SPENTA.
 - Grafici: Linee, Gradini, Punti, Area, Barre; ⚙ Impostazioni porta alla riga del grafico.
 - Log: un CSV al giorno in UTC, una colonna per canale attivo.
 - Analisi: più CSV insieme, grafico con zoom, tabella, riassunto esportabile; tutto sul PC.

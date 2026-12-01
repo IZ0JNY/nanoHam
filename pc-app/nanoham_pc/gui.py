@@ -166,6 +166,16 @@ def round_rect(cv: tk.Canvas, x1, y1, x2, y2, r=8, **kw):
     return cv.create_polygon(pts, smooth=True, **kw)
 
 
+def link_label(on_wifi: bool, w: dict | None) -> str:
+    """«LINK OPTICAL», «LINK Wi-Fi», or «LINK OPTICAL + Wi-Fi» when read on the fiber while the NanoHam is also
+    connected to the Wi-Fi network (so another PC can read it there)."""
+    if on_wifi:
+        return "LINK Wi-Fi"
+    if w and w["mode"] == "BOTH" and w["state"] == "OK":
+        return "LINK OPTICAL + Wi-Fi"
+    return "LINK OPTICAL"
+
+
 def signal_look(rssi: int) -> tuple[int, str, str]:
     """dBm → (bars 0..4, colour, word) as in the network list."""
     bars = link.signal_bars(rssi)
@@ -575,7 +585,7 @@ class App:
                           (f" · {w['ip']} · {w['rssi']} dBm" if w["ip"] else ""), MUTED, (FONT, 9)))
         if b.demo and b.enabled:
             lines.append(("⚠ " + T("DEMO: dati simulati, non sono misure vere"), DEMO_COLOR, (FONT, 9, "bold")))
-        shown = (f"LINK {'Wi-Fi' if b.wifi else 'OPTICAL'}") if stt == "LINK" else T(stt)   # which link is in use
+        shown = T(stt) if stt != "LINK" else link_label(b.wifi, w)        # which link is in use
         self.link_card.show(b.name, shown, color, lines)
         self.side_state.configure(text=f"● {shown}", fg=color)
         self.group_name.configure(text=b.name)
@@ -899,7 +909,7 @@ class App:
         self.v_mode = tk.StringVar(value=b.mode)
         for code, text in (("FIBER", T("Fibra ottica")), ("WIFI", T("Wi-Fi")), ("BOTH", T("Fibra e Wi-Fi"))):
             tk.Radiobutton(rr, text=text, value=code, variable=self.v_mode, bg=CARD, activebackground=CARD,
-                           font=(FONT, 11), selectcolor="#fff", highlightthickness=0, command=self._show_link_fields) \
+                           font=(FONT, 11), selectcolor="#fff", highlightthickness=0, command=self._mode_picked) \
                 .pack(side="left", padx=(0, 22))
         self.link_help = tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=980)
         self.link_help.pack(anchor="w", padx=10)
@@ -1058,6 +1068,12 @@ class App:
             return
         b = self.board
         b.port, b.enabled = port, True
+        chosen = self.v_mode.get()                           # the link chosen above counts, also without «Salva»:
+        if chosen == "BOTH" and (b.wifi_ssid or self.v_ssid.get().strip()):   # the board gets it over the fiber
+            b.mode = "BOTH"
+            b.wifi_ssid = b.wifi_ssid or self.v_ssid.get().strip()
+        elif chosen == "FIBER":
+            b.mode = "FIBER"
         if b.mode == "WIFI":                                 # reading the fiber: the board must transmit on it too,
             b.mode = "BOTH"                                  # and the Wi-Fi stays as it is
             self.v_mode.set("BOTH")
@@ -1333,6 +1349,15 @@ class App:
         "BOTH": "La NanoHam trasmette in fibra e in Wi-Fi. Questo PC la legge dalla fibra; in Wi-Fi la può leggere "
                 "un altro PC con nanoHam Console."}
 
+    def _mode_picked(self):
+        """«Fibra ottica» or «Fibra e Wi-Fi» picked while the PC reads the fiber: it counts at once (the fiber keeps
+        talking either way), the NanoHam gets it over the fiber within seconds. «Wi-Fi» still needs «Salva»."""
+        self._show_link_fields()
+        b, m = self.board, self.v_mode.get()
+        if not b.wifi and m != b.mode and (m == "FIBER" or (m == "BOTH" and b.wifi_ssid)):
+            b.mode = m
+            self.save()
+
     def _show_link_fields(self):
         """Only the fields the chosen link needs: COM port for the fiber, network for the Wi-Fi."""
         m = self.v_mode.get()
@@ -1551,6 +1576,14 @@ class App:
         tries the fiber again. So a NanoHam left on «Solo Wi-Fi» comes back by itself."""
         b = self.board
         fb = self.__dict__.setdefault("_fb", {"since": None, "retry_at": 0.0, "sync_at": 0.0})
+        if not b.wifi and b.enabled and b.mode in ("BOTH", "FIBER") and getattr(self, "v_mode", None) is not None \
+                and self.v_mode.get() == b.mode:        # reading the fiber: the NanoHam must have the Wi-Fi on or off
+            rd = self.rd()                              # as chosen here (not while another choice waits for «Salva»)
+            w = rd.wifi() if rd is not None and link.link_state(b, rd, now) == "LINK" else None
+            if (w and w["mode"] != b.mode and (b.mode == "FIBER" or b.wifi_ssid or w["ssid"])
+                    and now - fb.get("sync_at", 0.0) > 10.0):
+                fb["sync_at"] = now
+                rd.send(f"WIFIMODE,{b.mode}\n".encode())        # safe on the fiber: it keeps transmitting there
         has_wifi = bool(b.host.strip()) and (b.mode == "BOTH" or bool(b.wifi_ssid))
         if b.mode not in ("BOTH", "FIBER") or not b.enabled or not has_wifi or not b.port:
             fb["since"] = None
