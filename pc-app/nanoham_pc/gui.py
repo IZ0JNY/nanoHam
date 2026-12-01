@@ -927,7 +927,10 @@ class App:
                                       (T("Password"), self.e_pass),
                                       (T("Nome in rete"), ttk.Entry(self.wifi_rows, textvariable=self.v_wname, width=16)),
                                       (T("Indirizzo IP (facoltativo)"), ttk.Entry(self.wifi_rows, textvariable=self.v_host, width=18)))):
-            tk.Label(self.wifi_rows, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=0, column=j, sticky="w", padx=(0, 12))
+            lb = tk.Label(self.wifi_rows, text=lab, bg=CARD, fg=MUTED, font=(FONT, 9))
+            lb.grid(row=0, column=j, sticky="w", padx=(0, 12))
+            if j == 1:
+                self.pass_lbl = lb
             w.grid(row=1, column=j, sticky="w", padx=(0, 12))
         tk.Label(self.wifi_rows, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=980,
                  text=T("Password vuota = resta quella già salvata nella NanoHam. Il PC la cerca come <nome in rete>.local; "
@@ -1055,11 +1058,15 @@ class App:
             return
         b = self.board
         b.port, b.enabled = port, True
-        if b.mode == "WIFI":                                 # reading the fiber: the board must transmit on it
-            b.mode = "FIBER"
-            self.v_mode.set("FIBER")
+        if b.mode == "WIFI":                                 # reading the fiber: the board must transmit on it too,
+            b.mode = "BOTH"                                  # and the Wi-Fi stays as it is
+            self.v_mode.set("BOTH")
             self._show_link_fields()
+            rd = self.rd()
+            if rd is not None and rd.status() == "LINK" and b.wifi:
+                rd.send(b"WIFIMODE,BOTH\n")                 # told over the Wi-Fi, which works now
         b.source = "fiber"
+        self._fb = {"since": None, "retry_at": 0.0}
         link.stop_reader(port)                               # a fresh try now, not in 2 s
         self.alarm_arm.reset()
         self.save()
@@ -1383,6 +1390,7 @@ class App:
         elif w["ssid"]:
             txt += f" · {T('rete')} «{w['ssid']}»"
         self.wifi_state.configure(text=txt, fg=MUTED if conn else TEXT)
+        self.pass_lbl.configure(text=T("Password (già salvata: lascia vuoto)") if w["ssid"] else T("Password"))
         if not self._wifi_filled:                            # first answer: the board's own values in the fields
             self._wifi_filled = True
             if w["ssid"] and not self.v_ssid.get():
@@ -1537,8 +1545,48 @@ class App:
                                      T("Salvato sul PC. La NanoHam non è collegata: premi di nuovo quando arrivano i dati.")))
         threading.Thread(target=work, daemon=True, name="nanoham-link").start()
 
+    def _link_guard(self, now: float):
+        """«Fibra e Wi-Fi»: if the fiber stays silent the PC reads the Wi-Fi instead; over the Wi-Fi it checks that
+        the NanoHam really transmits on the fiber too (and asks for it), then tries the fiber again."""
+        b = self.board
+        fb = self.__dict__.setdefault("_fb", {"since": None, "retry_at": 0.0, "sync_at": 0.0})
+        if b.mode != "BOTH" or not b.enabled or not b.host.strip():
+            fb["since"] = None
+            return
+        rd = self.rd()
+        stt = link.link_state(b, rd, now)
+        if not b.wifi:                                       # reading the fiber
+            if stt in ("NO DATA", "ERRORE"):
+                fb["since"] = fb["since"] or now
+                if now - fb["since"] > 6.0:                  # silent fiber: go to the Wi-Fi
+                    fb["since"] = None
+                    fb["retry_at"] = now + 300.0
+                    b.source = "wifi"
+                    self.save()
+            else:
+                fb["since"] = None
+            return
+        if stt != "LINK" or rd is None:                     # on the Wi-Fi as a fallback, and that is silent too:
+            fb["wsince"] = fb.get("wsince") or now           # back to the fiber after 10 s
+            if b.port and now - fb["wsince"] > 10.0:
+                fb["wsince"] = None
+                b.source = "fiber"
+                self.save()
+            return
+        fb["wsince"] = None
+        w = rd.wifi()
+        if w and w["mode"] != "BOTH" and now - fb.get("sync_at", 0.0) > 10.0:
+            fb["sync_at"] = now
+            rd.send(b"WIFIMODE,BOTH\n")                     # the board was left on «Wi-Fi only»
+            fb["retry_at"] = now + 5.0
+        elif w and w["mode"] == "BOTH" and b.port and now >= fb["retry_at"]:
+            fb["retry_at"] = now + 300.0                     # the fiber should talk now: try it again
+            b.source = "fiber"
+            self.save()
+
     def _tick(self):
         try:
+            self._link_guard(time.time())
             self._update_measures(time.time())
             self._update_wifi()
             self._update_log()

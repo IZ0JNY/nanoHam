@@ -642,6 +642,10 @@ class Reader:
                                                                               ("MODE", mode)]
         else:
             steps = [("MODE", mode)]                             # Wi-Fi off: network and name stay saved
+        cur = self.wifi()                                    # what the board has already: not sent again
+        if cur and mode != "FIBER" and password is None:
+            steps = [(k, v) for k, v in steps if k == "MODE" or (k == "SSID" and cur["ssid"] != v)
+                     or (k == "NAME" and cur["name"] != v)]
         over_tcp = self.port.upper().startswith(TCP_PREFIX)
         field_of = {"SSID": "ssid", "NAME": "name", "MODE": "mode"}
         for key, val in steps:

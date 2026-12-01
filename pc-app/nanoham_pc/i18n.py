@@ -117,6 +117,7 @@ EN = {
     "righe": "rows", "Prima apri i file CSV da analizzare.": "First open the CSV files to analyse.",
     "Testo": "Text", "Salvato": "Saved", "Nessun file aperto.": "No file open.",
     "Nessun dato in questo intervallo.": "No data in this interval.",
+    "Password (già salvata: lascia vuoto)": "Password (already saved: leave empty)",
     "Collegata a": "Connected to", "segnale": "signal",
     "Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. Il codice di fabbrica viene dal chip ed è il suo numero di serie.":
         "The name is saved in the NanoHam too (e.g. 10GHz, 47GHz), so you recognise it on any PC. The factory code comes from the chip and is its serial number.",
