@@ -78,6 +78,32 @@ EN = {
     "Errore di scrittura": "Write error", "Sto scrivendo in": "Writing to",
     "Registrazione spenta.": "Logging off.", "In attesa di dati…": "Waiting for data…",
     "Impostazioni non salvate": "Settings not saved",
+    # link section
+    "cavo della fibra": "fiber cable", "Connetti": "Connect", "Collegamento a": "Connecting to",
+    "Scegli la porta COM della fibra.": "Choose the COM port of the fiber.",
+    "Nome": "Name", "Fibra ottica": "Optical fiber", "Codice di fabbrica": "Factory code",
+    "Indirizzo IP (facoltativo)": "IP address (optional)",
+    "Salva e manda alla NanoHam": "Save and send to the NanoHam",
+    "Il nome si salva anche nella NanoHam (es. 10GHz, 47GHz): così la riconosci su ogni PC. Il codice di fabbrica viene dal chip ed è il suo numero di serie.":
+        "The name is saved in the NanoHam too (e.g. 10GHz, 47GHz), so you recognise it on any PC. The factory code comes from the chip and is its serial number.",
+    "Password vuota = resta quella già salvata nella NanoHam. Il PC la cerca come <nome in rete>.local; se non la trova, scrivi l'IP che vedi qui sotto.":
+        "Empty password = the one saved in the NanoHam stays. The PC looks for it as <network name>.local; if it is not found, type the IP shown below.",
+    "La NanoHam trasmette solo in fibra, Wi-Fi spento. Il PC la legge dalla porta COM. Immune alla RF.":
+        "The NanoHam transmits on the fiber only, Wi-Fi off. The PC reads it from the COM port. Immune to RF.",
+    "La NanoHam trasmette solo in Wi-Fi (la fibra resta muta, ma accetta ancora i comandi). Il PC la legge in rete. Il cambio si manda dalla fibra: poi il PC passa da solo al Wi-Fi.":
+        "The NanoHam transmits over Wi-Fi only (the fiber goes quiet but still takes commands). The PC reads it over the network. The change is sent over the fiber, then the PC moves to Wi-Fi by itself.",
+    "La NanoHam trasmette in fibra e in Wi-Fi. Questo PC la legge dalla fibra; in Wi-Fi la può leggere un altro PC con nanoHam Console.":
+        "The NanoHam transmits on fiber and Wi-Fi. This PC reads the fiber; another PC with nanoHam Console can read it over Wi-Fi.",
+    "Nome: al massimo 24 caratteri, senza virgole.": "Name: at most 24 characters, no commas.",
+    "Nome in rete: solo lettere, cifre e «-», al massimo 24.": "Network name: letters, digits and «-» only, at most 24.",
+    "La NanoHam smetterà di trasmettere in fibra e il PC passerà al Wi-Fi. Continuare?":
+        "The NanoHam will stop transmitting on the fiber and the PC will move to Wi-Fi. Continue?",
+    "La NanoHam non ha confermato": "The NanoHam did not confirm", "Riprova.": "Try again.",
+    "Salvato e mandato alla NanoHam.": "Saved and sent to the NanoHam.",
+    "Salvato sul PC. La NanoHam non è collegata: premi di nuovo quando arrivano i dati.":
+        "Saved on the PC. The NanoHam is not connected: press again when data arrives.",
+    "In fibra: NanoHam → TEL0153 → fibra → TEL0153 → cavo USB-TTL 3,3 V → PC (115200 baud, fisso). In Wi-Fi: la NanoHam entra nella tua rete. Chiudi EMELab se usa la stessa porta COM.":
+        "Fiber: NanoHam → TEL0153 → fiber → TEL0153 → 3.3 V USB-TTL cable → PC (115200 baud, fixed). Wi-Fi: the NanoHam joins your network. Close EMELab if it uses the same COM port.",
     # look
     "Le misure della NanoHam in fibra ottica o in Wi-Fi: tensioni, correnti, temperature, PTT e altri stati logici, e le due uscite.":
         "The NanoHam's measurements over optical fiber or Wi-Fi: voltages, currents, temperatures, PTT and other logic states, and its two outputs.",

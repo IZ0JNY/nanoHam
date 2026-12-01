@@ -320,3 +320,11 @@ def test_board_mode_migration():
     assert link.Board.from_dict({"port": "COM9"}).mode == "FIBER"
     b = link.Board.from_dict({"mode": "BOTH", "wifi_ssid": "casa", "wifi_name": "nh10"})
     assert (b.mode, b.wifi_ssid, b.wifi_name, b.source) == ("BOTH", "casa", "nh10", "fiber")
+
+
+def test_guess_fiber_port():
+    ports = [("COM3", "Intel(R) Active Management", None), ("COM7", "Nano ESP32", 0x2341),
+             ("COM9", "USB Serial Port", 0x0403)]
+    assert link.guess_fiber_port(ports) == "COM9"
+    assert link.guess_fiber_port([("COM7", "USB Serial Device", 0x303A)]) == ""
+    assert link.guess_fiber_port([("COM5", "USB Serial Port (FTDI)", None)]) == "COM5"

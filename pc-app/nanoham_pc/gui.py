@@ -334,6 +334,7 @@ class App:
         root.minsize(900, 600)
         root.configure(bg=BG)
         self._style()
+        self._auto_port()
         self._build()
         self.apply()
         self._tick()
@@ -774,6 +775,7 @@ class App:
         self.cb_port = ttk.Combobox(self.fiber_row, textvariable=self.v_port, width=36, state="readonly")
         self.cb_port.pack(side="left", padx=4)
         self._refresh_ports()
+        Btn(self.fiber_row, T("Connetti"), self._connect, primary=True).pack(side="left", padx=(4, 6))
         Btn(self.fiber_row, T("Aggiorna"), self._refresh_ports).pack(side="left", padx=(0, 16))
         self.wifi_rows = tk.Frame(lk, bg=CARD)
         self.v_ssid = tk.StringVar(value=b.wifi_ssid)
@@ -875,15 +877,47 @@ class App:
 
     # ports
     def _refresh_ports(self):
+        """The COM ports of this PC; the fiber cable (Waveshare FT232RNL) is marked and chosen if none is set."""
         no_port, demo = T("— nessuna —"), T("DEMO · NanoHam simulata")
         self._port_map = {no_port: "", demo: link.DEMO_PORT}
+        fiber = link.guess_fiber_port()
         for p, d in link.serial_ports():
-            self._port_map[f"{p} · {d}" if d else p] = p
-        cur = self.board.port
+            label = f"{p} · {d}" if d else p
+            if p == fiber:
+                label += f" · {T('cavo della fibra')}"
+            self._port_map[label] = p
+        cur = self.board.port or fiber
         if cur and cur not in self._port_map.values():
             self._port_map[cur] = cur
         self.cb_port.configure(values=list(self._port_map))
         self.v_port.set(next((k for k, v in self._port_map.items() if v == cur), no_port))
+
+    def _connect(self):
+        """Opens the COM port chosen now, without touching the rest of the settings."""
+        port = self._port_map.get(self.v_port.get(), "")
+        if not port:
+            messagebox.showwarning("nanoHam Console", T("Scegli la porta COM della fibra."))
+            return
+        b = self.board
+        b.port, b.enabled = port, True
+        if b.mode == "WIFI":                                 # reading the fiber: the board must transmit on it
+            b.mode = "FIBER"
+            self.v_mode.set("FIBER")
+            self._show_link_fields()
+        b.source = "fiber"
+        link.stop_reader(port)                               # a fresh try now, not in 2 s
+        self.save()
+        self.wifi_msg.configure(text=f"{T('Collegamento a')} {port}…", fg=MUTED)
+        self.nb.select(0)
+
+    def _auto_port(self):
+        """First start (no port chosen): if the fiber cable is plugged in, use it."""
+        b = self.board
+        if not b.port and b.mode != "WIFI":
+            p = link.guess_fiber_port()
+            if p:
+                b.port = p
+                self.save()
 
     # channel editor: one row of fields per channel
     def _fill_channels(self):

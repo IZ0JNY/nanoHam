@@ -233,13 +233,34 @@ def alarm_of(ch: Channel, value: float | None) -> str | None:
     return None
 
 
+FIBER_VIDS = {0x0403, 0x10C4, 0x1A86, 0x067B}     # USB-serial chips: FTDI (Waveshare FT232RNL), CP210x, CH340, PL2303
+BOARD_VIDS = {0x2341, 0x303A}                     # Arduino / Espressif: the NanoHam's own USB, never the fiber
+
+
 def serial_ports() -> list[tuple[str, str]]:
     """[(port, description)] of this PC (needs pyserial; empty without it)."""
+    return [(d, desc) for d, desc, _ in _ports()]
+
+
+def _ports() -> list[tuple[str, str, int | None]]:
     try:
         from serial.tools import list_ports
     except ImportError:
         return []
-    return [(p.device, p.description or "") for p in sorted(list_ports.comports(), key=lambda p: p.device)]
+    return [(p.device, p.description or "", p.vid) for p in sorted(list_ports.comports(), key=lambda p: p.device)]
+
+
+def guess_fiber_port(ports: list[tuple[str, str, int | None]] | None = None) -> str:
+    """The COM port of the USB-serial cable of the fiber (Waveshare FT232RNL = FTDI): the first USB-serial chip,
+    never the NanoHam's own USB (Arduino / Espressif). "" if none."""
+    ports = _ports() if ports is None else ports
+    for dev, desc, vid in ports:
+        if vid in FIBER_VIDS:
+            return dev
+    for dev, desc, vid in ports:                           # no VID (rare drivers): go by the name
+        if vid not in BOARD_VIDS and any(k in desc.upper() for k in ("FT232", "FTDI", "USB SERIAL PORT", "CH340", "CP210")):
+            return dev
+    return ""
 
 
 class _DemoSerial:
