@@ -167,7 +167,7 @@ const uint16_t NANO_SEND_MS    = 100;    // invio CH2..CH10, CH14, CH21, CH22
 // e chiude la porta senza leggere, il buffer si riempie e print() si blocca,
 // fermando anche l'invio in fibra. Si scrive solo se c'e' posto nel buffer.
 #ifdef DEBUG_SERIAL
-#define DBG_OK()  (DEBUG_SERIAL.availableForWrite() >= 80)
+#define DBG_OK()  (DEBUG_SERIAL.availableForWrite() >= 48)   // il buffer USB della Nano ESP32 e' di 64 byte: con 80 non scriveva mai
 #endif
 
 const uint8_t  ADDR_MOD_A      = 0x48;   // CH1, CH2
