@@ -131,7 +131,7 @@ Valore mostrato = valore ricevuto × rapporto + offset. Tipi di canale:
 
 ## Canali della NanoHam
 
-Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e scale si cambiano dal programma.
+Li manda `nanoham-firmware/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e scale si cambiano dal programma.
 
 | canale | predefinito | sorgente | valore |
 |---|---|---|---|

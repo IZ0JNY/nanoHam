@@ -505,7 +505,7 @@ caricamento (compare come «USB JTAG/serial debug unit» su un'altra porta COM, 
 volta** il tasto reset. Per l'uso normale configura la NanoHam da nanoHam Console, in fibra o Wi-Fi.
 
 Il protocollo completo (righe `CH<n>,<valore>`, `#WIFI`, `#ID`, `#SCAN`, comandi) è in
-`control-board/GigaMeasureDisplay/PROTOCOLLO.md`.
+`docs/PROTOCOLLO-FIBRA.md`.
 
 ---
 

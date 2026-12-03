@@ -59,7 +59,7 @@
  *   Modulo A  0x48 (A1=0 A0=0)  AIN1 -> CH1, AIN2 -> CH2
  *   Modulo B  0x49 (A1=0 A0=1)  AIN1 -> CH3, AIN2 -> CH4
  *
- * Protocollo (vedi control-board/GigaMeasureDisplay/PROTOCOLLO.md):
+ * Protocollo (vedi docs/PROTOCOLLO-FIBRA.md):
  *   una riga per misura "CH<n>,<valore>\n", 115200 8N1; verso la NanoHam
  *   "OUT<n>,<0|1>\n" e le righe WIFI... qui sopra. Le righe che iniziano con '#'
  *   sono informazioni (stato del Wi-Fi), non misure.
