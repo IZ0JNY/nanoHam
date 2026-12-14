@@ -7,7 +7,7 @@ Stato: **pronta per lo schema**, 14 dicembre 2026. Base di partenza: NanoHam har
 
 | # | Modifica | Perché |
 |---|----------|--------|
-| 1 | Alimentazione: DC-DC isolato TRACO 5 V / 3 A al posto del regolatore lineare LM1085-5.0 (U7) e del suo dissipatore | L'LM1085 scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
+| 1 | Alimentazione: ingresso 10-24 V, DC-DC isolato TRACO TEN 15-2411WI 5 V / 3 A al posto del regolatore lineare LM1085-5.0 (U7) e del suo dissipatore | L'LM1085 scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
 | 2 | DAC esterno MCP4728, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
 | 3 | Calibrazione guidata dalla nanoHam Console (software) | Compensare la tolleranza dei partitori dei canali con il Fluke, senza hardware in più |
 
@@ -26,18 +26,17 @@ C9/C10 → **U7 LM1085-5.0** (lineare 3 A, con dissipatore) → **+5 V** → **U
 Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 
 ```
-12-15 V ──► F1 ──► DC-DC isolato TRACO 5 V / 3 A ──► +5 V ──► LD1117S33 (come ora) ──► +3,3 V
+10-24 V ──► F1 ──► DC-DC isolato TRACO 5 V / 3 A ──► +5 V ──► LD1117S33 (come ora) ──► +3,3 V
                    (al posto di U7 LM1085-5.0                └─► (opz.) filtro LC ──► MCP4728
                     e del suo dissipatore)
 ```
 
-- **Modulo**: TRACO isolato, ingresso 9-18 V (copre 12-15 V), uscita **5 V 3 A** (15 W),
-  isolamento >= 1,5 kV.
-  - **Scelto: TRACO TEN 15-1211** (9-18 V, 5 V 3 A, 15 W, fino a 85 °C), a foro passante:
-    comprato su RS/Mouser e **saldato a mano da Ivan**. JLCPCB monta solo gli SMD.
-  - Su LCSC/JLCPCB il TEN 15-1211 non c'è (TEN 25-1211 esaurito, circa 127 $). Alternativa a
-    magazzino LCSC se servisse: YLPTEC VRB1205YMD-15WR3 (C5369723), 5 V 3 A, circa 9 $
-    (piedinatura diversa: va scelta prima di disegnare il PCB).
+- **Modulo: TRACO TEN 15-2411WI**, isolato, **ingresso 9-36 V** (copre 10-24 V), uscita
+  5,1 V 2,95 A (15 W), a foro passante. **Comprato e saldato a mano da Ivan**; JLCPCB monta
+  solo gli SMD. (Su LCSC c'è come C5959778, ma pochi pezzi e circa 79 $.)
+- Un isolato con uscite 5 V + 3,3 V non si trova a prezzi ragionevoli: il **3,3 V lo ricava
+  U8 LD1117S33 dal 5 V come nella v1.1** (max 800 mA, in pratica 300-400 mA continui con buon
+  rame sotto la linguetta; il carico a 3,3 V è molto più basso).
 - **3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi esterni,
   per esempio il modulo RX/TX in fibra, con ampio margine.
 - Restano fusibile F1, condensatori di ingresso e U8 LD1117S33.
