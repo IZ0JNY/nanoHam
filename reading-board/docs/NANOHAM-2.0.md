@@ -7,7 +7,7 @@ Stato: **bozza**, 14 dicembre 2026. Base di partenza: NanoHam hardware v1.1 (Nan
 
 | # | Modifica | Perché |
 |---|----------|--------|
-| 1 | Alimentazione: un solo DC-DC isolato TRACO al posto del regolatore lineare 6 V e del suo dissipatore | Il lineare attuale scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
+| 1 | Alimentazione: DC-DC isolato TRACO 5 V / 3 A al posto del regolatore lineare LM1085-5.0 (U7) e del suo dissipatore | L'LM1085 scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
 | 2 | DAC esterno MCP4728, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
 | 3 | Calibrazione guidata dalla nanoHam Console (software) | Compensare la tolleranza dei partitori dei canali con il Fluke, senza hardware in più |
 
@@ -18,18 +18,28 @@ Il riferimento di precisione con auto-calibrazione (`AUTOCAL-VREF.md`) **non ent
 
 ## 2. Alimentazione
 
+Nella v1.1 (schema `nanoHAM board` rev 1.1, 2026-11-19): J10 Vin → fusibile F1 → LED D5 →
+C9/C10 → **U7 LM1085-5.0** (lineare 3 A, con dissipatore) → **+5 V** → **U8 LD1117S33** →
+**+3,3 V**. Sul +5 V stanno il VIN della Nano ESP32, gli LM358 (U1, U4), i sensori LM35
+(U2, U3) e i connettori J8, J11 (INA219). Sul +3,3 V i DFR1184 e J14.
+
+Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
+
 ```
-12-15 V ──► DC-DC isolato TRACO (circa 3 A) ──► uscita scheda ─┬─► Nano ESP32
-                                                               └─► LDO 5 V pulito ─► MCP4728
+12-15 V ──► F1 ──► DC-DC isolato TRACO 5 V / 3 A ──► +5 V ──► LD1117S33 (come ora) ──► +3,3 V
+                   (al posto di U7 LM1085-5.0                └─► (opz.) filtro LC ──► MCP4728
+                    e del suo dissipatore)
 ```
 
-- Un solo modulo **TRACO isolato** prende il posto del regolatore lineare 6 V e del suo
-  dissipatore. Ingresso 12-15 V.
-- **Corrente: 3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi
-  esterni collegati, per esempio il modulo RX/TX in fibra, con ampio margine.
-- Tensione di uscita e modello esatto: **da definire con Ivan**.
-- **5 V pulito** per l'MCP4728: LDO a basso rumore, perché l'MCP4728 usa la sua alimentazione
-  come riferimento per arrivare a 5 V di fondo scala.
+- **Modulo**: TRACO isolato, ingresso 9-18 V (copre 12-15 V), uscita **5 V 3 A** (15 W),
+  isolamento >= 1,5 kV. Esempio da verificare: TRACO TEN 15-1211.
+- **3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi esterni,
+  per esempio il modulo RX/TX in fibra, con ampio margine.
+- Restano fusibile F1, LED D5, condensatori di ingresso e U8 LD1117S33.
+- **MCP4728**: usa il +5 V come riferimento, quindi l'uscita di uno switching va filtrata
+  (LC o ferrite + condensatori) prima del suo VDD.
+- Nota: la Nano ESP32 ha VIN a +5 V come nella v1.1. Il datasheet Arduino indica 6-21 V, ma
+  nella v1.1 funziona così; si mantiene la stessa soluzione.
 
 ## 3. DAC: MCP4728
 
