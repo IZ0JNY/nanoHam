@@ -59,6 +59,25 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 - All'accensione le uscite partono a **0 V** (valore salvato nella EEPROM dell'MCP4728).
 - Costo circa 2 € al pezzo.
 
+**Modifiche allo schema (rispetto alla v1.1)**:
+
+| Pin MCP4728 (MSOP-10) | Collegamento |
+|---|---|
+| 1 VDD | +5 V tramite ferrite (es. 600 Ω @100 MHz) + 10 µF e 100 nF vicini al pin |
+| 10 VSS | GND |
+| 2 SCL, 3 SDA | bus I2C esistente (A5/A4, con INA219 e DFR1184) **tramite traslatore di livello** |
+| 4 LDAC | GND (le uscite si aggiornano subito alla scrittura) |
+| 5 RDY/BSY | pull-up 10 kΩ a +5 V, non collegato alla Nano |
+| 6 VOUTA, 7 VOUTB | 100 Ω in serie → morsetto a vite 3 poli (OUT A, OUT B, GND); TVS 5 V verso GND dopo la resistenza |
+| 8 VOUTC, 9 VOUTD | pin-header 3 poli di scorta (C, D, GND) |
+
+- **Traslatore di livello I2C**: con VDD = 5 V l'MCP4728 vuole livelli alti >= 0,7 x VDD =
+  3,5 V, mentre l'ESP32 lavora a 3,3 V. Serve un PCA9306 (oppure 2 BSS138 + 4 pull-up
+  4,7 kΩ: lato 3,3 V e lato 5 V).
+- Indirizzo 0x60: nessun conflitto con INA219 0x40 e DFR1184 0x48/0x49.
+- Carico sulle uscite: almeno 5 kΩ. Per carichi più pesanti serve un buffer rail-to-rail
+  (l'LM358 a 5 V non arriva a 5 V in uscita).
+
 **Modi di funzionamento** di ciascuna uscita, impostabili dalla nanoHam Console e salvati
 in NVS:
 
