@@ -32,7 +32,10 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 ```
 
 - **Modulo**: TRACO isolato, ingresso 9-18 V (copre 12-15 V), uscita **5 V 3 A** (15 W),
-  isolamento >= 1,5 kV. Esempio da verificare: TRACO TEN 15-1211.
+  isolamento >= 1,5 kV. **Vincolo: componenti disponibili su JLCPCB/LCSC.**
+  - Proposta: YLPTEC VRB1205YMD-15WR3 (LCSC C5369723): 9-18 V, 5 V 3 A, 1,5 kVrms, circa 9 $,
+    a magazzino (118 pz a novembre 2026). Formato standard 15 W della famiglia Mornsun VRB/URB.
+  - TRACO su LCSC: TEN 15-1211 non a catalogo, TEN 25-1211 (C5980907) esaurito e circa 127 $.
 - **3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi esterni,
   per esempio il modulo RX/TX in fibra, con ampio margine.
 - Restano fusibile F1, condensatori di ingresso e U8 LD1117S33.
@@ -95,4 +98,4 @@ CH2-CH4, fibra montata sulla scheda, protezioni sugli ingressi.
 
 ## 6. Domande aperte
 
-1. Modello esatto del TRACO isolato 5 V / 3 A (TEN 15-1211 o equivalente).
+1. Conferma del modulo isolato 5 V / 3 A disponibile su JLCPCB (proposta YLPTEC VRB1205YMD-15WR3).
