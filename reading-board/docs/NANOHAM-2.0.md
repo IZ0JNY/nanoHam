@@ -87,11 +87,11 @@ da monitor seriale (che resta disponibile via USB).
 ## 5. Non entrano nella 2.0
 
 Proposte valutate e lasciate fuori per ora: riferimento di precisione con auto-calibrazione,
-partitori 1:11 su CH2-CH4 (quindi CH3/CH4 restano limitati a circa 16,5 V), ADC esterno per
+partitori 1:11 su CH2-CH4 (CH3/CH4 restano a 15 V di fondo scala: confermato da Ivan,
+basta per l'uso in stazione), ADC esterno per
 CH2-CH4, fibra montata sulla scheda, protezioni sugli ingressi.
 
 ## 6. Domande aperte
 
-1. CH3/CH4 restano a 1:5 (fondo scala circa 16,5 V): va bene così per l'uso in stazione?
-2. Che tipo di connettore per le due uscite del DAC?
-3. Tensione di uscita e modello esatto del TRACO isolato.
+1. Che tipo di connettore per le due uscite del DAC?
+2. Modello esatto del TRACO isolato 5 V / 3 A (TEN 15-1211 o equivalente).
