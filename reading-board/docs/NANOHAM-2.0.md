@@ -8,7 +8,7 @@ Stato: **pronta per lo schema**, 14 dicembre 2026. Base di partenza: NanoHam har
 | # | Modifica | Perché |
 |---|----------|--------|
 | 1 | Alimentazione: ingresso 10-24 V, DC-DC isolato TRACO TEN 15-2411WI 5 V / 3 A al posto del regolatore lineare LM1085-5.0 (U7) e del suo dissipatore | L'LM1085 scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
-| 2 | DAC esterno MCP4728, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
+| 2 | DAC esterno MCP4728 + MCP6002, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
 | 3 | Calibrazione guidata dalla nanoHam Console (software) | Compensare la tolleranza dei partitori dei canali con il Fluke, senza hardware in più |
 
 Restano **come nella v1.1**: Nano ESP32, i due DFR1184 (CH1 V Helix 0-10 V), gli ingressi
@@ -27,7 +27,7 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 
 ```
 10-24 V ──► F1 ──► DC-DC isolato TRACO 5 V / 3 A ──► +5 V ──► LD1117S33 (come ora) ──► +3,3 V
-                   (al posto di U7 LM1085-5.0                └─► (opz.) filtro LC ──► MCP4728
+                   (al posto di U7 LM1085-5.0                └─► ferrite ──► MCP6002 (buffer DAC)
                     e del suo dissipatore)
 ```
 
@@ -43,10 +43,8 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
   C9 e C10 devono essere da **almeno 35 V** (meglio 50 V).
 - **LED di alimentazione D0 + R4 (1 kΩ) spostati dopo il TRACO**, sul +5 V: circa 3 mA,
   e il LED indica che il modulo isolato sta funzionando.
-- **MCP4728**: usa il +5 V come riferimento, quindi l'uscita di uno switching va filtrata
-  (LC o ferrite + condensatori) prima del suo VDD.
-- Nota: la Nano ESP32 ha VIN a +5 V come nella v1.1. Il datasheet Arduino indica 6-21 V, ma
-  nella v1.1 funziona così; si mantiene la stessa soluzione.
+- **MCP6002** (buffer delle uscite DAC) alimentato dal +5 V tramite ferrite; l'MCP4728 sta
+  sul +3,3 V e usa il suo riferimento interno.
 
 ## 3. DAC: MCP4728 a 3,3 V + MCP6002
 
@@ -78,7 +76,8 @@ Nano A4/A5 (I2C 3,3 V) ──► MCP4728 (VDD 3,3 V, Vref interno 2,048 V, guada
 - Indirizzo I2C 0x60: nessun conflitto con INA219 0x40 e DFR1184 0x48/0x49. Nessun pin nuovo
   sulla Nano.
 - All'accensione le uscite partono a **0 V** (valore salvato nella EEPROM dell'MCP4728).
-- Costo circa 2,5 € in tutto, componenti su LCSC.
+- Costo circa 2,5 € in tutto. Su LCSC/JLCPCB: MCP4728-E/UN **C108207** (circa 2,4 $, ~3.600 pz),
+  MCP6002T-I/SN **C7377** (circa 0,29 $, ~18.000 pz).
 - La calibrazione da Console potrà correggere anche guadagno e offset delle due uscite.
 
 **A che serve il TVS**: protegge l'uscita da scariche elettrostatiche quando si collega un
