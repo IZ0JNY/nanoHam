@@ -18,7 +18,7 @@ Il riferimento di precisione con auto-calibrazione (`AUTOCAL-VREF.md`) **non ent
 
 ## 2. Alimentazione
 
-Nella v1.1 (schema `nanoHAM board` rev 1.1, 2026-11-19): J10 Vin → fusibile F1 → LED D5 →
+Nella v1.1 (schema `nanoHAM board` rev 1.1, 2026-11-19): J10 Vin → fusibile F1 → LED D0 + R4 →
 C9/C10 → **U7 LM1085-5.0** (lineare 3 A, con dissipatore) → **+5 V** → **U8 LD1117S33** →
 **+3,3 V**. Sul +5 V stanno il VIN della Nano ESP32, gli LM358 (U1, U4), i sensori LM35
 (U2, U3) e i connettori J8, J11 (INA219). Sul +3,3 V i DFR1184 e J14.
@@ -35,7 +35,9 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
   isolamento >= 1,5 kV. Esempio da verificare: TRACO TEN 15-1211.
 - **3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi esterni,
   per esempio il modulo RX/TX in fibra, con ampio margine.
-- Restano fusibile F1, LED D5, condensatori di ingresso e U8 LD1117S33.
+- Restano fusibile F1, condensatori di ingresso e U8 LD1117S33.
+- **LED di alimentazione D0 + R4 (1 kΩ) spostati dopo il TRACO**, sul +5 V: circa 3 mA,
+  e il LED indica che il modulo isolato sta funzionando.
 - **MCP4728**: usa il +5 V come riferimento, quindi l'uscita di uno switching va filtrata
   (LC o ferrite + condensatori) prima del suo VDD.
 - Nota: la Nano ESP32 ha VIN a +5 V come nella v1.1. Il datasheet Arduino indica 6-21 V, ma
