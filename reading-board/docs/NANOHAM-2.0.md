@@ -3,6 +3,9 @@
 Stato: **pronta per lo schema**, 14 dicembre 2026. Base di partenza: NanoHam hardware v1.1 (Nano ESP32,
 4 canali, link in fibra TEL0153 + Wi-Fi verso la nanoHam Console).
 
+**Aggiunta allo schema per chi fa il PCB**: [`nanoham-2.0/NanoHam-2.0-aggiunta-schema.pdf`](nanoham-2.0/NanoHam-2.0-aggiunta-schema.pdf)
+(schemi alimentazione e DAC, note di layout, lista componenti con codici LCSC; sorgenti Python schemdraw nella stessa cartella).
+
 ## 1. Cosa cambia rispetto alla v1.1
 
 | # | Modifica | Perché |
