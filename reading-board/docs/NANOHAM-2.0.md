@@ -48,35 +48,42 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 - Nota: la Nano ESP32 ha VIN a +5 V come nella v1.1. Il datasheet Arduino indica 6-21 V, ma
   nella v1.1 funziona così; si mantiene la stessa soluzione.
 
-## 3. DAC: MCP4728
+## 3. DAC: MCP4728 a 3,3 V + MCP6002
 
-- 12 bit, 4 uscite, I2C (indirizzo predefinito 0x60, nessun conflitto con INA219 0x40,
-  DFR1184 0x48/0x49). L'ESP32-S3 della Nano ESP32 non ha un DAC interno.
-- Alimentazione 5 V pulita, riferimento = VDD, guadagno 1: **0-5 V, passo circa 1,2 mV**.
-- **Uscite A e B su morsetto a vite a 3 poli** (OUT A, OUT B, GND), passo 5,08 mm; C e D
-  portate su un pin-header di scorta.
-- Resistenza in serie (100 Ω) e TVS su ogni uscita verso il campo.
-- All'accensione le uscite partono a **0 V** (valore salvato nella EEPROM dell'MCP4728).
-- Costo circa 2 € al pezzo.
+Scelta di Ivan (opzione 3 tra: MCP4728 a 5 V + traslatore, TI DAC63202, questa).
 
-**Modifiche allo schema (rispetto alla v1.1)**:
+```
+Nano A4/A5 (I2C 3,3 V) ──► MCP4728 (VDD 3,3 V, Vref interno 2,048 V, guadagno x1)
+                             VOUTA 0-2,048 V ──► MCP6002 A, guadagno 2,5 ──► 100 Ω ──► morsetto OUT A
+                             VOUTB 0-2,048 V ──► MCP6002 B, guadagno 2,5 ──► 100 Ω ──► morsetto OUT B
+                             VOUTC, VOUTD (0-2,048 V) ──► pin-header di scorta
+```
 
-| Pin MCP4728 (MSOP-10) | Collegamento |
+| Componente / pin | Collegamento |
 |---|---|
-| 1 VDD | +5 V tramite ferrite (es. 600 Ω @100 MHz) + 10 µF e 100 nF vicini al pin |
-| 10 VSS | GND |
-| 2 SCL, 3 SDA | bus I2C esistente (A5/A4, con INA219 e DFR1184) **tramite traslatore di livello** |
-| 4 LDAC | GND (le uscite si aggiornano subito alla scrittura) |
-| 5 RDY/BSY | pull-up 10 kΩ a +5 V, non collegato alla Nano |
-| 6 VOUTA, 7 VOUTB | 100 Ω in serie → morsetto a vite 3 poli (OUT A, OUT B, GND); TVS 5 V verso GND dopo la resistenza |
-| 8 VOUTC, 9 VOUTD | pin-header 3 poli di scorta (C, D, GND) |
+| MCP4728 VDD (1) | +3,3 V (U8), 100 nF + 10 µF vicini al pin |
+| MCP4728 VSS (10) | GND |
+| MCP4728 SCL (2), SDA (3) | bus I2C esistente A5/A4 (INA219, DFR1184), **diretto, senza traslatore** |
+| MCP4728 LDAC (4) | GND (uscite aggiornate subito) |
+| MCP4728 RDY/BSY (5) | pull-up 10 kΩ a +3,3 V, non collegato |
+| MCP6002 V+ / V- | +5 V tramite ferrite + 100 nF / GND |
+| Guadagno MCP6002 | non invertente, Rf = 15 kΩ, Rg = 10 kΩ, 0,1 % → x2,5 |
+| Uscite | 100 Ω in serie, TVS 5 V verso GND, morsetto a vite 3 poli (OUT A, OUT B, GND), passo 5,08 mm |
 
-- **Traslatore di livello I2C**: con VDD = 5 V l'MCP4728 vuole livelli alti >= 0,7 x VDD =
-  3,5 V, mentre l'ESP32 lavora a 3,3 V. Serve un PCA9306 (oppure 2 BSS138 + 4 pull-up
-  4,7 kΩ: lato 3,3 V e lato 5 V).
-- Indirizzo 0x60: nessun conflitto con INA219 0x40 e DFR1184 0x48/0x49.
-- Carico sulle uscite: almeno 5 kΩ. Per carichi più pesanti serve un buffer rail-to-rail
-  (l'LM358 a 5 V non arriva a 5 V in uscita).
+- **Riferimento interno 2,048 V** dell'MCP4728: più stabile della tensione di alimentazione.
+- Fondo scala teorico 2,048 x 2,5 = 5,12 V; il firmware limita a **5,00 V** (codice 4000).
+  Passo circa **1,25 mV**. In uscita l'MCP6002 arriva a circa 25 mV dai rail: con il TRACO a
+  5,1 V i 5,00 V sono raggiungibili con carichi leggeri.
+- L'operazionale fa da buffer: uscite più robuste del DAC da solo.
+- Indirizzo I2C 0x60: nessun conflitto con INA219 0x40 e DFR1184 0x48/0x49. Nessun pin nuovo
+  sulla Nano.
+- All'accensione le uscite partono a **0 V** (valore salvato nella EEPROM dell'MCP4728).
+- Costo circa 2,5 € in tutto, componenti su LCSC.
+- La calibrazione da Console potrà correggere anche guadagno e offset delle due uscite.
+
+**A che serve il TVS**: protegge l'uscita da scariche elettrostatiche quando si collega un
+cavo, disturbi indotti vicino all'amplificatore o un filo toccato per errore a 12 V. La
+resistenza da 100 Ω limita la corrente.
 
 **Modi di funzionamento** di ciascuna uscita, impostabili dalla nanoHam Console e salvati
 in NVS:
