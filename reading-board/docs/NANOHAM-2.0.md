@@ -48,7 +48,8 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
 - 12 bit, 4 uscite, I2C (indirizzo predefinito 0x60, nessun conflitto con INA219 0x40,
   DFR1184 0x48/0x49). L'ESP32-S3 della Nano ESP32 non ha un DAC interno.
 - Alimentazione 5 V pulita, riferimento = VDD, guadagno 1: **0-5 V, passo circa 1,2 mV**.
-- **Uscite A e B** su morsetto; C e D portate su un pin-header di scorta.
+- **Uscite A e B su morsetto a vite a 3 poli** (OUT A, OUT B, GND), passo 5,08 mm; C e D
+  portate su un pin-header di scorta.
 - Resistenza in serie (100 Ω) e TVS su ogni uscita verso il campo.
 - All'accensione le uscite partono a **0 V** (valore salvato nella EEPROM dell'MCP4728).
 - Costo circa 2 € al pezzo.
@@ -88,10 +89,10 @@ da monitor seriale (che resta disponibile via USB).
 
 Proposte valutate e lasciate fuori per ora: riferimento di precisione con auto-calibrazione,
 partitori 1:11 su CH2-CH4 (CH3/CH4 restano a 15 V di fondo scala: confermato da Ivan,
-basta per l'uso in stazione), ADC esterno per
+basta per l'uso in stazione; se servirà, Ivan cambierà il partitore e la calibrazione
+da Console lo compensa), ADC esterno per
 CH2-CH4, fibra montata sulla scheda, protezioni sugli ingressi.
 
 ## 6. Domande aperte
 
-1. Che tipo di connettore per le due uscite del DAC?
-2. Modello esatto del TRACO isolato 5 V / 3 A (TEN 15-1211 o equivalente).
+1. Modello esatto del TRACO isolato 5 V / 3 A (TEN 15-1211 o equivalente).
