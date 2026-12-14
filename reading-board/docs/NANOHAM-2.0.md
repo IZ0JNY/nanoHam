@@ -39,7 +39,8 @@ Le tensioni a bordo restano **due: 5 V e 3,3 V**. Cambia solo il primo stadio:
   rame sotto la linguetta; il carico a 3,3 V è molto più basso).
 - **3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi esterni,
   per esempio il modulo RX/TX in fibra, con ampio margine.
-- Restano fusibile F1, condensatori di ingresso e U8 LD1117S33.
+- Restano fusibile F1, condensatori di ingresso e U8 LD1117S33. Con ingresso fino a 24 V,
+  C9 e C10 devono essere da **almeno 35 V** (meglio 50 V).
 - **LED di alimentazione D0 + R4 (1 kΩ) spostati dopo il TRACO**, sul +5 V: circa 3 mA,
   e il LED indica che il modulo isolato sta funzionando.
 - **MCP4728**: usa il +5 V come riferimento, quindi l'uscita di uno switching va filtrata
