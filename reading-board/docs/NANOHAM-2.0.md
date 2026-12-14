@@ -7,10 +7,9 @@ Stato: **bozza**, 14 dicembre 2026. Base di partenza: NanoHam hardware v1.1 (Nan
 
 | # | Modifica | Perché |
 |---|----------|--------|
-| 1 | Alimentazione isolata sulla scheda, ingresso 12-15 V | Isolamento galvanico integrato, senza alimentatore isolato esterno |
-| 2 | Regolatore 6 V switching al posto del lineare | Il lineare attuale scalda troppo con 12-14 V in ingresso ed è scomodo |
-| 3 | DAC esterno MCP4728, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
-| 4 | Calibrazione guidata dalla nanoHam Console (software) | Compensare la tolleranza dei partitori dei canali con il Fluke, senza hardware in più |
+| 1 | Alimentazione: un solo DC-DC isolato TRACO al posto del regolatore lineare 6 V e del suo dissipatore | Il lineare attuale scalda troppo con 12-14 V in ingresso ed è scomodo; in più la scheda diventa isolata |
+| 2 | DAC esterno MCP4728, 2 uscite 0-5 V | Due uscite pilotabili in funzione dei canali di ingresso |
+| 3 | Calibrazione guidata dalla nanoHam Console (software) | Compensare la tolleranza dei partitori dei canali con il Fluke, senza hardware in più |
 
 Restano **come nella v1.1**: Nano ESP32, i due DFR1184 (CH1 V Helix 0-10 V), gli ingressi
 CH2-CH4 sull'ADC dell'ESP32 con i partitori attuali, il modulo fibra TEL0153 e il Wi-Fi.
@@ -20,20 +19,17 @@ Il riferimento di precisione con auto-calibrazione (`AUTOCAL-VREF.md`) **non ent
 ## 2. Alimentazione
 
 ```
-12-15 V ──► DC-DC isolato ──► +12 V iso ──► switching 6 V (TRACO TSR 1-2460) ─┬─► VIN Nano ESP32
-            (TRACO o Murata)                                                   └─► LDO 5 V pulito ─► MCP4728
+12-15 V ──► DC-DC isolato TRACO (circa 3 A) ──► uscita scheda ─┬─► Nano ESP32
+                                                               └─► LDO 5 V pulito ─► MCP4728
 ```
 
-- **DC-DC isolato**: ingresso 9-18 V (copre 12-15 V), uscita 12 V, isolamento >= 1,5 kV.
-  Senza il riferimento da 10 V non serve un ramo a 15 V. Modello da scegliere (TRACO o
-  Murata) dopo il bilancio dei consumi.
-- **Consumo stimato**: poche centinaia di mA a 5-6 V (ESP32 con Wi-Fi, 2 DFR1184, TEL0153,
-  DAC), cioè circa 1,5-2 W. Un modulo da 3 W basta; da confermare sul prototipo. Un modulo da
-  3 A in uscita sarebbe sovradimensionato.
-- **6 V switching**: TRACO TSR 1-2460 (o R-78E6.0), stessa piedinatura di un 78xx,
-  rendimento > 90 %, niente dissipatore.
-- **5 V pulito** per l'MCP4728: LDO a basso rumore alimentato dal 6 V, perché l'MCP4728 usa
-  la sua alimentazione come riferimento per arrivare a 5 V di fondo scala.
+- Un solo modulo **TRACO isolato** prende il posto del regolatore lineare 6 V e del suo
+  dissipatore. Ingresso 12-15 V.
+- **Corrente: 3 A**, scelta di Ivan: il modulo alimenta tutta la scheda e anche i carichi
+  esterni collegati, per esempio il modulo RX/TX in fibra, con ampio margine.
+- Tensione di uscita e modello esatto: **da definire con Ivan**.
+- **5 V pulito** per l'MCP4728: LDO a basso rumore, perché l'MCP4728 usa la sua alimentazione
+  come riferimento per arrivare a 5 V di fondo scala.
 
 ## 3. DAC: MCP4728
 
@@ -86,4 +82,4 @@ CH2-CH4, fibra montata sulla scheda, protezioni sugli ingressi.
 
 1. CH3/CH4 restano a 1:5 (fondo scala circa 16,5 V): va bene così per l'uso in stazione?
 2. Che tipo di connettore per le due uscite del DAC?
-3. Modello esatto del DC-DC isolato (TRACO o Murata), dopo il bilancio dei consumi.
+3. Tensione di uscita e modello esatto del TRACO isolato.
