@@ -26,7 +26,7 @@
 #define LINK_BAUD   115200
 #define REFRESH_MS  100     // refresh display
 #define TIMEOUT_MS  1000    // oltre questo tempo senza dati il canale va in "NO DATA"
-#define DEMO        1       // 1 = senza dati dalla UART genera un'onda 0..10 V di prova
+#define DEMO        0       // 1 = senza dati dalla UART genera un'onda 0..10 V di prova (solo per test al banco)
 #define SELFTEST    0       // 1 = la GIGA trasmette "CH1,5.000" su Serial1 ogni 100 ms (test in loopback)
 #define DEBUG_RX    0       // 1 = stampa ogni riga ricevuta sulla seriale USB
 
