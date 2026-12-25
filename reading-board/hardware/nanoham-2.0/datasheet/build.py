@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.12", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.13", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -269,7 +269,7 @@ def pages():
  t("2 relays with dry contact, 30 V 1 A", "2 relè con contatto pulito, 30 V 1 A"),
  t("2 digital inputs, dry contact or 3.3 V", "2 ingressi digitali, contatto pulito o 3,3 V"),
  t("2 digital outputs, 3.3 V logic", "2 uscite digitali, logica 3,3 V"),
- t("2 inputs for LM35 temperature probes", "2 ingressi per sonde di temperatura LM35"),
+ t("2 inputs for LM35 probes, 2-150 °C", "2 ingressi per sonde LM35, 2-150 °C"),
  t("2 I²C connectors and 1 UART for expansion", "2 connettori I²C e 1 UART per espansioni"),
  t("Isolated remote reset, 5-24 V", "Reset remoto isolato, 5-24 V"),
  t("9-15 V supply, replaceable fuse", "Alimentazione 9-15 V, fusibile sostituibile"),
@@ -331,7 +331,7 @@ def pages():
  ["OUT1, OUT2", v("3.3 V"), t("A few mA each, straight from the processor", "Pochi mA ciascuna, direttamente dal processore")],
  [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load, TVS across contact. Up to 70 °C (60 °C on USB only). <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo, TVS sul contatto. Fino a 70 °C (60 °C con solo USB). <b>Mai tensione di rete</b>")],
  ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Fotoaccoppiatore")],
- [t("LM35 inputs", "Ingressi LM35"), "10 mV/°C", t("Probe supplied at 5 V. 10 kΩ, 1 µF filter", "Sonda alimentata a 5 V. Filtro 10 kΩ, 1 µF")],
+ [t("LM35 inputs", "Ingressi LM35"), t("2-150 °C, 10 mV/°C", "2-150 °C, 10 mV/°C"), t("LM35C to 110 °C, LM35D to 100 °C. Nano error ±5 °C", "LM35C fino a 110 °C, LM35D a 100 °C. Errore Nano ±5 °C")],
  [t("I²C and UART levels", "Livelli I²C e UART"), v("3.3 V"), t("<b>Not 5 V tolerant.</b> I²C pull-ups 4.7 kΩ on board", "<b>Non tollerano 5 V.</b> Pull-up I²C da 4,7 kΩ a bordo")],
 ], (30, 20, 50))}
 <p class="small">{t("Board operating temperature, typical consumption and accuracy after calibration will be added after the prototype tests.", "Temperatura di esercizio, consumo tipico e precisione dopo la taratura: dopo le prove sul prototipo.")}</p>""")
@@ -352,8 +352,8 @@ def pages():
  ["RL1", "J21", term, t("contact, contact", "contatto, contatto"), t("Relay 1, normally open, no polarity", "Relè 1, normalmente aperto, senza polarità")],
  ["RL2", "J22", term, t("contact, contact", "contatto, contatto"), t("Relay 2, normally open, no polarity", "Relè 2, normalmente aperto, senza polarità")],
  ["RESET 5-24V", "J18", head, "+, -", t("Isolated remote reset", "Reset remoto isolato")],
- ["LM35 T1", "U2", head, "5V, GND, OUT", t("Temperature probe 1", "Sonda di temperatura 1")],
- ["LM35 T2", "U3", head, "5V, GND, OUT", t("Temperature probe 2", "Sonda di temperatura 2")],
+ ["LM35 T1", "U2", head, "5V, GND, OUT", t("Temperature probe 1: LM35, 2-150 °C (LM35D: 2-100 °C)", "Sonda di temperatura 1: LM35, 2-150 °C (LM35D: 2-100 °C)")],
+ ["LM35 T2", "U3", head, "5V, GND, OUT", t("Temperature probe 2: LM35, 2-150 °C (LM35D: 2-100 °C)", "Sonda di temperatura 2: LM35, 2-150 °C (LM35D: 2-100 °C)")],
  ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("For DFR1184 and INA219 modules (Optional)", "Per i moduli DFR1184 e INA219 (Optional)")],
  ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("Same bus as I2C 1", "Stesso bus di I2C 1")],
  ["POWER 5V", "J8", head, "5V, GND", t("5 V supply for Optional modules", "Alimentazione 5 V per moduli Optional")],
@@ -403,7 +403,7 @@ def pages():
 <div class="grid"><figure>{app_supply()}<figcaption>{t("Supply and analog outputs", "Alimentazione e uscite analogiche")}</figcaption></figure>
 <figure>{app_in()}<figcaption>{t("Digital inputs in the two modes", "Ingressi digitali nei due modi")}</figcaption></figure>
 <figure>{app_relay()}<figcaption>{t("Load switched by a relay", "Carico comandato da un relè")}</figcaption></figure>
-<figure>{app_lm35()}<figcaption>{t("LM35 temperature probe", "Sonda di temperatura LM35")}</figcaption></figure></div>
+<figure>{app_lm35()}<figcaption>{t("LM35 probe in TO-92. LM35C: 2-110 °C, LM35D: 2-100 °C", "Sonda LM35 in TO-92. LM35C: 2-110 °C, LM35D: 2-100 °C")}</figcaption></figure></div>
 <h2>{t("Installation notes", "Note di installazione")}</h2>{ul([
  t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
  t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
