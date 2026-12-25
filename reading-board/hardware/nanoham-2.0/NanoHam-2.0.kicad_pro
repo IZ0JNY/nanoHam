@@ -232,24 +232,24 @@
         "name": "Alim5V",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 1.0,
+        "track_width": 0.5,
         "via_diameter": 0.8,
         "via_drill": 0.4,
         "wire_width": 6
       },
       {
         "bus_width": 12,
-        "clearance": 0.3,
+        "clearance": 0.15,
         "diff_pair_gap": 0.25,
         "diff_pair_via_gap": 0.25,
         "diff_pair_width": 0.2,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
-        "name": "Isolato",
+        "name": "Potenza",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 2.0,
+        "track_width": 1.5,
         "via_diameter": 0.8,
         "via_drill": 0.4,
         "wire_width": 6
@@ -287,22 +287,6 @@
         "pattern": "+3.3V"
       },
       {
-        "netclass": "Isolato",
-        "pattern": "GND_IN"
-      },
-      {
-        "netclass": "Isolato",
-        "pattern": "Net-(J10-Pin_1)"
-      },
-      {
-        "netclass": "Isolato",
-        "pattern": "Net-(U7-VIN+)"
-      },
-      {
-        "netclass": "Isolato",
-        "pattern": "Net-(U7-ON*"
-      },
-      {
         "netclass": "Reset",
         "pattern": "Net-(J18-Pin_1)"
       },
@@ -317,6 +301,18 @@
       {
         "netclass": "Reset",
         "pattern": "Net-(D8-A)"
+      },
+      {
+        "netclass": "Potenza",
+        "pattern": "Net-(J10-Pin_1)"
+      },
+      {
+        "netclass": "Potenza",
+        "pattern": "Net-(D11-K)"
+      },
+      {
+        "netclass": "Potenza",
+        "pattern": "Net-(U7-SW)"
       }
     ]
   },

@@ -1,5 +1,6 @@
 """Piste e via dell'autorouter salvate in JSON, per rigenerare la scheda senza rifare lo sbroglio."""
 import json
+import math
 
 import pcbnew
 
@@ -33,28 +34,66 @@ def restore(board, path, P, netobj):
         board.Add(v)
 
 
-def stitch(board, P, netobj, W, H, BX, BY, GAP, RX, RY, step=5.0, size=0.7, drill=0.35, clr=0.3):
-    """Via di massa a griglia dove c'e' posto su tutti e due i lati (GND e GND_IN restano separate)."""
-    items = [i for f in board.GetFootprints() for i in f.Pads()] + list(board.GetTracks())
-    others = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() not in ("GND", "GND_IN")]
-    holes = []
-    y = 2.0
-    while y < H - 1:
-        x = 2.0
-        while x < W - 1:
-            inside = x < BX - 0.8 and y > BY + 0.8 and (x > RX + 0.8 or y > RY + GAP + 0.8)
-            outside = x > BX + GAP + 0.8 or y < BY - GAP - 0.8
-            if 44 < x < 63 and 40 < y < 49.5:              # antenna della Nano
-                x += step
+def fanout(board, P, netobj, widths, skip=(), size=0.6, drill=0.3, clr=0.18):
+    """Via con un breve tratto di pista accanto a ogni piazzola SMD delle reti con un piano interno; tutto bloccato per il router."""
+    F = pcbnew.F_Cu
+    items = [(i.GetEffectiveShape(), i.GetNetname(), i.HasHole() if i.Type() == pcbnew.PCB_PAD_T else i.Type() == pcbnew.PCB_VIA_T)
+             for f in board.GetFootprints() for i in f.Pads()] + [(t.GetEffectiveShape(), t.GetNetname(), t.Type() == pcbnew.PCB_VIA_T) for t in board.GetTracks()]
+    keep = [z.Outline() for z in board.Zones() if z.GetIsRuleArea()]
+    edge = P(0, 0), board.GetBoardEdgesBoundingBox()
+    c = pcbnew.FromMM(clr)
+    missing = []
+    for f in sorted(board.GetFootprints(), key=lambda f: f.GetReference()):
+        for p in f.Pads():
+            n = p.GetNetname()
+            if n not in widths or p.HasHole() or (f.GetReference(), p.GetNumber()) in skip:
                 continue
-            net = "GND_IN" if inside else "GND" if outside else None
-            p = P(x, y)
-            r = pcbnew.FromMM(size / 2 + clr)
-            if net and not any(i.GetEffectiveShape().Collide(p, r) for i in items) \
-                    and not any(z.Outline().Collide(p, r) for z in others):
-                v = pcbnew.PCB_VIA(board)
-                v.SetPosition(p); v.SetWidth(pcbnew.FromMM(size)); v.SetDrill(pcbnew.FromMM(drill)); v.SetNet(netobj[net])
-                board.Add(v); holes.append((x, y))
-            x += step
-        y += step
-    return holes
+            a, box = p.GetPosition(), p.GetBoundingBox()
+            away = a - f.GetPosition()
+            best = None
+            for d in range(8, 30):
+                for k in range(24):
+                    q = pcbnew.VECTOR2I(int(a.x + 1e5 * d * math.cos(math.pi * k / 12)), int(a.y + 1e5 * d * math.sin(math.pi * k / 12)))
+                    via = pcbnew.SHAPE_CIRCLE(q, pcbnew.FromMM(size / 2))
+                    if p.GetEffectiveShape().Collide(q, pcbnew.FromMM(size / 2 + 0.05)) or not edge[1].Contains(q):
+                        continue
+                    seg = pcbnew.SHAPE_SEGMENT(a, q, pcbnew.FromMM(widths[n]))
+                    if any(s.Collide(via, c if m != n or not h else pcbnew.FromMM(0.25)) if (m != n or h) else s.Collide(via, pcbnew.FromMM(0.05)) for s, m, h in items) \
+                            or any(m != n and s.Collide(seg, c) for s, m, h in items) or any(z.Collide(via, c) for z in keep):
+                        continue
+                    v = q - a                                  # meglio vicino e verso l'esterno del componente
+                    cost = d - 3 * (v.x * away.x + v.y * away.y) / (v.EuclideanNorm() * away.EuclideanNorm() + 1)
+                    if best is None or cost < best[0]:
+                        best = cost, q
+                if best and d > best[0] + 4:
+                    break
+            if not best:
+                missing.append(f"{f.GetReference()}.{p.GetNumber()}")
+                continue
+            q = best[1]
+            t = pcbnew.PCB_TRACK(board)
+            t.SetStart(a); t.SetEnd(q); t.SetWidth(pcbnew.FromMM(widths[n])); t.SetLayer(F)
+            v = pcbnew.PCB_VIA(board)
+            v.SetPosition(q); v.SetWidth(pcbnew.FromMM(size)); v.SetDrill(pcbnew.FromMM(drill))
+            for o in (t, v):
+                o.SetNet(netobj[n]); o.SetLocked(True); board.Add(o)
+                items.append((o.GetEffectiveShape(), n, o is v))
+    print("piazzole senza via propria:", missing)
+
+
+def stitch(board, P, netobj, W, H, step=0.5, dist=3.0, size=0.6, drill=0.3, clr=0.25):
+    """Via di massa ovunque ci sia posto sui due lati, distanti almeno `dist` fra loro."""
+    items = [i.GetEffectiveShape() for f in board.GetFootprints() for i in f.Pads()] + [t.GetEffectiveShape() for t in board.GetTracks()]
+    done = [t.GetPosition() for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "GND"]
+    plane = next(z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "GND").Outline()
+    others = [z.Outline() for z in board.Zones() if z.GetIsRuleArea() or z.GetNetname() != "GND" and not z.IsOnLayer(pcbnew.In2_Cu)]
+    r = pcbnew.FromMM(size / 2 + clr)
+    for j in range(int(H / step)):
+        for i in range(int(W / step)):
+            p = P(i * step, j * step)
+            if any((p - q).EuclideanNorm() < pcbnew.FromMM(dist) for q in done) or not plane.Contains(p) or plane.COutline(0).Collide(p, r) \
+                    or any(s.Collide(p, r) for s in items) or any(z.Collide(p, r) for z in others):
+                continue
+            v = pcbnew.PCB_VIA(board)
+            v.SetPosition(p); v.SetWidth(pcbnew.FromMM(size)); v.SetDrill(pcbnew.FromMM(drill)); v.SetNet(netobj["GND"])
+            board.Add(v); done.append(p)

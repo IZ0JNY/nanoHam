@@ -93,27 +93,13 @@ def nano():
     return f'''(symbol "Arduino_Nano_ESP32" (in_bom yes) (on_board yes)
     (property "Reference" "A" (at -15.24 24.13 0) (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "Arduino_Nano_ESP32" (at 0 24.13 0) (effects (font (size 1.27 1.27))))
-    (property "Footprint" "Module:Arduino_Nano" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (property "Footprint" "NanoHam:Arduino_Nano_zoccoli" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "Datasheet" "https://docs.arduino.cc/hardware/nano-esp32" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (symbol "Arduino_Nano_ESP32_0_1" (rectangle (start -15.24 22.86) (end 15.24 -22.86) (stroke (width 0.254) (type default)) (fill (type background))))
     (symbol "Arduino_Nano_ESP32_1_1" {" ".join(pins)}))'''
 
 
-def ten15():
-    b = flat("Converter_DCDC", "TEN20-2411WIN").replace("TEN20-2411WIN", "TEN15-2411WI")
-    i = b.index("(pin passive line (at 12.7 0 180)")          # il pin 4 non esiste sulla versione singola
-    b = b[:i] + b[i + len(block(b, i)):]
-    b = re.sub(r'(\(property "Footprint" )"[^"]*"', r'\1"NanoHam:TRACO_TEN15-24xxWI_THT"', b)
-    b = re.sub(r'(\(property "Datasheet" )"[^"]*"', r'\1"https://tracopower.com/ten15wi-datasheet"', b)
-    b = re.sub(r'(\(property "ki_description" )"[^"]*"', r'\1"DC-DC isolato 15 W, ingresso 9-36 V, uscita 5,1 V 2,95 A"', b)
-    return b
-
-
-def gnd_in():
-    return flat("power", "GNDREF").replace("GNDREF", "GND_IN")
-
-
-CUSTOM = {"Arduino_Nano_ESP32": nano, "TEN15-2411WI": ten15, "GND_IN": gnd_in}
+CUSTOM = {"Arduino_Nano_ESP32": nano}
 libsyms = {}
 
 
@@ -193,8 +179,8 @@ _pw = 0
 def pwr(net, x, y, a=0):
     global _pw
     _pw += 1
-    lib = "NanoHam:GND_IN" if net == "GND_IN" else f"power:{net}"
-    up = net not in ("GND", "GND_IN")
+    lib = f"power:{net}"
+    up = net != "GND"
     sym(lib, f"#PWR{_pw:03d}", net, x, y, a, vt=(0, -3 if up else 5, ""), show=net != "GND")
 
 
@@ -247,28 +233,27 @@ def finish_wires():
 
 
 # scorciatoie componenti -------------------------------------------------
-R12, C12_, R06, C06 = ("Resistor_SMD:R_1206_3216Metric", "Capacitor_SMD:C_1206_3216Metric",
-                       "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metric")
+R12, R06, C06, L06 = ("Resistor_SMD:R_1206_3216Metric", "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metric",
+                      "LED_SMD:LED_0603_1608Metric")
 HV = dict(rt=(0, -3, ""), vt=(0, 3, ""))          # testo per resistenze orizzontali
 
 
-# codici della BOM v1.1 (EasyEDA, 2026-11-18)
-LC = {"10k": "C17902", "5.1k": "C2907509", "1.2k": "C17891", "100n": "C24497",
-      # 2.0: partitori ad alta impedenza e filtri (stesso formato 1206)
-      "887k": "C488997", "402k": "C77784", "100k": "C17900", "51k": "C114947", "1u": "C1848"}
-HDR = {2: "C492401", 3: "C2937625", 4: "C2691448", 5: "C492404"}
+# 2.0 compatta: passivi 0603 (1206 solo le resistenze del reset remoto)
+LC = {"10k": "C25804", "5.1k": "C23186", "2.2k": "C4190", "1k": "C21190", "100R": "C22775", "100k": "C25803", "51k": "C23196",
+      "887k": "C23259", "402k": "C23048", "100n": "C14663", "1u": "C15849"}
+HDR = {2: "C492401", 3: "C2937625", 5: "C492404", (2, 2): "C492419", (2, 4): "C492421"}
 
 
-def res(ref, val, x, y, h=False, fp=R12, **k):
-    if fp == R12 and val in LC:
+def res(ref, val, x, y, h=False, fp=R06, **k):
+    if fp == R06 and val in LC:
         k.setdefault("lcsc", LC[val])
     if h:
         k = {**HV, **k}
     return sym("Device:R", ref, val, x, y, 90 if h else 0, fp=fp, **k)
 
 
-def cap(ref, val, x, y, fp=C12_, pol=False, **k):
-    if fp == C12_ and val in LC:
+def cap(ref, val, x, y, fp=C06, pol=False, **k):
+    if fp == C06 and val in LC:
         k.setdefault("lcsc", LC[val])
     k.setdefault("rt", (3, -1, "left"))
     k.setdefault("vt", (3, 2, "left"))
@@ -276,7 +261,7 @@ def cap(ref, val, x, y, fp=C12_, pol=False, **k):
 
 
 def conn(n, ref, val, x, y, a=0, fp=None, **k):
-    k.setdefault("lcsc", "C784940" if fp == TB2 else HDR[n])
+    k.setdefault("lcsc", {TB2: "C784940", TB3S: "C784941"}.get(fp) or HDR[n])
     fp = fp or f"Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical"
     k.setdefault("rt", (0, -5, ""))
     k.setdefault("vt", (0, -3, ""))
@@ -287,21 +272,29 @@ def conn(n, ref, val, x, y, a=0, fp=None, **k):
     return sym(lib, ref, val, x, y, a, fp=fp, **k)
 
 
-TB2 = "NanoHam:TB_XY302V-3.5-2P"
+def conn2(n, ref, val, x, y, **k):
+    """Connettore a due file (pin dispari a sinistra); y e' quella dei pin 1 e 2."""
+    lib = f"Connector_Generic:Conn_02x{n:02d}_Odd_Even"
+    y += round(pins_of(lib, 1)["1"][1] / G)
+    return sym(lib, ref, val, x, y, fp=f"Connector_PinHeader_2.54mm:PinHeader_2x{n:02d}_P2.54mm_Vertical", lcsc=HDR[2, n],
+               rt=(1, -n - 3, ""), vt=(1, -n - 1, ""), **k)
+
+
+TB2, TB3S = "NanoHam:TB_XY302V-3.5-2P", "NanoHam:TB_XY302V-3.5-3P"
 TB3 = "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal"
 
 
 # ---- ingressi analogici: stessi rapporti della v1.1, partitori 10 volte piu' alti per non caricare la sorgente.
 # Primo polo sul partitore (prima dell'operazionale), secondo polo 10k/1u sul pin dell'ADC: 1u fa da serbatoio per
 # il campionamento. MCP6002 (ingresso ~1 pA) al posto di LM358, a 3,3 V: l'uscita non supera il limite del Nano.
-OPA = dict(fp="Package_DIP:DIP-8_W7.62mm_LongPads", lcsc="C640394", mpn="MCP6002-I/P")
+OPA = dict(fp="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", lcsc="C7377", mpn="MCP6002T-I/SN")
 def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, cf, *path):
     p = ("3", "2", "1") if unit == 1 else ("5", "6", "7")
     J = conn(2, j, name, x, y, fp=TB2)
     a = res(r1, v1, x + 12, y + 3)
     b = res(r2, "100k", x + 12, y + 11, rt=(-2, -1, "right"), vt=(-2, 1, "right"))
-    q = cap(cf, "100n", x + 18, y + 10, fp=C06, lcsc="C14663")
-    o = sym("Amplifier_Operational:MCP6002-xP", u, "MCP6002-I/P", x + 36, y + 9, unit=unit, **OPA,
+    q = cap(cf, "100n", x + 18, y + 10)
+    o = sym("Amplifier_Operational:MCP6002-xSN", u, "MCP6002T-I/SN", x + 36, y + 9, unit=unit, **OPA,
             rt=(0, -7, ""), vt=(0, -5, ""))
     s = res(r3, "10k", x + 48, y + 9, h=True)
     k = cap(c, "1u", x + 55, y + 12)
@@ -327,42 +320,74 @@ channel(20, 106, "J4", "A3 Vin", "15V input, 1:5", "R10", "402k", "R11", "U1", 2
 
 text("ALIMENTAZIONE OPERAZIONALI", 12, 184, 1.6, True)
 for i, (u, c) in enumerate((("U4", "C21"), ("U1", "C22"))):       # C21 accanto a U4, C22 accanto a U1
-    q = sym("Amplifier_Operational:MCP6002-xP", u, "MCP6002-I/P", 20 + 16 * i, 200, unit=3, **OPA,
+    q = sym("Amplifier_Operational:MCP6002-xSN", u, "MCP6002T-I/SN", 20 + 16 * i, 200, unit=3, **OPA,
             rt=(1, -1, "left"), vt=(1, 1, "left"))
-    k = cap(c, "100n 50V", 54 + 16 * i, 200, fp=C06, lcsc="C14663")
+    k = cap(c, "100n", 54 + 16 * i, 200)
     w(q["8"], (q["8"][0], 192), (k["1"][0], 192), k["1"]); w(q["4"], (q["4"][0], 208), (k["2"][0], 208), k["2"])
 pwr("+3.3V", 45, 192); pwr("GND", 45, 208)
 
 # ---- uscite di misura / masse
-J = conn(2, "J9", "A0 Vout", 92, 37, mir=True, rt=(2, 1, "left"), vt=(2, 3, "left"))
-w((82, 31), (82, 37), J["1"]); w(J["2"], (86, 39)); pwr("GND", 86, 39)
-J = conn(3, "J13", "A1-A3 Vout", 87, 68)
-w(J["1"], (101, 68)); w(J["2"], (98, 70), (98, 87)); w(J["3"], (95, 72), (95, 98))
-J = conn(3, "J12", "GND", 60, 170)
-w(J["1"], J["2"], J["3"], (64, 176)); pwr("GND", 64, 176)
+J = conn2(4, "J13", "Vout A0-A3", 88, 63, mir=True)
+for n, x, y in (("1", 104, 63), ("3", 101, 65), ("5", 98, 67), ("7", 95, 69)):
+    w(J[n], (x, y))
+w((101, 65), (101, 59)); w((98, 67), (98, 87)); w((95, 69), (95, 98))
+x = J["2"][0] - 2
+for n in "2468":
+    w(J[n], (x, J[n][1]), (x, 71))
+pwr("GND", x, 71)
 
 # ---- Nano ESP32
-text("ARDUINO NANO ESP32", 112, 62, 2, True)
-A = sym("NanoHam:Arduino_Nano_ESP32", "A1", "Arduino_Nano_ESP32", 122, 92, fp="Module:Arduino_Nano",
+text("ARDUINO NANO ESP32", 112, 66, 2, True)
+A = sym("NanoHam:Arduino_Nano_ESP32", "A1", "Arduino_Nano_ESP32", 122, 92, fp="NanoHam:Arduino_Nano_zoccoli",
         rt=(-12, -20, "left"), vt=(-7, -20, "left"))
-for n in ("17", "27", "3", "18", "28", "5", "6", "11", "12", "13", "14", "15", "16"):
+for n in ("17", "27", "3", "18", "28", "11", "12", "13", "14", "15", "16"):
     nc(A[n])
 w(A["30"], (140, A["30"][1])); pwr("+5V", 140, A["30"][1])
 w(A["4"], (A["4"][0], 114), (A["29"][0], 114), A["29"]); pwr("GND", A["4"][0], 114)
 
-# ---- I/O digitali: OUT1, OUT2, IN1, IN2 dritti dal Nano a J5
-text("I/O DIGITALI E UART (come v1.1)", 160, 74, 2, True)
-J = conn(4, "J5", "OUT1 OUT2 IN1 IN2", 240, 88, mir=True)
-K = conn(4, "J6", "GND", 240, 104, mir=True)
-for i in range(4):
-    p = J[str(i + 1)]
-    x = 178 + 12 * i
+# ---- uscite digitali: OUT1 e OUT2 dritte dal Nano a J5, ognuna con il suo LED
+text("USCITE DIGITALI E UART (come v1.1)", 160, 74, 2, True)
+J = conn2(2, "J5", "OUT1 OUT2", 226, 88)
+w(J["2"], (232, 88)); w(J["4"], (232, 90), (232, 83), (236, 83)); pwr("GND", 236, 83)
+
+
+def led(i, x, y, m):
+    """LED con resistenza dal punto (x, y) al filo di massa y = m."""
+    d = sym("Device:LED", f"D{i}", "LED", x, y + 11, 90, fp=L06, lcsc="C2286", rt=(4, -1, ""), vt=(4, 1, ""))
+    q = res(f"R{22 + i}", "5.1k", x, y + 18)
+    w((x, y), d["2"]); w(d["1"], q["1"]); w(q["2"], (x, m))
+
+
+for i in range(2):
+    p = J[str(2 * i + 1)]
+    x = 178 + 14 * i
     w(A[str(7 + i)], (x, p[1]), p)
-    d = sym("Device:LED", f"D{i + 1}", "LED", x, 101, 90, fp="LED_SMD:LED_1206_3216Metric", lcsc="C28310439", rt=(4, -1, ""), vt=(4, 1, ""))
-    r = res(f"R{23 + i}", "5.1k", x, 109)
-    w((x, p[1]), d["2"]); w(d["1"], r["1"]); w(r["2"], (r["2"][0], 114), (196, 114))
-pwr("GND", 196, 114)
-w(K["1"], K["2"], K["3"], K["4"], (236, 112)); pwr("GND", 236, 112)
+    led(i + 1, x, p[1], 114)
+w((178, 114), (192, 114)); pwr("GND", 185, 114)
+
+# ---- ingressi digitali: posizione di un rele', contatto pulito (3,3 V dal ponticello) oppure 3,3 V esterni fra IN e GND.
+# Aperto = 0 per la resistenza verso massa; i 10k limitano la corrente nel Nano spento con la tensione esterna presente
+text("INGRESSI DIGITALI: contatto pulito (JP inserito) o 3,3 V esterni (JP tolto)", 240, 72, 1.6, True)
+TB = (conn(3, "J19", "3V3 IN1 GND", 312, 90, fp=TB3S, mir=True), conn(2, "J20", "3V3 IN2", 312, 128, fp=TB2, mir=True))
+for i, (n, ys, rs, cs, ra, rb, dz) in enumerate((("9", 92, "R41", "C24", "R39", "R38", "D9"), ("10", 130, "R42", "C25", "R40", "R43", "D10"))):
+    s = res(rs, "10k", 258, ys, h=True)
+    k = cap(cs, "100n", 248, ys + 3)
+    a = res(ra, "2.2k", 268, ys + 3)
+    z = sym("Device:D_Zener", dz, "ESD3Z5V0", 278, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
+    m = ys + 22
+    w(A[n], (244, A[n][1]), (244, ys), k["1"], s["1"])
+    w(s["2"], a["1"], z["1"], (290, ys), TB[i]["2"])
+    led(i + 3, 290, ys, m)
+    for t in (k["2"], a["2"], z["2"]):
+        w(t, (t[0], m), (290, m))
+    pwr("GND", 278, m)
+    y = ys - 8                                                             # 3,3 V protetti, poi il ponticello
+    b = res(rb, "100R", 276, y, h=True)
+    j = sym("Jumper:Jumper_2_Open", f"JP{i + 1}", f"3V3 IN{i + 1}", 292, y, fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+            lcsc=HDR[2], rt=(0, -5, ""), vt=(0, -3, ""))
+    pwr("+3.3V", 268, y); w((268, y), b["1"]); w(b["2"], j["1"])
+    w(j["2"], (305, y), (305, TB[i]["1"][1]), TB[i]["1"])
+w(TB[0]["3"], (305, 94), (305, 114), (290, 114))
 J = conn(2, "J15", "UART TX RX", 152, 82, 180, rt=(3, 1, "left"), vt=(3, 3, "left"))
 w(A["1"], J["1"]); w(A["2"], J["2"])
 
@@ -376,6 +401,9 @@ for u, r, c, n, xb, y in (("U3", "R17", "C7", "26", 106, 128), ("U2", "R18", "C8
     s = res(r, "10k", 206, y, h=True, mir=True)                             # pin 1 verso la sonda
     k = cap(c, "1u", 194, y + 3)
     w(A[n], (xb, A[n][1]), (xb, y), k["1"], s["2"]); w(s["1"], q["3"])
+# A6 e A7 sono sull'ADC2, condiviso con il Wi-Fi: le sonde arrivano anche a D2 e D3 (ADC1), il firmware sceglie quale leggere
+w(A["5"], (142, A["5"][1]), (142, 148)); w(A["6"], (140, A["6"][1]), (140, 128))
+text("Sonde anche su D2 (come A6) e D3 (come A7): ADC1, leggibili con il Wi-Fi acceso", 144, 146, 1.3)
 
 # ---- bus I2C: dal Nano a J11, J7 e al DAC
 text("I2C (come v1.1)", 44, 128, 2, True)
@@ -388,66 +416,66 @@ for ref, y in (("J11", 136), ("J7", 154)):
     w(J["4"], (SCL, y + 6)); w(J["5"], (SDA, y + 8))
 
 # ---- alimentazione 2.0
-text("ALIMENTAZIONE 2.0: ingresso 10-24 V isolato", 104, 12, 2, True)
+text("ALIMENTAZIONE 2.0: ingresso 9-15 V, switching a 5 V", 104, 12, 2, True)
 Y = 28
-J = conn(2, "J10", "Vin 10-24V", 104, Y, fp=TB2)
-F = sym("Device:Fuse", "F1", "2A 5x20", 119, Y, 90, fp="NanoHam:Portafusibile_5x20_BLX-A", lcsc="C3131", mpn="BLX-A 5x20", **HV)
-U = sym("NanoHam:TEN15-2411WI", "U7", "TEN 15-2411WI", 160, Y + 4, fp="NanoHam:TRACO_TEN15-24xxWI_THT",
-        mpn="TEN 15-2411WI", rt=(0, -10, ""), vt=(0, -8, ""))
-w(J["1"], F["1"])
-C9 = cap("C9", "100u 50V", 126, Y + 3, lcsc="C82008", mpn="RVT1H101M0810", fp="Capacitor_SMD:CP_Elec_8x10.5", pol=True)
-C10 = cap("C10", "100n", 138, Y + 3, fp=C06, lcsc="C14663")
-w(F["2"], C9["1"], C10["1"], U["1"])
-flag(123, Y)
-M = Y + 11                                  # filo di massa del lato isolato
-for t in (J["2"], C9["2"], C10["2"], U["2"]):
-    w(t, (t[0], M), (147, M))
-pwr("GND_IN", 130, M); flag(147, M)
-# reset remoto: 5-24 V su J18 accendono l'opto, che porta l'On/Off del TRACO a GND_IN e lo spegne
-text("RESET REMOTO ISOLATO: 5-24 V", 164, 49, 1.6, True)
-J = conn(2, "J18", "RESET 5-24V", 108, 47, fp=TB2, rt=(5, 8, ""), vt=(5, 10, ""))
-Ra = res("R36", "1.2k", 122, 47, h=True, rt=(-3, -2, ""), vt=(3, -2, ""))
-Rb = res("R37", "1.2k", 122, 53, h=True, rt=(-3, 2, ""), vt=(3, 2, ""))
-D8 = sym("Device:D", "D8", "1N4148WS", 128, 50, 270, fp="Diode_SMD:D_SOD-323", lcsc="C57759",
-         rt=(-2, -1, "right"), vt=(-2, 1, "right"))
-O = sym("Isolator:PC817", "U12", "EL817S(C)", 141, 51, fp="Package_DIP:SMDIP-4_W9.53mm", lcsc="C183800", mpn="EL817S1(C)(TU)",
-        rt=(0, 5, ""), vt=(0, 7, ""))
-w(J["1"], Ra["1"]); w(Ra["2"], D8["1"], (O["1"][0], 47), O["1"])
-w(J["2"], (113, 49), (113, 53), Rb["1"]); w(Rb["2"], D8["2"], O["2"])
-C23 = cap("C23", "10n", 152, 52, fp=C06, lcsc="C57112")
-w(U["6"], (148, U["6"][1]), (148, 49)); w(O["4"], C23["1"])
-w(O["3"], (O["3"][0], 55), C23["2"]); pwr("GND_IN", 150, 55)
-M = Y + 14                                  # filo di massa della scheda
-w(U["5"], (U["5"][0], M), (178, M)); pwr("GND", 178, M)
-C11 = cap("C11", "100n", 178, Y + 3)
-C13 = cap("C13", "47u 16V", 189, Y + 3, lcsc="C72581", mpn="RVT1C470M0605", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
-R4 = res("R4", "1k", 202, Y + 3, lcsc="C4410")
-D0 = sym("Device:LED", "D0", "LED ON", 202, Y + 10, 90, fp="LED_SMD:LED_0805_2012Metric", lcsc="C84256", rt=(-4, -1, ""), vt=(-5, 1, ""))
-U8 = sym("Regulator_Linear:LD1117S33TR_SOT223", "U8", "AMS1117-3.3", 232, Y, fp="Package_TO_SOT_SMD:SOT-223-3_TabPin2", lcsc="C6186",
+M = Y + 14                                  # filo di massa dell'alimentazione
+C1206 = "Capacitor_SMD:C_1206_3216Metric"
+I = conn(2, "J10", "Vin 9-15V", 104, Y, fp=TB2)
+F = sym("Device:Fuse", "F1", "1.6A T 5x20", 115, Y, 90, fp="NanoHam:Portafusibile_5x20_BLX-A", lcsc="C3131", mpn="BLX-A 5x20", **HV)
+w(I["1"], F["1"])
+# D11: sovratensioni e polarita' invertita (conduce e fa intervenire il fusibile)
+D11 = sym("Device:D_Zener", "D11", "SMBJ18A", 121, Y + 3, 270, fp="Diode_SMD:D_SMB", lcsc="C353379", mpn="SMBJ18A")
+C9 = cap("C9", "47u 35V", 131, Y + 3, lcsc="C72522", mpn="RVT1V470M0605", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
+C10 = cap("C10", "10u 50V", 142, Y + 3, fp=C1206, lcsc="C13585", mpn="CL31A106KBHNNNE")
+C28 = cap("C28", "100n", 153, Y + 3)
+R44 = res("R44", "100k", 162, Y + 3, rt=(2, -1.8, "left"), vt=(2, -0.2, "left"))
+U = sym("Regulator_Switching:AP63205WU", "U7", "AP63205WU-7", 175, Y + 2, fp="Package_TO_SOT_SMD:TSOT-23-6", lcsc="C2071056", mpn="AP63205WU-7",
+        rt=(0, -7, ""), vt=(0, -5, ""))
+w(F["2"], D11["1"], C9["1"], C10["1"], C28["1"], R44["1"], U["3"])
+flag(119, Y)
+L = sym("Device:L", "L1", "4.7u", 192, U["5"][1], 90, fp="Inductor_SMD:L_Sunlord_SWPA5040S", lcsc="C48496", mpn="SWPA5040S4R7MT", rt=(0, -4, ""), vt=(0, -2, ""))
+C26 = cap("C26", "100n", 186, Y + 3, rt=(2, -1, "left"), vt=(2, 2, "left"))
+w(U["5"], C26["1"], L["1"]); w(U["6"], (184, U["6"][1]), (184, C26["2"][1]), C26["2"])
+w(U["1"], (183, Y + 8), (196, Y + 8), (196, Y))
+C13 = cap("C13", "22u 25V", 200, Y + 3, fp=C1206, lcsc="C12891", mpn="CL31A226KAHNNNE")
+C11 = cap("C11", "22u 25V", 210, Y + 3, fp=C1206, lcsc="C12891", mpn="CL31A226KAHNNNE")
+R4 = res("R4", "1k", 220, Y + 3)
+D0 = sym("Device:LED", "D0", "LED ON", 220, Y + 10, 90, fp=L06, lcsc="C2286", rt=(-4, -1, ""), vt=(-5, 1, ""))
+U8 = sym("Regulator_Linear:LD1117S33TR_SOT223", "U8", "AMS1117-3.3", 240, Y, fp="Package_TO_SOT_SMD:SOT-223-3_TabPin2", lcsc="C6186",
          rt=(0, -5, ""), vt=(0, -3, ""))
-w(U["3"], C11["1"], C13["1"], R4["1"], (218, Y), U8["3"])
-w(R4["2"], D0["2"]); w(D0["1"], (202, M), (178, M))
-pwr("+5V", 184, Y)
-J = conn(2, "J8", "5V", 214, Y + 8, rt=(-2, -5, ""), vt=(-2, -3, ""))
-w(J["1"], (218, Y))
-for t in (J["2"], C11["2"], C13["2"], U8["1"]):
-    w(t, (t[0], M), (178, M))
-C12 = cap("C12", "100u 25V", 244, Y + 3, lcsc="C445471", fp="Capacitor_SMD:CP_Elec_8x10.5", pol=True)
-w(U8["2"], C12["1"], (266, Y)); pwr("+3.3V", 249, Y)
-J = conn(2, "J14", "3.3V", 262, Y + 8, rt=(-2, -5, ""), vt=(-2, -3, ""))
-w(J["1"], (266, Y))
-for t in (J["2"], C12["2"]):
-    w(t, (t[0], M), (178, M))
-text("GND_IN e' isolata da GND: barriera >= 2 mm sotto U7. Pin 6 (On/Off) aperto = acceso.", 162, 54)
+w(L["2"], (196, Y), C13["1"], C11["1"], R4["1"], (231, Y), U8["3"])
+pwr("+5V", 215, Y); flag(205, Y)
+J = conn(2, "J8", "5V", 227, Y + 8, rt=(-2, 5, ""), vt=(-2, 7, ""))
+w(J["1"], (231, Y))
+C12 = cap("C12", "100u 25V", 250, Y + 3, lcsc="C72477", mpn="RVT1E101M0607", fp="Capacitor_SMD:CP_Elec_6.3x7.7", pol=True)
+w(U8["2"], C12["1"], (266, Y)); pwr("+3.3V", 257, Y)
+K = conn(2, "J14", "3.3V", 262, Y + 8, rt=(-2, 5, ""), vt=(-2, 7, ""))
+w(K["1"], (266, Y))
+w(R4["2"], D0["2"])
+# reset remoto: 5-24 V su J18 accendono l'opto, che porta a massa l'enable dello switching
+text("RESET REMOTO ISOLATO: 5-24 V su J18 = spento", 104, 45, 1.6, True)
+Q = conn(2, "J18", "RESET 5-24V", 108, 49, fp=TB2, rt=(0, 8, ""), vt=(0, 10, ""))
+Ra = res("R36", "1.2k", 122, 49, h=True, fp=R12, lcsc="C17891", rt=(-3, -2, ""), vt=(3, -2, ""))
+Rb = res("R37", "1.2k", 122, 55, h=True, fp=R12, lcsc="C17891", rt=(-3, 2, ""), vt=(3, 2, ""))
+D8 = sym("Device:D", "D8", "1N4148WS", 128, 52, 270, fp="Diode_SMD:D_SOD-323", lcsc="C57759",
+         rt=(-2, -1, "right"), vt=(-2, 1, "right"))
+O = sym("Isolator:PC817", "U12", "EL817S(C)", 141, 53, fp="Package_DIP:SMDIP-4_W9.53mm", lcsc="C183800", mpn="EL817S1(C)(TU)",
+        rt=(0, 5, ""), vt=(0, 7, ""))
+w(Q["1"], Ra["1"]); w(Ra["2"], D8["1"], (O["1"][0], 49), O["1"])
+w(Q["2"], (113, 51), (113, 55), Rb["1"]); w(Rb["2"], D8["2"], O["2"])
+C23 = cap("C23", "10n", 152, 54, lcsc="C57112")
+w(O["4"], C23["1"], (162, 51), R44["2"]); w((162, Y + 8), (166, Y + 8), (166, U["2"][1]), U["2"])
+w(O["3"], (O["3"][0], 57), C23["2"]); pwr("GND", 150, 57)
+for t in (I["2"], J["2"], K["2"], D11["2"], C9["2"], C10["2"], C28["2"], U["4"], C13["2"], C11["2"], D0["1"], U8["1"], C12["2"]):
+    w(t, (t[0], M), (175, M))
+pwr("GND", 175, M); flag(180, M)
 
-# ---- fori: H1-H4 nelle posizioni della v1.1, H5-H6 nuovi e non metallizzati
+# ---- fori: H1 e H2 a massa, H3 e H4 (vicini all'ingresso isolato e al DAC) non metallizzati
 for i in range(4):
-    h = sym("Mechanical:MountingHole_Pad", f"H{i + 1}", "M3", 276 + 8 * i, Y, fp="MountingHole:MountingHole_3.2mm_M3_Pad",
-            rt=(0, -6, ""), vt=(0, -4, ""))
-    pwr("GND", *h["1"])
-for i in range(2):
-    sym("Mechanical:MountingHole", f"H{i + 5}", "M3", 308 + 8 * i, Y, fp="MountingHole:MountingHole_3.2mm_M3",
-        rt=(0, -6, ""), vt=(0, -4, ""))
+    h = sym("Mechanical:MountingHole" + ("_Pad" if i < 2 else ""), f"H{i + 1}", "M3", 276 + 8 * i, Y,
+            fp="MountingHole:MountingHole_3.2mm_M3" + ("_Pad" if i < 2 else ""), rt=(0, -6, ""), vt=(0, -4, ""))
+    if i < 2:
+        pwr("GND", *h["1"])
 
 # ---- DAC
 text("DAC 2.0: due uscite 0-5 V (I2C 0x60)", 110, 158, 2, True)
@@ -456,12 +484,12 @@ D = sym("Analog_DAC:MCP4728", "U10", "MCP4728-E/UN", 146, 178, fp="Package_SO:MS
 w(A["24"], (SCL, A["24"][1]), (SCL, D["2"][1]), D["2"])
 w(A["23"], (SDA, A["23"][1]), (SDA, D["3"][1]), D["3"])
 w(D["4"], (124, D["4"][1]), (124, 194)); pwr("GND", 124, 194)
-R = res("R29", "10k", 131, 190, fp=R06, lcsc="C25804")
+R = res("R29", "10k", 131, 190)
 w(D["5"], (131, D["5"][1]), R["1"])
 w(R["2"], (140, 193)); pwr("+3.3V", 140, 193)
 w(D["1"], (146, 165), (112, 165)); pwr("+3.3V", 138, 165)
 C15 = cap("C15", "10u 25V", 112, 168, fp="Capacitor_SMD:C_0805_2012Metric", lcsc="C15850")
-C14 = cap("C14", "100n 50V", 124, 168, fp=C06, lcsc="C14663")
+C14 = cap("C14", "100n", 124, 168)
 w(C14["2"], C15["2"]); pwr("GND", 118, C14["2"][1]); pwr("GND", *D["10"])
 J17 = conn(3, "J17", "VOUTC VOUTD", 178, 204, mir=True)
 w(D["8"], (166, D["8"][1]), (166, J17["1"][1]), J17["1"])
@@ -474,9 +502,9 @@ def buf(x, y, unit, rf, rg, rs, d, *path):
     p = ("3", "2", "1") if unit == 1 else ("5", "6", "7")
     o = sym("Amplifier_Operational:MCP6002-xSN", "U11", "MCP6002T-I/SN", x, y, unit=unit, lcsc="C7377",
             fp="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", rt=(0, -7, ""), vt=(0, -5, ""))
-    a = res(rf, "15k 0.1%", x, y + 7, h=True, fp=R06, lcsc="C326733", mpn="RT0603BRD0715KL")
-    b = res(rg, "10k 0.1%", x - 8, y + 10, fp=R06, lcsc="C95204", mpn="RT0603BRD0710KL", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
-    s = res(rs, "100R", x + 13, y, h=True, fp=R06, lcsc="C22775")
+    a = res(rf, "15k 0.1%", x, y + 7, h=True, lcsc="C326733", mpn="RT0603BRD0715KL")
+    b = res(rg, "10k 0.1%", x - 8, y + 10, lcsc="C95204", mpn="RT0603BRD0710KL", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
+    s = res(rs, "100R", x + 13, y, h=True)
     z = sym("Device:D_Zener", d, "ESD3Z5V0", x + 19, y + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
     w(o[p[1]], (x - 8, y + 2), (x - 8, y + 7), a["1"])
     w(a["2"], (x + 8, y + 7), (x + 8, y), s["1"]); w(o[p[2]], (x + 8, y))
@@ -495,7 +523,7 @@ q = sym("Amplifier_Operational:MCP6002-xSN", "U11", "MCP6002T-I/SN", 286, 178, u
         fp="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", rt=(1, -1, "left"), vt=(1, 1, "left"))
 fb = sym("Device:FerriteBead", "FB1", "600R@100MHz", 296, 172, 90, fp="Inductor_SMD:L_0603_1608Metric", lcsc="C1002",
          mpn="GZ1608D601TF", **HV)
-C16 = cap("C16", "100n 50V", 272, 175, fp=C06, lcsc="C14663")
+C16 = cap("C16", "100n", 272, 175)
 w(C16["1"], q["8"], fb["1"])
 flag(272, 172)
 w(fb["2"], (304, 172)); pwr("+5V", 304, 172)
@@ -527,16 +555,18 @@ def main():
         '(sym_lib_table (version 7)\n  (lib (name "NanoHam")(type "KiCad")(uri "${KIPRJMOD}/lib/NanoHam.kicad_sym")(options "")(descr ""))\n)\n')
     open(f"{OUT}/fp-lib-table", "w").write(
         '(fp_lib_table (version 7)\n  (lib (name "NanoHam")(type "KiCad")(uri "${KIPRJMOD}/lib/NanoHam.pretty")(options "")(descr ""))\n)\n')
-    tb = ['(footprint "TB_XY302V-3.5-2P" (version 20221018) (generator nanoham_gen) (layer "F.Cu")',
-          '(descr "Morsetto 2 poli passo 3,5 mm XY302V-3.5-2P (LCSC C784940), misure dai Gerber NanoHam v1.1") (attr through_hole)',
-          '(fp_text reference "REF**" (at 1.75 -5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
-          '(fp_text value "TB_XY302V-3.5-2P" (at 1.75 4.6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))']
-    for layer, m, lw in (("F.SilkS", 0.12, 0.15), ("F.Fab", 0, 0.1), ("F.CrtYd", 0.3, 0.05)):
-        tb.append(f'(fp_rect (start {-1.75 - m} {-4 - m}) (end {5.25 + m} {3.4 + m}) (stroke (width {lw}) (type solid)) (fill none) (layer "{layer}"))')
-    tb.append('(fp_line (start -1.87 2.5) (end 5.37 2.5) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))')
-    tb.append('(pad "1" thru_hole rect (at 0 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask"))')
-    tb.append('(pad "2" thru_hole circle (at 3.5 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask")))')
-    open(f"{OUT}/lib/NanoHam.pretty/TB_XY302V-3.5-2P.kicad_mod", "w").write("\n  ".join(tb) + "\n")
+    for n, code in ((2, "C784940"), (3, "C784941")):                       # i corpi si agganciano fra loro a coda di rondine
+        name, e = f"TB_XY302V-3.5-{n}P", 3.5 * n - 1.75
+        tb = [f'(footprint "{name}" (version 20221018) (generator nanoham_gen) (layer "F.Cu")',
+              f'(descr "Morsetto {n} poli passo 3,5 mm XY302V-3.5-{n}P (LCSC {code}), misure dai Gerber NanoHam v1.1 e da EasyEDA") (attr through_hole)',
+              '(fp_text reference "REF**" (at 1.75 -5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
+              f'(fp_text value "{name}" (at 1.75 4.6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))']
+        for layer, mx, my, lw in (("F.SilkS", 0, 0.12, 0.15), ("F.Fab", 0, 0, 0.1), ("F.CrtYd", -0.01, 0.25, 0.05)):
+            tb.append(f'(fp_rect (start {-1.75 - mx:g} {-4 - my:g}) (end {e + mx:g} {3.4 + my:g}) (stroke (width {lw}) (type solid)) (fill none) (layer "{layer}"))')
+        tb.append(f'(fp_line (start -1.75 2.5) (end {e:g} 2.5) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))')
+        for i in range(n):
+            tb.append(f'(pad "{i + 1}" thru_hole {"circle" if i else "rect"} (at {3.5 * i:g} 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask"))')
+        open(f"{OUT}/lib/NanoHam.pretty/{name}.kicad_mod", "w").write("\n  ".join(tb) + ")\n")
     tb = ['(footprint "Portafusibile_5x20_BLX-A" (version 20221018) (generator nanoham_gen) (layer "F.Cu")',
           '(descr "Portafusibile 5x20 mm con coperchio, Xucheng BLX-A XC-7 (LCSC C3131), misure dalla libreria EasyEDA") (attr through_hole)',
           '(fp_text reference "REF**" (at 11 -6) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
@@ -546,11 +576,12 @@ def main():
     for i in range(2):
         tb.append(f'(pad "{i + 1}" thru_hole oval (at {22 * i} 0) (size 2.4 3.4) (drill oval 1 2) (layers "*.Cu" "*.Mask"))')
     open(f"{OUT}/lib/NanoHam.pretty/Portafusibile_5x20_BLX-A.kicad_mod", "w").write("\n  ".join(tb) + ")\n")
-    t = open("/usr/share/kicad/footprints/Converter_DCDC.pretty/Converter_DCDC_TRACO_TEN20-xxxx_THT.kicad_mod").read()
-    t = t.replace("Converter_DCDC_TRACO_TEN20-xxxx_THT", "TRACO_TEN15-24xxWI_THT")
-    i = t.index('(pad "4"')
-    t = t[:i] + t[i + len(block(t, i)):]
-    open(f"{OUT}/lib/NanoHam.pretty/TRACO_TEN15-24xxWI_THT.kicad_mod", "w").write(t)
+    # Nano su due zoccoli da 15 poli: l'ingombro riguarda solo le due file, sotto c'e' posto per componenti bassi
+    t = open("/usr/share/kicad/footprints/Module.pretty/Arduino_Nano.kicad_mod").read().replace('"Arduino_Nano"', '"Arduino_Nano_zoccoli"')
+    t = "\n".join(q for q in t.splitlines() if "F.CrtYd" not in q).rstrip()[:-1]
+    for x in (0, 15.24):
+        t += f'  (fp_rect (start {x - 1.8:g} -1.8) (end {x + 1.8:g} 37.36) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))\n'
+    open(f"{OUT}/lib/NanoHam.pretty/Arduino_Nano_zoccoli.kicad_mod", "w").write(t + ")\n")
 
 
 if __name__ == "__main__":

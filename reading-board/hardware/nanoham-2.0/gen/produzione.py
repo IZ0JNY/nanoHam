@@ -12,11 +12,13 @@ import pcbnew
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = f"{HERE}/NanoHam-2.0.kicad_pcb"
 OUT = f"{HERE}/produzione"
-A_MANO = {"U7", "A1"}                      # TRACO e zoccoli del Nano (2 strip da 15 poli, C25503121): si saldano a mano
+A_MANO = {"A1"}                            # zoccoli del Nano (2 strip da 15 poli, C25503121): si saldano a mano
+# Rotazione da aggiungere a quella di KiCad: confronto piazzola per piazzola con i footprint della libreria JLCPCB/EasyEDA
+ROTAZIONI = {"SOIC-8_3.9x4.9mm_P1.27mm": 270, "TSOT-23-6": 270, "SOT-223-3_TabPin2": 180, "PinHeader_": 270, "PinSocket_": 270}
 os.makedirs(OUT, exist_ok=True)
 
 with tempfile.TemporaryDirectory() as t:
-    layers = "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
+    layers = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
     subprocess.run(["kicad-cli", "pcb", "export", "gerbers", "--subtract-soldermask", "-l", layers, "-o", t + "/", PCB], check=True)
     subprocess.run(["kicad-cli", "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th", "-o", t + "/", PCB], check=True)
     shutil.make_archive(f"{OUT}/NanoHam-2.0-gerber", "zip", t)
@@ -25,14 +27,16 @@ board = pcbnew.LoadBoard(PCB)
 rows, groups = [], defaultdict(list)
 for fp in board.GetFootprints():
     ref = fp.GetReference()
-    if ref in A_MANO or ref[0] == "H":
+    if ref in A_MANO or ref[0] == "H" or not fp.GetPadCount():        # fori e loghi
         continue
     pads = [p.GetPosition() for p in fp.Pads()]
     cx = (min(p.x for p in pads) + max(p.x for p in pads)) / 2e6
     cy = (min(p.y for p in pads) + max(p.y for p in pads)) / 2e6
-    rows.append([ref, f"{cx:.3f}mm", f"{-cy:.3f}mm", "Top", f"{fp.GetOrientationDegrees() % 360:g}"])
+    name = fp.GetFPIDAsString().split(":")[1]
+    rot = fp.GetOrientationDegrees() + next((r for n, r in ROTAZIONI.items() if name.startswith(n)), 0)
+    rows.append([ref, f"{cx:.3f}mm", f"{-cy:.3f}mm", "Top", f"{rot % 360:g}"])
     code = fp.GetProperties().get("LCSC", "")
-    groups[fp.GetValue() if not code else code, fp.GetFPIDAsString().split(":")[1], code].append((ref, fp.GetValue()))
+    groups[fp.GetValue() if not code else code, name, code].append((ref, fp.GetValue()))
 with open(f"{OUT}/NanoHam-2.0-posizioni.csv", "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
