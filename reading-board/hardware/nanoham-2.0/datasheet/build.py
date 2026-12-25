@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.17", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.18", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -222,7 +222,7 @@ def opt_fiber():
     b += line((76, 23), (142, 29)) + line((76, 39), (142, 45)) + line((76, 71), (142, 61), end=True) + line((76, 87), (142, 77), start=True)
     b += line((256, 38), (396, 38), end=True, cls="f") + line((256, 62), (396, 62), start=True, cls="f")
     b += txt(326, 32, t("SC duplex, single mode", "SC duplex, monomodale")) + txt(326, 76, t("TX to RX, crossed", "TX su RX, incrociate"))
-    b += box(396, 16, 80, 72, "TEL0153", (t("at the station", "lato stazione"), "Optional"), "o")
+    b += box(396, 16, 80, 72, "TEL0153", (t("at the PC", "lato PC"), "Optional"), "o")
     b += line((476, 52), (512, 52), start=True, end=True)
     b += box(512, 16, 118, 72, t("USB-serial, 3.3 V", "USB-seriale, 3,3 V"), (t("then PC", "poi PC"),))
     return svg(636, 100, b)
@@ -463,8 +463,8 @@ def pages():
 
     P.append(f"""<h2>{t("Optional modules: optical fiber", "Moduli Optional: fibra ottica")}</h2>
 <h3>{t("Optical fiber link: DFRobot TEL0153, one per side", "Collegamento in fibra ottica: DFRobot TEL0153, uno per lato")}</h3>
-<p>{t("A transceiver that turns a serial port into light and back. On NanoHam it carries measurements and commands between the board and the PC over a long distance, free from radio interference. It connects to the UART header and to POWER 3V3; a second module sits at the station.",
- "Un ricetrasmettitore che trasforma una porta seriale in luce e viceversa. Sulla NanoHam porta misure e comandi fra la scheda e il PC a grande distanza, senza disturbi radio. Si collega al pettine UART e a POWER 3V3; un secondo modulo sta in stazione.")}</p>
+<p>{t("A transceiver that turns a serial port into light and back. On NanoHam it carries measurements and commands between the board and the PC over a long distance, free from electrical interference. It connects to the UART header and to POWER 3V3; a second module sits at the PC.",
+ "Un ricetrasmettitore che trasforma una porta seriale in luce e viceversa. Sulla NanoHam porta misure e comandi fra la scheda e il PC a grande distanza, senza disturbi elettrici. Si collega al pettine UART e a POWER 3V3; un secondo modulo sta dal lato PC.")}</p>
 <figure>{opt_fiber()}</figure>
 {table([t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")], [
  [t("Fiber", "Fibra"), t("Single mode, 1310 nm, SC", "Monomodale, 1310 nm, SC"), t("Duplex patch cord SC/UPC, 9/125 µm (OS2)", "Bretella duplex SC/UPC, 9/125 µm (OS2)")],
