@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.11", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.12", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -354,10 +354,10 @@ def pages():
  ["RESET 5-24V", "J18", head, "+, -", t("Isolated remote reset", "Reset remoto isolato")],
  ["LM35 T1", "U2", head, "5V, GND, OUT", t("Temperature probe 1", "Sonda di temperatura 1")],
  ["LM35 T2", "U3", head, "5V, GND, OUT", t("Temperature probe 2", "Sonda di temperatura 2")],
- ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("I²C expansion", "Espansione I²C")],
- ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("I²C expansion, same bus", "Espansione I²C, stesso bus")],
- ["POWER 5V", "J8", head, "5V, GND", t("5 V output", "Uscita 5 V")],
- ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V output", "Uscita 3,3 V")],
+ ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("For DFR1184 and INA219 modules (Optional)", "Per i moduli DFR1184 e INA219 (Optional)")],
+ ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("Same bus as I2C 1", "Stesso bus di I2C 1")],
+ ["POWER 5V", "J8", head, "5V, GND", t("5 V supply for Optional modules", "Alimentazione 5 V per moduli Optional")],
+ ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V supply for Optional modules", "Alimentazione 3,3 V per moduli Optional")],
  ["UART", "J15", head, "TX, RX", t("For the optical fiber module TEL0153 (Optional). TX is the board output", "Per il modulo in fibra ottica TEL0153 (Optional). TX è l'uscita della scheda")],
  ["DIGI OUT 3.3V", "J5", head, "OUT1, GND / OUT2, GND", t("Logic outputs, 2 × 2 pins", "Uscite logiche, 2 × 2 pin")],
  ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2&nbsp;×&nbsp;4&nbsp;pin")],
