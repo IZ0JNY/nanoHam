@@ -40,6 +40,8 @@ root = gui.tk.Tk(); gui.i18n.LANG = lang
 cfg = settings.load(); cfg["lang"] = lang; cfg["per_row"] = 4
 for c in cfg["board"].channels:
     if c.n in (12, 13): c.enabled = True
+    c.name = {1: "ADC 1", 2: "READ2", 3: "READ3", 4: "READ4", 9: "READ1 (ACS712)"}.get(c.n, c.name)
+    if c.n == 1: c.unit = "V"
 settings.save(cfg)
 app = gui.App(root); root.geometry("1680x1250+0+0")
 def run(s):
@@ -114,9 +116,8 @@ draw = app._draw_graphs
 app._draw_graphs = lambda at: draw(now)
 gmtime = time.gmtime
 app.cfg["graph_min"] = 15; app.graph_min.set("15")
-app.cfg["graphs"] = [{"title": "V Helix", "series": [1], "height": 230}, {"title": "PTT", "series": [7], "height": 230, "type": "step"},
-                     {"title": "°C", "series": [6, 5], "height": 230, "type": "area"}, {"title": "I PA", "series": [9], "height": 230, "type": "bars"}]
-ch[9].name = "I PA"
+app.cfg["graphs"] = [{"title": "ADC 1", "series": [1], "height": 230}, {"title": "PTT", "series": [7], "height": 230, "type": "step"},
+                     {"title": "°C", "series": [6, 5], "height": 230, "type": "area"}, {"title": "READ1 (ACS712)", "series": [9], "height": 230, "type": "bars"}]
 app.nb.select(gui.TAB_GRAPH); run(1.5)
 gui.time.gmtime = lambda t=None: gmtime(None if t is None else t - now + end)   # the evening on the time axis
 app._draw_graphs(now); root.update()

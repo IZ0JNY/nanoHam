@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.2", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.3", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
@@ -208,7 +208,7 @@ def chapters():
 <li>{t("<b>Never put mains voltage</b> on the relay contacts: 30 V DC and 1 A at most.", "<b>Mai la tensione di rete</b> sui contatti dei relè: al massimo 30 V in continua e 1 A.")}</li>
 <li>{t("The supply is not isolated: the minus of VIN, the minus of the READ inputs and GND are the same point. Near high-voltage equipment use an isolated supply for the board, and the fiber.", "L'alimentazione non è isolata: il meno di VIN, il meno dei READ e GND sono lo stesso punto. Vicino ad apparati ad alta tensione usa un alimentatore isolato per la scheda, e la fibra.")}</li>
 <li>{t("Power off before wiring, moving jumpers or connecting modules.", "Togli l'alimentazione prima di cablare, spostare i ponticelli o collegare moduli.")}</li>
-<li>{t("Do not use relays, DAC or alarms as the only protection of an amplifier or of people: if the PC link drops, relays and outputs stay as they are.", "Non usare relè, DAC o allarmi come unica protezione di un amplificatore o delle persone: se cade il collegamento con il PC, relè e uscite restano come sono.")}</li>
+<li>{t("Do not use relays, DAC or alarms as the only protection of equipment or of people: if the PC link drops, relays and outputs stay as they are.", "Non usare relè, DAC o allarmi come unica protezione di apparati o persone: se cade il collegamento con il PC, relè e uscite restano come sono.")}</li>
 </ul></div>
 <h3>{t("What you need", "Cosa serve")}</h3>
 {table([t("Item", "Pezzo"), t("Notes", "Note")], [
@@ -219,8 +219,9 @@ def chapters():
  [t("DC supply, 9-15 V", "Alimentatore in continua, 9-15 V"), t("The board draws up to 1.3 A at 9 V with 2 A on the 5 V line; much less without modules", "La scheda assorbe fino a 1,3 A a 9 V con 2 A sulla linea a 5 V; molto meno senza moduli")],
  [t("PC with Windows 10 or 11, 64 bit", "PC con Windows 10 o 11 a 64 bit"), t("For nanoHam Console 0.7.0 or later", "Per nanoHam Console 0.7.0 o successiva")],
  [t("Multimeter", "Multimetro"), t("For the first power-up and for calibration (for example a Fluke)", "Per la prima accensione e per la calibrazione (per esempio un Fluke)")],
- [t("For the fiber (option)", "Per la fibra (opzione)"), t("Two DFRobot TEL0153 modules, one SC duplex single-mode patch cord, one 3.3 V USB-serial cable", "Due moduli DFRobot TEL0153, una bretella SC duplex monomodale, un cavo USB-seriale a 3,3 V")],
- [t("Other options", "Altre opzioni"), t("LM35 probes, one or two DFR1184 precision ADC modules, INA219, ACS712-30A", "Sonde LM35, uno o due moduli ADC di precisione DFR1184, INA219, ACS712-30A")],
+ [t("For the fiber (Optional)", "Per la fibra (Optional)"), t("Two DFRobot TEL0153 modules, one SC duplex single-mode patch cord, one 3.3 V USB-serial cable", "Due moduli DFRobot TEL0153, una bretella SC duplex monomodale, un cavo USB-seriale a 3,3 V")],
+ [t("Temperature probes", "Sonde di temperatura"), t("One or two LM35", "Una o due LM35")],
+ [t("Optional modules", "Moduli Optional"), t("One or two DFR1184 precision ADC modules, INA219, ACS712-30A", "Uno o due moduli ADC di precisione DFR1184, INA219, ACS712-30A")],
 ], (36, 64))}"""]))
 
     C.append((t("Parts of the board", "Le parti della scheda"), [f"""
@@ -230,11 +231,11 @@ def chapters():
  ["2", "F1 FUSE", t("fuse", "fusibile"), "11", "DIGI OUT 3.3V", t("OUT1, OUT2, 3.3 V logic", "OUT1, OUT2, logica 3,3 V")],
  ["3", "READ1 … READ4", t("voltage inputs", "ingressi di tensione"), "12", "RL1, RL2", t("relay contacts", "contatti dei relè")],
  ["4", "LM35 T1, T2", t("temperature probes", "sonde di temperatura"), "13", "DAC 0-5V", t("analog outputs A and B", "uscite analogiche A e B")],
- ["5", "TEST ADC", t("test points, do not feed", "punti di prova, non alimentare"), "14", "RESET 5-24V", t("isolated remote switch-off", "spegnimento remoto isolato")],
+ ["5", "TEST ADC", t("test points, do not feed", "test point, non alimentare"), "14", "RESET 5-24V", t("isolated remote switch-off", "spegnimento remoto isolato")],
  ["6", "Nano ESP32", t("processor, USB at the edge", "processore, USB verso il bordo"), "15", "JP1, JP2", t("jumpers for IN1 and IN2", "ponticelli di IN1 e IN2")],
  ["7", "IN1, IN2", t("contacts or 3.3 V signals", "contatti o segnali a 3,3 V"), "16", "LED", t("state of inputs, outputs, relays", "stato di ingressi, uscite, relè")],
  ["8", "I2C 1, I2C 2", t("precision ADC, INA219", "ADC di precisione, INA219"), "17", "5V ON", t("LED: 5 V present", "LED: 5 V presenti")],
- ["9", "POWER 5V, 3V3", t("supply for modules", "alimentazione per moduli"), "", "", ""],
+ ["9", "POWER 5V, 3V3", t("supply for Optional modules", "alimentazione per moduli Optional"), "", "", ""],
 ], (5, 17, 29, 5, 17, 27), "dense")}"""]))
 
     C.append((t("Assembly", "Montaggio"), [f"""
@@ -269,7 +270,7 @@ def chapters():
  ["READ3", "0-15 V", "CH3", n("0.15 V"), "570 kΩ"], ["READ4", "0-15 V", "CH4", n("0.15 V"), "570 kΩ"]], (16, 16, 16, 26, 26))}
 <p class="small">{t("Positive DC voltages only. All the minus terminals are joined together and to the board ground. READ1 starts as the input of an ACS712-30A current sensor; to read a voltage choose it in Controls (chapter 9).",
  "Solo tensioni continue positive. Tutti i morsetti meno sono uniti fra loro e alla massa della scheda. READ1 parte come ingresso di un sensore di corrente ACS712-30A; per leggere una tensione lo scegli in Controlli (capitolo 9).")}</p>
-<h3>{t("Precision ADC, option: up to two DFR1184 modules, four channels", "ADC di precisione, opzione: fino a due moduli DFR1184, quattro canali")}</h3>
+<h3>{t("Precision ADC (Optional): up to two DFR1184 modules, four channels", "ADC di precisione (Optional): fino a due moduli DFR1184, quattro canali")}</h3>
 <figure>{d_adc()}</figure>
 {ul([
  t("Each module has <b>two inputs</b>, 0-10 V, 15 bit. Module A gives CH1 and CH11, module B gives CH12 and CH13. One module alone works: use address 0x48.", "Ogni modulo ha <b>due ingressi</b> 0-10 V a 15 bit. Il modulo A dà CH1 e CH11, il modulo B dà CH12 e CH13. Ne basta anche uno solo: usa l'indirizzo 0x48."),
@@ -279,15 +280,16 @@ def chapters():
 ])}""", f"""
 <h3 class="first">{t("Temperature: two LM35 probes", "Temperatura: due sonde LM35")}</h3>
 <figure>{d_lm35()}</figure>
+<p>{t("On NanoHam the LM35 reads from 2 to 150 °C, the LM35C up to 110 °C and the LM35D up to 100 °C. The converter of the Nano can add an error of ±5 °C.", "Sulla NanoHam l'LM35 legge da 2 a 150 °C, l'LM35C fino a 110 °C e l'LM35D fino a 100 °C. Il convertitore del Nano può aggiungere un errore di ±5 °C.")}</p>
 {warn(t("The order on the board is 5V, GND, OUT. The LM35 in the TO-92 package has OUT in the middle: wire it by name, do not plug it in directly.", "L'ordine sulla scheda è 5V, GND, OUT. L'LM35 in contenitore TO-92 ha OUT al centro: collegalo seguendo i nomi, non infilarlo direttamente."))}
-<h3>{t("Current: INA219 and ACS712, options", "Corrente: INA219 e ACS712, opzioni")}</h3>
+<h3>{t("Current: INA219 and ACS712 (Optional)", "Corrente: INA219 e ACS712 (Optional)")}</h3>
 {table([t("Module", "Modulo"), t("Wiring", "Collegamento"), t("Channel", "Canale")], [
  ["INA219", t("VCC to 3V3, GND to GND, SCL to SCL, SDA to SDA on I2C 1 or I2C 2. Address 0x40, up to 3.2 A with a 0.1 Ω shunt", "VCC a 3V3, GND a GND, SCL a SCL, SDA a SDA su I2C 1 o I2C 2. Indirizzo 0x40, fino a 3,2 A con shunt da 0,1 Ω"), t("CH10 current, CH14 voltage", "CH10 corrente, CH14 tensione")],
- ["ACS712-30A", t("VCC to POWER 5V, GND to GND, OUT to READ1 +", "VCC a POWER 5V, GND a GND, OUT a READ1 +"), t("CH9 current", "CH9 corrente")]], (17, 58, 25))}
+ ["ACS712-30A", t("VCC to POWER 5V, GND to GND, OUT to READ1 +. Range ±30 A", "VCC a POWER 5V, GND a GND, OUT a READ1 +. Campo ±30 A"), t("CH9 current", "CH9 corrente")]], (17, 58, 25))}
 <h3>{t("Digital inputs IN1 and IN2", "Ingressi digitali IN1 e IN2")}</h3>
 <figure>{d_inputs()}</figure>
 {table([t("Jumper", "Ponticello"), t("Between IN and GND", "Fra IN e GND"), t("LED", "LED"), t("In Controls choose", "In Controlli scegli")], [
- [t("Fitted", "Inserito"), t("Dry contact, no polarity", "Contatto pulito, senza polarità"), t("on with the contact closed", "acceso a contatto chiuso"), t("contact closed (jumper fitted)", "contatto chiuso (ponticello inserito)")],
+ [t("Fitted", "Inserito"), t("Dry contact, no polarity, 1.8 mA", "Contatto pulito, senza polarità, 1,8 mA"), t("on with the contact closed", "acceso a contatto chiuso"), t("contact closed (jumper fitted)", "contatto chiuso (ponticello inserito)")],
  [t("Removed", "Tolto"), t("Signal 0-3.3 V, <b>3.3 V max</b>", "Segnale 0-3,3 V, <b>max 3,3 V</b>"), t("always off", "sempre spento"), t("voltage present (jumper removed)", "tensione presente (ponticello tolto)")]], (14, 28, 24, 34))}
 <p class="small">{t("Each input has its own jumper and its own choice. The figure shows one mode on IN1 and the other on IN2, but both inputs accept both. Never connect 5 V or 12 V.", "Ogni ingresso ha il suo ponticello e la sua scelta. La figura mostra un modo su IN1 e l'altro su IN2, ma tutti e due gli ingressi accettano entrambi. Mai collegare 5 V o 12 V.")}</p>
 <h3>{t("Relays RL1 and RL2", "Relè RL1 e RL2")}</h3>
@@ -371,19 +373,19 @@ def chapters():
 
     C.append((t("Measurements and channels", "Misure e canali"), [f"""
 {img("measures", 176, t("The Measurements page, with example values.", "La pagina Misure, con valori d'esempio."))}
-{table(["CH", t("Starting name", "Nome iniziale"), t("Comes from", "Arriva da")], [
- ["1", "V Helix", t("precision ADC module A, AIN1. 0-10 V, shown as 0-10 kV", "ADC di precisione, modulo A, AIN1. 0-10 V, mostrati come 0-10 kV")],
- ["2, 3, 4", "V Master, V Slave, V Aux", "READ2, READ3, READ4"],
+{table(["CH", t("Name in the figure", "Nome in figura"), t("Comes from", "Arriva da")], [
+ ["1", "ADC 1", t("precision ADC module A, AIN1, 0-10 V", "ADC di precisione, modulo A, AIN1, 0-10 V")],
+ ["2, 3, 4", "READ2, READ3, READ4", "READ2, READ3, READ4"],
  ["5, 6", "T box, T heatsink", "LM35 T1, LM35 T2"],
  ["7, 8", "PTT (In 1), In 2", "IN1, IN2"],
- ["9", "I A0 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
+ ["9", "READ1 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
  ["10, 14", "I INA219, V INA219", t("INA219 module: current and voltage", "modulo INA219: corrente e tensione")],
  ["11", "ADC A · AIN2", t("precision ADC module A, AIN2", "ADC di precisione, modulo A, AIN2")],
  ["12, 13", "ADC B · AIN1, AIN2", t("precision ADC module B. Off at the start: tick Active", "ADC di precisione, modulo B. All'inizio spenti: spunta Attivo")],
  ["25, 26", "DAC A, DAC B", t("voltage set on the output, not measured", "tensione impostata sull'uscita, non misurata")],
 ], (11, 30, 59), "dense")}
-<p>{t("The names are only a starting point. In <b>Settings</b>, table <b>Channels</b>, you change name, unit, full scale, decimals and alarm thresholds, then press <b>Save</b>. Shown value = received value × <b>Ratio</b> + <b>Offset</b>. Example: with an external 1:10 divider in front of READ2, set Ratio 10. To see CH1 in volts, write V as its unit.",
- "I nomi sono solo una partenza. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10. Per vedere CH1 in volt, scrivi V come unità.")}</p>
+<p>{t("The names in the figures are examples: the Console starts with others. In <b>Settings</b>, table <b>Channels</b>, you change name, unit, full scale, decimals and alarm thresholds, then press <b>Save</b>. Shown value = received value × <b>Ratio</b> + <b>Offset</b>. Example: with an external 1:10 divider in front of READ2, set Ratio 10. CH1 starts in kV: to see it in volts, write V as its unit.",
+ "I nomi nelle figure sono esempi: la Console parte con altri. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10. CH1 parte in kV: per vederlo in volt scrivi V come unità.")}</p>
 <p>{t("Remove the tick on <b>Active</b> for what you have not connected. Otherwise the channels of missing modules go into the NO DATA alarm, and a READ input or an LM35 left open shows a meaningless value.",
  "Togli la spunta <b>Attivo</b> a quello che non hai collegato. Se no i canali dei moduli assenti vanno in allarme NO DATA, e un READ o un LM35 lasciato aperto mostra un valore senza senso.")}</p>
 <p>{t("Alarms, charts, CSV log and analysis are in chapter 11.", "Allarmi, grafici, log CSV e analisi sono nel capitolo 11.")}</p>"""]))
@@ -399,7 +401,7 @@ def chapters():
 {img("dac", 178)}
 {table([t("Mode", "Modo"), t("What the output does", "Cosa fa l'uscita")], [
  [t("Manual", "Manuale"), t("stays at the voltage you set, 0 to 5 V", "resta alla tensione che imposti, da 0 a 5 V")],
- [t("Proportional", "Proporzionale"), t("follows a channel. Figure, DAC A: from 0 to 10 kV on CH1 it goes from 0 to 5 V, and stops at the two ends", "segue un canale. In figura, DAC A: da 0 a 10 kV su CH1 va da 0 a 5 V, e si ferma ai due estremi")],
+ [t("Proportional", "Proporzionale"), t("follows a channel. Figure, DAC A: from 0 to 10 V on CH1 it goes from 0 to 5 V, and stops at the two ends", "segue un canale. In figura, DAC A: da 0 a 10 V su CH1 va da 0 a 5 V, e si ferma ai due estremi")],
  [t("Threshold", "Soglia"), t("has two values. Figure, DAC B: 5 V when CH6 goes above 42 °C, back to 0 V when it comes down to 39 °C (42 minus the hysteresis, 3)", "ha due valori. In figura, DAC B: 5 V quando CH6 supera 42 °C, di nuovo 0 V quando scende a 39 °C (42 meno l'isteresi, 3)")],
 ], (18, 82))}
 <p>{t("Press <b>Apply</b> to send the setting. <b>Set to 0 V</b> goes back to manual at 0 V.", "Premi <b>Applica</b> per mandare l'impostazione. <b>Metti a 0 V</b> torna in manuale a 0 V.")}</p>""", f"""
