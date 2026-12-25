@@ -3,7 +3,7 @@
 
 Uso: /usr/bin/python3 -I gen/logo.py logo.png lib/NanoHam.pretty
 - Logo_DC-Lab_retro: logo intero, largo 36,4 mm: le linee piu' sottili vengono 0,15 mm, il minimo di JLCPCB.
-- Simbolo_DC-Lab_fronte: solo il cerchio, 8 mm; qui le linee sottili sono ingrossate fino a 0,16 mm, il disegno non cambia.
+- Simbolo_DC-Lab_fronte: solo il cerchio, 9 mm; qui le linee sottili sono ingrossate fino a 0,16 mm, il disegno non cambia.
 """
 import sys
 
@@ -98,4 +98,4 @@ def footprint(name, m, width, layer, mirror, descr):
 footprint("Logo_DC-Lab_retro", img, 36.4, "B.SilkS", True, "Logo DC-Lab per il lato saldature")
 c = img[:, :970]                                               # solo il cerchio
 thick = disk(disk(c, 8, False), 8, True)
-footprint("Simbolo_DC-Lab_fronte", thick | disk(c & ~thick, 3, True), 8.0, "F.SilkS", False, "Simbolo DC-Lab per il lato componenti, linee sottili ingrossate")
+footprint("Simbolo_DC-Lab_fronte", thick | disk(c & ~thick, 3, True), 9.0, "F.SilkS", False, "Simbolo DC-Lab per il lato componenti, linee sottili ingrossate")

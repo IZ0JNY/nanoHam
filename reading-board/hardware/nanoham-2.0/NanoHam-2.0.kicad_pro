@@ -270,6 +270,23 @@
         "via_diameter": 0.8,
         "via_drill": 0.4,
         "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.5,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Rele",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 1.3,
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "wire_width": 6
       }
     ],
     "meta": {
@@ -304,7 +321,7 @@
       },
       {
         "netclass": "Potenza",
-        "pattern": "Net-(J10-Pin_1)"
+        "pattern": "Net-(J10-Pin_3)"
       },
       {
         "netclass": "Potenza",
@@ -313,6 +330,22 @@
       {
         "netclass": "Potenza",
         "pattern": "Net-(U7-SW)"
+      },
+      {
+        "netclass": "Rele",
+        "pattern": "Net-(D14-A1)"
+      },
+      {
+        "netclass": "Rele",
+        "pattern": "Net-(D14-A2)"
+      },
+      {
+        "netclass": "Rele",
+        "pattern": "Net-(D15-A1)"
+      },
+      {
+        "netclass": "Rele",
+        "pattern": "Net-(D15-A2)"
       }
     ]
   },

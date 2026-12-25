@@ -14,7 +14,8 @@ PCB = f"{HERE}/NanoHam-2.0.kicad_pcb"
 OUT = f"{HERE}/produzione"
 A_MANO = {"A1"}                            # zoccoli del Nano (2 strip da 15 poli, C25503121): si saldano a mano
 # Rotazione da aggiungere a quella di KiCad: confronto piazzola per piazzola con i footprint della libreria JLCPCB/EasyEDA
-ROTAZIONI = {"SOIC-8_3.9x4.9mm_P1.27mm": 270, "TSOT-23-6": 270, "SOT-223-3_TabPin2": 180, "PinHeader_": 270, "PinSocket_": 270}
+ROTAZIONI = {"SOIC-8_3.9x4.9mm_P1.27mm": 270, "TSOT-23-6": 270, "SOT-223-3_TabPin2": 180, "PinHeader_": 270, "PinSocket_": 270,
+             "Relay_DPDT_Omron_G6K-2F-Y": 270, "SOT-23": 180}
 os.makedirs(OUT, exist_ok=True)
 
 with tempfile.TemporaryDirectory() as t:
@@ -46,3 +47,15 @@ with open(f"{OUT}/NanoHam-2.0-BOM.csv", "w", newline="") as f:
     w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
     for (_, fpn, code), refs in sorted(groups.items(), key=lambda g: g[1]):
         w.writerow([refs[0][1], ",".join(sorted(r for r, _ in refs)), fpn, code])
+# Pezzi che JLCPCB non monta: si ordinano a parte su LCSC (i Nano e i fusibili dove si vuole)
+A_PARTE = [("Spina estraibile 5,08 mm 2 poli (KF2EDGK-5.08-2P)", "C440880", 7, "READ1-4, reset, relè 1 e 2"),
+           ("Spina estraibile 5,08 mm 3 poli (KF2EDGK-5.08-3P)", "C440881", 1, "uscite DAC"),
+           ("Spina estraibile 5,08 mm 4 poli (KF2EDGK-5.08-4P)", "C440882", 1, "Vin"),
+           ("Spina estraibile 5,08 mm 5 poli (KF2EDGK-5.08-5P)", "C440883", 1, "ingressi IN1 e IN2"),
+           ("Zoccolo femmina 1x15 passo 2,54 mm", "C25503121", 2, "Arduino Nano ESP32, da saldare a mano"),
+           ("Fusibile 5x20 mm 1,6 A ritardato", "", 1, "F1"),
+           ("Ponticello passo 2,54 mm", "", 2, "JP1 e JP2")]
+with open(f"{OUT}/NanoHam-2.0-da-comprare-a-parte.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["Pezzo", "Codice LCSC", "Quantità per scheda", "Uso"])
+    w.writerows(A_PARTE)

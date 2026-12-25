@@ -1,16 +1,19 @@
-# NanoHam 2.0: progetto KiCad (bozza)
+# NanoHam 2.0: progetto KiCad
 
-![Proposta](docs/proposta-scheda.png)
+![Fronte e retro](docs/scheda-100x80.png)
 
-Scheda 91 × 100 mm, 2 strati. Si apre con KiCad 7 o successivo: `NanoHam-2.0.kicad_pro`.
+Scheda 100 × 80 mm, 4 strati: segnali sul fronte e sul retro, massa e +5 V interi sui due strati interni.
+Si apre con KiCad 7 o successivo: `NanoHam-2.0.kicad_pro`. Schema: `docs/NanoHam-2.0-schema.pdf`.
+Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 
-- **Primi 58 mm = v1.1**: ingressi, Nano, connettori e quattro fori nelle stesse posizioni dei Gerber del 18/11/2026.
-- **Fascia nuova di 42 mm**: ingresso 10-24 V isolato (TRACO TEN 15-2411WI) con portafusibile 5 × 20 mm, reset remoto, morsetto uscite DAC, due fori non metallizzati.
-- Isolamento: 3,4 mm tra il rame dell'ingresso e quello della scheda (regola DRC: almeno 2 mm). Il comando di reset è isolato da tutti e due.
-- Sotto il TRACO passano solo i piani di massa e i tratti che arrivano ai suoi piedini, come chiede il datasheet.
-- Schema disegnato con i fili, senza etichette di rete, come la v1.1.
-- Valori non legati agli ingressi: quelli della BOM v1.1 montata, non quelli dello schema v1.1.
-- Specifica: `reading-board/docs/NANOHAM-2.0.md` (PR #11).
+- **Alimentazione** 9-15 V su J10, fusibile 5 × 20 mm da 1,6 A ritardato, switching AP63205 a 5 V 2 A (non isolato), poi AMS1117 a 3,3 V.
+- **Morsetti estraibili** passo 5,08 mm (Kefa KF2EDGV), verticali e sui bordi. Vin ha 4 poli, DAC 3, ingressi 5, gli altri 2.
+- **Due relè** Omron G6K-2F-Y (D8 e D9): contatto pulito normalmente aperto, 1 A a 30 V, con TVS sul contatto.
+- **Due ingressi digitali** (D6 e D7): contatto pulito con ponticello JP1/JP2 inserito, 3,3 V esterni con ponticello tolto. Chiuso = 1.
+- **Due uscite digitali** (D4 e D5) con LED a bordo.
+- **Due uscite DAC** 0-5 V: con l'alimentazione a 5,0 V l'operazionale arriva a circa 4,95 V.
+- **Sonde LM35** su A6/A7 come nella v1.1 e anche su D2/D3, leggibili con il Wi-Fi acceso (ADC1). Serve il firmware nuovo.
+- Schema disegnato con i fili, senza etichette di rete. Valori comuni con la v1.1 presi dalla BOM montata.
 
 ## Differenza trovata nella v1.1
 
@@ -19,15 +22,15 @@ sensori di temperatura non lavorano. Nella 2.0 sono collegati a GND.
 
 ## Reset remoto
 
-5-24 V su J18 accendono il fotoaccoppiatore U12, che porta l'On/Off del TRACO a massa d'ingresso: la NanoHam resta spenta
-finché c'è tensione e riparte quando si toglie. R36 e R37 (1,2 kΩ ciascuna) limitano la corrente a circa 1,6 mA con 5 V e
-9,5 mA con 24 V; D8 protegge dall'inversione di polarità; C23 evita spegnimenti per disturbi RF. Il comando deve arrivare da un
-apparato con alimentazione propria. Se il Nano è collegato anche via USB resta acceso. Valori calcolati, da provare sul prototipo.
+5-24 V su J18 accendono il fotoaccoppiatore U12, che spegne lo switching: la NanoHam resta spenta finché c'è tensione e
+riparte quando si toglie. R36 e R37 limitano la corrente a circa 1,6 mA con 5 V e 9,5 mA con 24 V; D8 protegge
+dall'inversione. Il comando è isolato dalla scheda (almeno 2,9 mm fra i due lati). Se il Nano è collegato via USB resta acceso.
+Valori calcolati, da provare sul prototipo.
 
 ## Ingressi e filtri (nuovi nella 2.0)
 
 Stessi rapporti dei partitori v1.1, quindi il firmware non cambia; resistenze 10 volte più alte per non caricare la
-sorgente. Al posto dell'LM358 c'è l'MCP6002-I/P (stesso contenitore e stessa piedinatura): il suo ingresso assorbe circa 1 pA,
+sorgente. Al posto dell'LM358 c'è l'MCP6002 (SOIC-8, stessa piedinatura): il suo ingresso assorbe circa 1 pA,
 l'LM358 fino a centinaia di nA. È alimentato a 3,3 V, così l'uscita non può superare il limite del Nano.
 
 | Ingresso | Partitore | Carico sulla sorgente (v1.1) | Tagli dei due poli | 50 Hz | 100 Hz | Assestamento all'1 % |
@@ -40,16 +43,22 @@ Valori calcolati, non misurati. Primo polo: 100 nF sul partitore (C17-C20). Seco
 dell'ADC; il condensatore fornisce la carica del campionamento. Le sonde LM35 hanno solo il secondo polo (C7, C8).
 Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 
-## Prima di ordinare
+## Verificato
 
-- [x] Piedinatura del TRACO confrontata con il disegno del datasheet TEN 15WI (rev. 1 luglio 2026): i cinque piedini coincidono.
-- [x] ERC con KiCad 9.0.9: nessun errore. Restano solo avvisi «simbolo diverso dalla libreria» (librerie KiCad 7 contro 9).
-- [x] DRC con KiCad 9.0.9: nessun collegamento mancante, nessun corto, PCB e schema coincidono. Resta un errore di ingombro
-  tra J7 e J11, che hanno la stessa distanza della v1.1.
-- [x] Gerber, BOM e posizioni in `produzione/` (`gen/produzione.py`). Il TRACO e gli zoccoli del Nano sono esclusi: si saldano a mano.
-- [ ] Portafusibile BLX-A (C3131): impronta presa dalla libreria EasyEDA, da confrontare con il pezzo.
-- [ ] Rotazioni dei componenti da controllare nell'anteprima di JLCPCB.
-- [ ] Conferma della disposizione.
+- ERC e DRC con KiCad 9.0.9: nessun errore elettrico, tutto collegato, PCB e schema coincidono. Restano avvisi di serigrafia e di libreria.
+- Gerber e fori riletti e confrontati con le reti: 90 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
+- Piazzole e rotazioni di ogni pezzo con codice confrontate con la libreria JLCPCB/EasyEDA.
+- Contatti dei relè ad almeno 0,6 mm dalla massa. Il QR code si legge dal Gerber del retro.
+
+## Da controllare prima dell'ordine e sul prototipo
+
+- [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, K1, K2, Q1, Q2 e diodi.
+- [ ] Disponibilità di C13585, C14663, C441356 e C441357; prezzo del 4 strati a queste misure.
+- [ ] Portafusibile C3131 e verso dei morsetti confrontati con i pezzi veri.
+- [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.
+- [ ] Le resistenze di pull-up I2C non sono a bordo, come nella v1.1: servono sul modulo collegato.
+
+`produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte (spine, zoccoli del Nano, fusibile, ponticelli).
 
 ## Rigenerare
 
