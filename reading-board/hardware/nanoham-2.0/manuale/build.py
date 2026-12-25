@@ -17,11 +17,12 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.8", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.9", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
 SKETCH = "https://github.com/IZ0JNY/nanoHam/tree/HEAD/reading-board/ReadingBoardADC"
+INA260 = "https://www.adafruit.com/product/4226"
 LANG = "en"
 
 
@@ -145,6 +146,18 @@ def d_adc():
     return svg(636, 202, b)
 
 
+def d_ina260():
+    b = pins(4, 6, "I2C 1", ("5V", "3V3", "GND", "SCL", "SDA"), 52, (t("or I2C 2", "o I2C 2"),)) + box(216, 6, 130, 88, "INA260", (t("address 0x40", "indirizzo 0x40"),), "o")
+    for k, s in enumerate(("VCC", "GND", "SCL", "SDA")):
+        b += pin(182, 29 + 16 * k, 34, s) + line((82, 35 + 16 * k), (182, 35 + 16 * k))
+    b += pin(346, 17, 34, "VIN+") + line((380, 23), (456, 23)) + pin(346, 71, 34, "VIN-") + line((380, 77), (456, 77))
+    b += pin(456, 17, 22, "+") + box(478, 6, 112, 34, t("DC supply", "Alimentatore DC"), ("max 36 V",)) + pin(590, 17, 22, "-")
+    b += pin(456, 71, 22, "+") + box(478, 60, 112, 34, t("Load", "Carico"), ("max 15 A",)) + pin(590, 71, 22, "-")
+    b += line((612, 77), (626, 77), (626, 23), (612, 23)) + pins(4, 106, "POWER", ("GND",), 52)
+    b += line((82, 119), (632, 119), (632, 17), (612, 17)) + txt(350, 115, t("thin wire, common ground", "filo sottile, massa in comune"))
+    return svg(636, 136, b)
+
+
 def d_lm35():
     b = ""
     for i, ch in enumerate(("CH5", "CH6")):
@@ -249,7 +262,7 @@ def chapters():
  [t("Multimeter", "Multimetro"), t("For the first power-up and for calibration (for example a Fluke)", "Per la prima accensione e per la calibrazione (per esempio un Fluke)")],
  [t("For the fiber (Optional)", "Per la fibra (Optional)"), t("Two DFRobot TEL0153 modules, one SC duplex single-mode patch cord, one 3.3 V USB-serial cable", "Due moduli DFRobot TEL0153, una bretella SC duplex monomodale, un cavo USB-seriale a 3,3 V")],
  [t("Temperature probes", "Sonde di temperatura"), t("One or two LM35", "Una o due LM35")],
- [t("Optional modules", "Moduli Optional"), t("One or two DFR1184 precision ADC modules, INA219, ACS712-30A", "Uno o due moduli ADC di precisione DFR1184, INA219, ACS712-30A")],
+ [t("Optional modules", "Moduli Optional"), t("One or two DFR1184 precision ADC modules; INA260 (recommended), INA219 or ACS712-30A for the current", "Uno o due moduli ADC di precisione DFR1184; INA260 (consigliato), INA219 o ACS712-30A per la corrente")],
 ], (36, 64))}"""]))
 
     C.append((t("Parts of the board", "Le parti della scheda"), [f"""
@@ -262,7 +275,7 @@ def chapters():
  ["5", "TEST ADC", t("test points, do not feed", "test point, non alimentare"), "14", "RESET 5-24V", t("isolated remote switch-off", "spegnimento remoto isolato")],
  ["6", "Nano ESP32", t("processor, USB at the edge", "processore, USB verso il bordo"), "15", "JP1, JP2", t("jumpers for IN1 and IN2", "ponticelli di IN1 e IN2")],
  ["7", "IN1, IN2", t("contacts or 3.3-24 V signals", "contatti o segnali 3,3-24 V"), "16", "LED", t("state of inputs, outputs, relays", "stato di ingressi, uscite, relè")],
- ["8", "I2C 1, I2C 2", t("precision ADC, INA219", "ADC di precisione, INA219"), "17", "5V ON", t("LED: 5 V present", "LED: 5 V presenti")],
+ ["8", "I2C 1, I2C 2", t("precision ADC, INA260", "ADC di precisione, INA260"), "17", "5V ON", t("LED: 5 V present", "LED: 5 V presenti")],
  ["9", "POWER 5V, 3V3", t("supply for Optional modules", "alimentazione per moduli Optional"), "", "", ""],
 ], (5, 17, 29, 5, 17, 27), "dense")}""", f"""
 <h3 class="first">{t("What do I use for…", "Cosa uso per…")}</h3>
@@ -270,7 +283,7 @@ def chapters():
 {table([t("I want to…", "Voglio…"), t("I use", "Uso"), t("For example", "Per esempio")], [
  [t("measure a voltage", "misurare una tensione"), "READ1, READ2, READ3, READ4", t("a battery, the output of a power supply", "una batteria, l'uscita di un alimentatore")],
  [t("measure a voltage with more precision", "misurare una tensione con più precisione"), t("I2C with a DFR1184 (Optional)", "I2C con un DFR1184 (Optional)"), t("a reference, a sensor with a 0-10 V output", "un riferimento, un sensore con uscita 0-10 V")],
- [t("measure a current", "misurare una corrente"), t("I2C with an INA219, or READ1 with an ACS712 (Optional)", "I2C con un INA219, o READ1 con un ACS712 (Optional)"), t("how much a fan or a motor draws", "quanto assorbe una ventola o un motore")],
+ [t("measure a current", "misurare una corrente"), t("I2C with an INA260 (Optional)", "I2C con un INA260 (Optional)"), t("how much a fan or a motor draws", "quanto assorbe una ventola o un motore")],
  [t("measure a temperature", "misurare una temperatura"), "LM35 T1, LM35 T2", t("a case, a heatsink", "un contenitore, un dissipatore")],
  [t("know if something is open, closed or on", "sapere se qualcosa è aperto, chiuso o acceso"), t("IN1, IN2 with jumpers JP1, JP2", "IN1, IN2 con i ponticelli JP1, JP2"), t("a door, a push button, a supply that is on", "una porta, un pulsante, un alimentatore acceso")],
  [t("switch a load on and off", "accendere e spegnere un carico"), "RL1, RL2", t("a fan, a 12 V lamp, a solenoid valve", "una ventola, una lampada a 12 V, un'elettrovalvola")],
@@ -321,7 +334,7 @@ def chapters():
  ["READ3", "0-15 V", "CH3", n("0.15 V"), "570 kΩ"], ["READ4", "0-15 V", "CH4", n("0.15 V"), "570 kΩ"]], (16, 16, 16, 26, 26))}
 {lim("positive DC voltages only, within the range. All the minus terminals are joined together and to the board ground. READ1 starts as the input of an ACS712-30A current sensor: to read a voltage choose it in Controls (chapter 9).", "solo tensioni continue positive, entro il campo. Tutti i morsetti meno sono uniti fra loro e alla massa della scheda. READ1 parte come ingresso di un sensore di corrente ACS712-30A: per leggere una tensione lo scegli in Controlli (capitolo 9).")}""", f"""
 <h3 class="first">{t("Module connectors: I2C 1 and I2C 2", "Connettori per i moduli: I2C 1 e I2C 2")}</h3>
-{use("they add Optional modules that measure: the DFR1184 precision ADC and the INA219. They are the same bus, so either connector works for either module.", "aggiungono i moduli Optional che misurano: l'ADC di precisione DFR1184 e l'INA219. Sono lo stesso bus, quindi ogni modulo va bene su uno qualsiasi dei due.")}
+{use("they add Optional modules that measure: the DFR1184 precision ADC and the INA260 or INA219 current sensor. They are the same bus, so either connector works for either module.", "aggiungono i moduli Optional che misurano: l'ADC di precisione DFR1184 e il sensore di corrente INA260 o INA219. Sono lo stesso bus, quindi ogni modulo va bene su uno qualsiasi dei due.")}
 {lim("SDA and SCL work at 3.3 V: do not connect directly a module that pulls these lines up to 5 V. The firmware reads only the modules listed here; other I²C modules do not appear in the Console.", "SDA e SCL lavorano a 3,3 V: non collegare direttamente un modulo con le resistenze di pull-up verso i 5 V. Il firmware legge solo i moduli indicati qui; altri moduli I²C non compaiono nella Console.")}
 <h3>{t("Precision ADC (Optional): up to two DFR1184 modules, four channels", "ADC di precisione (Optional): fino a due moduli DFR1184, quattro canali")}</h3>
 {use("it measures voltages from 0 to 10 V when the READ inputs are not precise enough. For example a reference voltage, or a sensor with a 0-10 V output.", "misura tensioni da 0 a 10 V quando gli ingressi READ non sono abbastanza precisi. Per esempio una tensione di riferimento, o un sensore con uscita 0-10 V.")}
@@ -330,13 +343,24 @@ def chapters():
  t("Each module has <b>two inputs</b>, 0-10 V, 15 bit. Module A gives CH1 and CH11, module B gives CH12 and CH13. One module alone works: use address 0x48.", "Ogni modulo ha <b>due ingressi</b> 0-10 V a 15 bit. Il modulo A dà CH1 e CH11, il modulo B dà CH12 e CH13. Ne basta anche uno solo: usa l'indirizzo 0x48."),
  t("Supply them from <b>3V3, never from 5V</b>. Pin 5V stays free.", "Alimentali da <b>3V3, mai da 5V</b>. Il pin 5V resta libero."),
  t("On the module set the selector to I²C and the address switches as in the figure, <b>with the power off</b>: it reads them only at power-on.", "Sul modulo metti il selettore su I²C e gli indirizzi come in figura, <b>a scheda spenta</b>: li legge solo all'accensione."),
-])}
-<h3>{t("Current: INA219 and ACS712 (Optional)", "Corrente: INA219 e ACS712 (Optional)")}</h3>
-{use("they measure <b>how many amperes</b> a device draws. The INA219 is for small loads and also gives the voltage: for example a fan or a router. The ACS712-30A is for higher currents: for example a motor or a battery.", "misurano <b>quanti ampere</b> assorbe un apparecchio. L'INA219 è per i carichi piccoli e dà anche la tensione: per esempio una ventola o un router. L'ACS712-30A è per le correnti più alte: per esempio un motore o una batteria.")}
+])}""", f"""
+<h3>{t("Current: INA260 (Optional), the recommended module", "Corrente: INA260 (Optional), il modulo consigliato")}</h3>
+{use(f"it measures <b>how many amperes</b> a device draws, up to 15 A, and also the voltage of its supply. For example a motor, a battery that charges and discharges, a group of 12 V lamps. It is the <a href='{INA260}'>Adafruit INA260</a> module, code 4226: the measuring resistor is already inside.", f"misura <b>quanti ampere</b> assorbe un apparecchio, fino a 15 A, e anche la tensione del suo alimentatore. Per esempio un motore, una batteria che si carica e si scarica, un gruppo di lampade a 12 V. È il modulo <a href='{INA260}'>Adafruit INA260</a>, codice 4226: la resistenza di misura è già dentro.")}
+{d_ina260()}
+{how("four wires to I2C 1 or I2C 2, with <b>VCC on 3V3, never on 5V</b>. The current goes in at VIN+ and out at VIN-, towards the load.", "quattro fili su I2C 1 o I2C 2, con <b>VCC a 3V3, mai a 5V</b>. La corrente entra da VIN+ ed esce da VIN-, verso il carico.")}
+{ul([t("The minus of the load goes straight back to the minus of the supply, <b>not through NanoHam</b>. A thin wire between that minus and a GND of the board is enough.", "Il meno del carico torna direttamente al meno dell'alimentatore, <b>non attraverso la NanoHam</b>. Fra quel meno e un GND della scheda basta un filo sottile."),
+ t("For VIN+, VIN- and the load use wires suited to the current.", "Per VIN+, VIN- e il carico usa fili adatti alla corrente."),
+ t("The terminal block and the pins come with the module: they have to be soldered.", "Il morsetto e i pin sono forniti con il modulo: vanno saldati."),
+ t("NanoHam finds it by itself, without calibration: CH10 is the current, CH14 the voltage. The Console sets their names and full scale, if you have not changed them.", "La NanoHam lo riconosce da sola, senza calibrazione: CH10 è la corrente, CH14 la tensione. La Console ne imposta nome e fondo scala, se non li hai cambiati."),
+ t("With VIN+ and VIN- swapped the current is negative. With a battery the sign tells whether it charges or discharges.", "Con VIN+ e VIN- scambiati la corrente è negativa. Con una batteria il segno dice se si carica o si scarica.")])}
+{lim("15 A continuous, 0-36 V DC. It reads in steps of 1.25 mA and 1.25 mV; current error at room temperature up to 0.15% plus 5 mA (chip datasheet). With a motor or a coil as the load, put a diode across it, cathode to the +.", "15 A continui, 0-36 V in continua. Legge a passi di 1,25 mA e 1,25 mV; errore sulla corrente a temperatura ambiente fino a 0,15% più 5 mA (datasheet del chip). Se il carico è un motore o una bobina, metti un diodo in parallelo, con il catodo verso il +.")}
+{warn(t("The module is not isolated from the board: never use it on high voltage or on the mains.", "Il modulo non è isolato dalla scheda: non usarlo mai su alta tensione o sulla rete elettrica."))}
+<h3>{t("Other current modules: INA219 and ACS712 (Optional)", "Altri moduli di corrente: INA219 e ACS712 (Optional)")}</h3>
+{use("they work too, if you already have them. The INA219 is for small loads, for example a fan or a router. The ACS712-30A goes above 15 A but is much less precise.", "vanno bene anche questi, se li hai già. L'INA219 è per i carichi piccoli, per esempio una ventola o un router. L'ACS712-30A va oltre i 15 A, ma è molto meno preciso.")}
 {table([t("Module", "Modulo"), t("To the board", "Verso la scheda"), t("On the line to measure", "Sulla linea da misurare"), t("Channel", "Canale")], [
  ["INA219", t("VCC to 3V3, GND to GND, SCL to SCL, SDA to SDA. Address 0x40", "VCC a 3V3, GND a GND, SCL a SCL, SDA a SDA. Indirizzo 0x40"), t("VIN+ to the + of the supply, VIN- to the + of the load, common GND. Max 26 V and 3.2 A, with a 0.1 Ω shunt", "VIN+ al + dell'alimentatore, VIN- al + del carico, GND in comune. Max 26 V e 3,2 A, con shunt da 0,1 Ω"), t("CH10 current, CH14 voltage", "CH10 corrente, CH14 tensione")],
  ["ACS712-30A", t("VCC to POWER 5V, GND to GND, OUT to READ1 +", "VCC a POWER 5V, GND a GND, OUT a READ1 +"), t("IP+ from the supply, IP- to the load. Range ±30 A", "IP+ dall'alimentatore, IP- al carico. Campo ±30 A"), t("CH9 current", "CH9 corrente")]], (15, 30, 36, 19), "dense")}
-<p class="small">{t("With the ACS712 fitted, READ1 is taken and cannot measure a voltage.", "Con l'ACS712 montato, READ1 è occupato e non può misurare una tensione.")}</p>""", f"""
+<p class="small">{t("With the ACS712 fitted, READ1 cannot measure a voltage. INA260 and INA219 have the same address: to connect both, solder jumper A0 of the INA260 (0x41). Then only the INA260 is read.", "Con l'ACS712 montato, READ1 non può misurare una tensione. INA260 e INA219 hanno lo stesso indirizzo: per collegarli insieme salda il ponticello A0 dell'INA260 (0x41). In quel caso si legge solo l'INA260.")}</p>""", f"""
 <h3 class="first">{t("Temperature: LM35 T1 and LM35 T2", "Temperatura: LM35 T1 e LM35 T2")}</h3>
 {use("two LM35 probes measure the temperature in two points. For example inside a case and on a heatsink, to raise an alarm or to start a fan when it gets too hot.", "due sonde LM35 misurano la temperatura in due punti. Per esempio dentro un contenitore e su un dissipatore, per avere un allarme o far partire una ventola quando scalda troppo.")}
 <figure>{d_lm35()}</figure>
@@ -477,7 +501,7 @@ def chapters():
  ["5, 6", "T box, T heatsink", "LM35 T1, LM35 T2"],
  ["7, 8", "In 1, In 2", "IN1, IN2"],
  ["9", "I A0 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
- ["10, 14", "I INA219, V INA219", t("INA219 module: current and voltage", "modulo INA219: corrente e tensione")],
+ ["10, 14", "I INA219, V INA219", t("current and voltage. With an INA260 they become I INA260, V INA260", "corrente e tensione. Con un INA260 diventano I INA260, V INA260")],
  ["11", "ADC A · AIN2", t("precision ADC module A, AIN2", "ADC di precisione, modulo A, AIN2")],
  ["12, 13", "ADC B · AIN1, AIN2", t("precision ADC module B. Off at the start: tick Active", "ADC di precisione, modulo B. All'inizio spenti: spunta Attivo")],
  ["25, 26", "DAC A, DAC B", t("voltage set on the output, not measured", "tensione impostata sull'uscita, non misurata")],
@@ -605,6 +629,8 @@ def chapters():
  [t("The DAC (0x60) does not answer", "Il DAC (0x60) non risponde"), t("Disconnect the modules from I2C 1 and I2C 2: a badly wired module blocks the bus. If it goes on, the fault is on the board", "Scollega i moduli da I2C 1 e I2C 2: un modulo cablato male blocca il bus. Se continua, il guasto è sulla scheda")],
  [t("DAC lower than expected", "DAC più basso del previsto"), t("The connected input draws too much: see chapter 5. Above about 4.95 V it cannot go", "L'ingresso collegato assorbe troppo: vedi il capitolo 5. Oltre circa 4,95 V non va")],
  [t("CH1, CH11, CH12 or CH13 without data", "CH1, CH11, CH12 o CH13 senza dati"), t("Module selector on I²C, right address, then switch the power off and on. For CH12 and CH13 tick Active", "Selettore del modulo su I²C, indirizzo giusto, poi togli e ridai l'alimentazione. Per CH12 e CH13 spunta Attivo")],
+ [t("CH10 and CH14 without data", "CH10 e CH14 senza dati"), t("Check VCC on 3V3, GND, SCL and SDA of the INA260 or INA219. The INA260 needs firmware 0.7.0", "Controlla VCC a 3V3, GND, SCL e SDA dell'INA260 o INA219. L'INA260 richiede il firmware 0.7.0")],
+ [t("Negative current on CH10", "Corrente negativa su CH10"), t("Swap VIN+ and VIN-, with the power off", "Scambia VIN+ e VIN-, ad alimentazione spenta")],
  [t("IN1 or IN2 reversed", "IN1 o IN2 al contrario"), t("Jumper and choice in Controls do not match: see chapter 5", "Ponticello e scelta in Controlli non corrispondono: vedi il capitolo 5")],
  [t("Temperature clearly wrong", "Temperatura assurda"), t("Check the order of the LM35 wires: 5V, GND, OUT", "Controlla l'ordine dei fili dell'LM35: 5V, GND, OUT")],
  [t("A READ input is wrong", "Un ingresso READ è sbagliato"), t("Measure the matching TEST ADC pin (A0 = READ1 … A3 = READ4) against GND. That voltage × 1.75 (READ1), × 11 (READ2) or × 5.7 (READ3, READ4) must give the input voltage", "Misura il pin TEST ADC corrispondente (A0 = READ1 … A3 = READ4) rispetto a GND. Quella tensione × 1,75 (READ1), × 11 (READ2) o × 5,7 (READ3, READ4) deve dare la tensione all'ingresso")],
