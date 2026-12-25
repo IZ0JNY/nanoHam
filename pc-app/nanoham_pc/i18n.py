@@ -186,7 +186,7 @@ EN = {
     "Togliere la calibrazione di questo canale e tornare ai valori nominali?":
         "Remove the calibration of this channel and go back to the nominal values?",
     "contatto chiuso (ponticello inserito)": "contact closed (jumper fitted)",
-    "tensione presente, max 3,3 V (ponticello tolto)": "voltage present, max 3.3 V (jumper removed)",
+    "tensione presente, 3,3-24 V (ponticello tolto)": "voltage present, 3.3-24 V (jumper removed)",
     "ingresso basso (0 V)": "input low (0 V)",
     "ingresso alto (3,3 V)": "input high (3.3 V)",
     "corrente, sensore ACS712-30A": "current, ACS712-30A sensor",

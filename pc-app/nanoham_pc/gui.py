@@ -1456,7 +1456,7 @@ class App:
         tk.Frame(self.ctrl, bg=GROUP, height=3).pack(fill="x", pady=(2, 8))
         row = tk.Frame(self.ctrl, bg=BG)
         row.pack(anchor="w")
-        low, high = ((T("contatto chiuso (ponticello inserito)"), T("tensione presente, max 3,3 V (ponticello tolto)"))
+        low, high = ((T("contatto chiuso (ponticello inserito)"), T("tensione presente, 3,3-24 V (ponticello tolto)"))
                      if b.v2 else (T("ingresso basso (0 V)"), T("ingresso alto (3,3 V)")))
         for i in (1, 2):
             c = b.channel(6 + i)
