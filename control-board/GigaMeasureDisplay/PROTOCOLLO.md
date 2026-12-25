@@ -181,7 +181,8 @@ DAC<A|B>,PROP,<ch>,<in0>,<in1>,<out0>,<out1>   proporzionale a un canale CH1-CH2
 DAC<A|B>,THR,<ch>,<soglia>,<isteresi>,<sotto>,<sopra>
 CALGET                                         chiede i coefficienti di calibrazione
 CALRAW,<id>                                    per 10 s manda anche il valore grezzo del canale
-CALSET,<id>,<gain>,<offset>,<aaaammgg>         salva: id = 1..4, 9 (A0 in volt), A, B (DAC)
+CALSET,<id>,<gain>,<offset>,<aaaammgg>         salva: id = 1..4, 9 (A0 in volt), A, B (DAC);
+                                               dal firmware 0.7.1 anche 5, 6 (temperature) e C (CH9 in ampere)
 ```
 
 Esempio: `DACA,MAN,2.500` diventa `DACA,MAN,2.500*6C`. Risposte:
@@ -199,4 +200,5 @@ Esempio: `DACA,MAN,2.500` diventa `DACA,MAN,2.500*6C`. Risposte:
 - Se il canale seguito da un DAC non arriva da 1 s, quell'uscita va a 0 V.
 - Se cade il collegamento col PC, relè, uscite e DAC restano come sono.
 - Verso degli ingressi predefinito: `H` sulla 1.1, `L` sulla 2.0 (contatto pulito, ponticello JP1/JP2 inserito).
-- Ogni tipo di scheda ha la sua calibrazione salvata.
+- Ogni tipo di scheda ha la sua calibrazione salvata. Quella di CH5, CH6 e CH9 in ampere sta in un posto a parte: CH1..CH4 non cambiano.
+- `CALRAW` vuole il numero del canale (9 per `C`), e `#RAW9` in ampere può essere negativo.

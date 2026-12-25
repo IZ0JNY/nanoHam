@@ -194,8 +194,6 @@ EN = {
     "La NanoHam non è collegata: i comandi partono solo con il link attivo.":
         "The NanoHam is not connected: commands are sent only while the link is up.",
     "Punto": "Point",
-    "NanoHam senza calibrazione (V)": "NanoHam, uncalibrated (V)",
-    "Errore dopo la calibrazione (mV)": "Error after calibration (mV)",
     "relè": "relay",
     "Applica": "Apply",
     "Metti a 0 V": "Set to 0 V",
@@ -223,9 +221,30 @@ EN = {
     "Sulla scheda: nessuna risposta": "On the board: no answer",
     "Sulla scheda": "On the board",
     "Calibrazione con il multimetro": "Calibration with a multimeter",
-    "Compensa la tolleranza di partitori e DAC. Per ogni canale servono da 2 a 5 punti letti con il Fluke; la Console calcola guadagno e offset e li salva nella NanoHam.":
-        "Corrects the tolerance of dividers and DAC. Each channel needs 2 to 5 points read with the Fluke; the Console computes gain and offset and saves them in the NanoHam.",
-    "Valore letto sul Fluke (V)": "Fluke reading (V)",
+    "Compensa la tolleranza di partitori, sensori e DAC. Per tensioni e DAC servono da 2 a 5 punti letti con il Fluke, per temperature e corrente ne basta uno. La Console calcola guadagno e offset e li salva nella NanoHam.":
+        "Corrects the tolerance of dividers, sensors and DAC. Voltages and DAC need 2 to 5 points read with the Fluke, temperatures and current just one. The Console computes gain and offset and saves them in the NanoHam.",
+    "Valore letto sul Fluke": "Fluke reading",
+    "NanoHam senza calibrazione": "NanoHam without calibration", "Errore dopo la calibrazione": "Error after calibration",
+    "temperatura, sonda LM35": "temperature, LM35 probe", "corrente, sensore ACS712": "current, ACS712 sensor",
+    "1. Metti la termocoppia del Fluke a contatto con la sonda LM35 e aspetta che siano alla stessa temperatura.":
+        "1. Put the Fluke thermocouple in contact with the LM35 probe and wait until both are at the same temperature.",
+    "2. Quando compare STABILE scrivi i gradi del Fluke e premi Aggiungi punto.":
+        "2. When STEADY appears, type the Fluke temperature and press Add point.",
+    "3. Un punto corregge lo scostamento. Un secondo punto, almeno 10 °C più caldo, corregge anche il guadagno.":
+        "3. One point corrects the offset. A second point, at least 10 °C hotter, also corrects the gain.",
+    "1. Metti il Fluke in serie al sensore, sull'ingresso 10 A. Non superare 10 A.":
+        "1. Put the Fluke in series with the sensor, on its 10 A input. Do not exceed 10 A.",
+    "2. Senza corrente aspetta STABILE, scrivi 0 e premi Aggiungi punto: corregge lo zero.":
+        "2. With no current wait for STEADY, type 0 and press Add point: it corrects the zero.",
+    "3. Ripeti con una corrente di almeno 2 A, meglio vicino a quella che usi: corregge anche il guadagno.":
+        "3. Repeat with at least 2 A, better close to the current you use: it also corrects the gain.",
+    "Il Wi-Fi è acceso: sulla NanoHam 1.1 disturba le sonde LM35. Per calibrarle passa a «Fibra ottica» in Configurazione.":
+        "Wi-Fi is on: on the NanoHam 1.1 it disturbs the LM35 probes. To calibrate them switch to «Optical fiber» in Settings.",
+    "Questo canale ha già Rapporto o Offset in Configurazione, che si aggiungono alla calibrazione: di solito vanno rimessi a 1 e 0.":
+        "This channel already has a Ratio or Offset in Settings, applied on top of the calibration: usually they go back to 1 and 0.",
+    "serve almeno un punto": "at least one point is needed",
+    "i punti sono troppo vicini: usa valori più distanti": "the points are too close: use values further apart",
+    "valori impossibili: controlla i valori scritti": "impossible values: check the values you typed",
     "1. Collega l'alimentatore da banco all'ingresso, con il Fluke in parallelo.":
         "1. Connect the bench supply to the input, with the Fluke in parallel.",
     "2. Imposta una tensione e aspetta STABILE. Tensioni consigliate:":
@@ -248,7 +267,7 @@ EN = {
     "il DAC non risponde": "the DAC does not answer",
     "Guadagno": "Gain",
     "guadagno": "gain",
-    "serve il firmware 0.7.0": "firmware 0.7.0 needed",
+    "serve il firmware": "needs firmware",
     "aspetta…": "wait…",
     "scegli una tensione": "choose a voltage",
     "STABILE": "STEADY",

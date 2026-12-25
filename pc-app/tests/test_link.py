@@ -489,6 +489,30 @@ def test_calibration_fit_and_demo():
         r.stop()
 
 
+def test_sensor_calibration_on_demo():
+    assert link.sensor_fit("5", []) == "serve almeno un punto"
+    assert link.sensor_fit("5", [(27.0, 25.0)]) == (1.0, -2.0)                 # one point: offset only
+    g, o = link.sensor_fit("C", [(5.0, 5.5)], gain=1.2)                         # …and the saved gain stays
+    assert g == 1.2 and abs(g * 5.0 + o - 5.5) < 1e-9
+    g, o = link.sensor_fit("C", [(-0.4, 0.0), (4.6, 5.5)])                      # zero below 0 A counts too
+    assert abs(g - 1.1) < 1e-9 and abs(o - 0.44) < 1e-9
+    assert "vicini" in link.sensor_fit("6", [(25.0, 24.0), (30.0, 29.0)])
+    assert "impossibili" in link.sensor_fit("6", [(25.0, 60.0)])
+    assert link.fw_ok("0.7.1", "0.7.1") and link.fw_ok("0.10.0", "0.7.1") and link.fw_ok("DEMO", "0.7.1")
+    assert not link.fw_ok("0.7.0", "0.7.1")
+    r = _demo()
+    try:
+        for i, ch in (("5", 5), ("C", 9)):
+            r.send(link.with_checksum(f"CALRAW,{ch}"))
+            assert _wait(lambda: r.raw_mean(i, 1.0) is not None, 4)
+            raw = r.raw_mean(i, 1.0)[0]
+            assert r.set_calibration(i, 1.0, 2.0, "20261225")
+            assert _wait(lambda: r.raw(ch) > raw + 1.5)
+        assert r.set_a0("V") and _wait(lambda: abs(r.raw(9) - 2.5) < 0.1)       # volts: the amps calibration stays out
+    finally:
+        r.stop()
+
+
 def test_dac_units_shown_and_board():
     import pytest
     gui = pytest.importorskip("nanoham_pc.gui")

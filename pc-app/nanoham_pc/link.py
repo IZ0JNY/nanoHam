@@ -168,8 +168,34 @@ HW_CODE = {"1.1": "11", "2.0": "20"}       # as in «HW,<11|20>»
 DAC_CH = {"A": 25, "B": 26}                # the voltage set on each DAC output comes back in these channels
 DAC_MAX_V = 5.0
 DAC_MODES = ("MAN", "PROP", "THR")
-CAL_IDS = ("1", "2", "3", "4", "9")        # channels with calibration coefficients (9 = A0, when read in volts)
+CAL_IDS = ("1", "2", "3", "4", "5", "6", "9", "C")   # inputs with calibration coefficients: 9 = CH9 (A0) read in
+                                                     # volts, C = CH9 read in amps
 CAL_FULL_V = {"1": 10.0, "2": 24.0, "3": 15.0, "4": 15.0, "9": 5.0, "A": 4.8, "B": 4.8}   # volts at the terminal
+# Temperatures and current: unit, most the value may move to be «steady», over how many seconds, least distance between
+# two points. One point is enough for these (it moves the offset): firmware 0.7.1.
+CAL_SENSOR = {"5": ("°C", 0.3, 10.0, 10.0), "6": ("°C", 0.3, 10.0, 10.0), "C": ("A", 0.1, 2.0, 2.0)}
+
+
+def cal_ch(cal_id: str) -> int:
+    """Channel of a calibration id; 0 = a DAC output."""
+    return 9 if cal_id == "C" else int(cal_id) if cal_id.isdigit() else 0
+
+
+def cal_unit(cal_id: str) -> str:
+    return CAL_SENSOR[cal_id][0] if cal_id in CAL_SENSOR else "V"
+
+
+def cal_firmware(cal_id: str) -> str:
+    """Oldest firmware that calibrates it."""
+    return "0.7.1" if cal_id in CAL_SENSOR else "0.7.0"
+
+
+def fw_ok(fw: str, need: str) -> bool:
+    """«0.7.1» is at least «0.7.0»; anything that is not a version («DEMO») passes."""
+    try:
+        return [int(x) for x in fw.split(".")] >= [int(x) for x in need.split(".")]
+    except ValueError:
+        return True
 
 
 def dac_channels() -> list[Channel]:
@@ -271,6 +297,21 @@ def cal_check(pts: list[tuple[float, float]], full: float) -> str | None:
     if not 0.1 < g < 10 or abs(o) >= 10:
         return "valori impossibili: controlla le tensioni scritte"
     return None
+
+
+def sensor_fit(cal_id: str, pts: list[tuple[float, float]], gain: float = 1.0) -> tuple[float, float] | str:
+    """(gain, offset) for a temperature or the current, or why the points cannot make one. One point moves only the
+    offset and keeps the gain the board has now; two or more make the line."""
+    if not pts:
+        return "serve almeno un punto"
+    if len(pts) == 1:
+        g, o = gain, pts[0][1] - gain * pts[0][0]
+    else:
+        xs = [x for x, _ in pts]
+        if max(xs) - min(xs) < CAL_SENSOR[cal_id][3]:
+            return "i punti sono troppo vicini: usa valori più distanti"
+        g, o = fit_line(pts)
+    return (g, o) if 0.1 < g < 10 and abs(o) < 10 else "valori impossibili: controlla i valori scritti"
 
 
 def out_command(n: int, on: bool) -> bytes:
@@ -492,17 +533,17 @@ class _DemoSerial:
             self._next = max(self._next + 0.1, time.time() - 0.5)
             t = time.time() - self._t0
             vals = {1: 7.0 + 0.15 * math.sin(t / 7), 2: 12.0 + 0.2 * math.sin(t / 3), 3: 12.0 + 0.1 * math.cos(t / 5),
-                    4: 5.0 + 0.05 * math.sin(t), 5: 31.0 + 2 * math.sin(t / 60), 6: 45.0 + 5 * math.sin(t / 40),
+                    4: 5.0 + 0.05 * math.sin(t), 5: 31.0 + 2 * math.sin(t / 120), 6: 45.0 + 5 * math.sin(t / 300),
                     7: float(int(t / 20) % 2), 8: 0.0, 9: 4.0 + 0.5 * math.sin(t / 9), 10: 1.2 + 0.1 * math.sin(t / 4),
                     11: 2.5 + 0.02 * math.sin(t / 2), 14: 13.8 + 0.05 * math.sin(t / 11),
                     21: self.out[0], 22: self.out[1]}
             if self.a0 == "V":
                 vals[9] = 2.5 + 0.02 * math.sin(t / 9)
             for i in CAL_IDS:                                  # what the ADC reads, then the saved calibration
-                n = int(i)
-                if n != 9 or self.a0 == "V":
-                    if i == self._raw_id and now < self._raw_end:
-                        self._buf.append(f"#RAW{i},{vals[n]:.5f}\n".encode())
+                n = cal_ch(i)
+                if n != 9 or i == ("9" if self.a0 == "V" else "C"):
+                    if str(n) == self._raw_id and now < self._raw_end:
+                        self._buf.append(f"#RAW{n},{vals[n]:.5f}\n".encode())
                     vals[n] = max(0.0, vals[n] * self.cal[i][0] + self.cal[i][1])
             if self.hw == "20":
                 vals |= {23: self.out[2], 24: self.out[3]} | {DAC_CH[k]: self._dac_v(k, vals) for k in "AB"}
@@ -861,6 +902,7 @@ class Reader:
 
     def raw_mean(self, cal_id: str, seconds: float = 2.0) -> tuple[float, float] | None:
         """(mean, max - min) of the raw values of the last seconds; None until they cover that time."""
+        cal_id = str(cal_ch(cal_id))                         # the board marks them with the channel
         now = time.time()
         with self._lock:
             pts = [(t, v) for t, i, v in self.raws if i == cal_id and now - t <= seconds]
