@@ -125,6 +125,11 @@ stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza acc
 - Piedini, indirizzi I2C e fattori di lettura confrontati con il firmware 0.7.0 (PR #15): coincidono.
 - Contatti dei relè ad almeno 0,5 mm dalla massa. Il QR code si legge dal Gerber del retro.
 
+Ultimo giro del 25/12/2026, dieci controlli dopo le tre protezioni: ERC e collegamenti, piedini dai datasheet dei codici esatti, polarità sullo schema,
+simulazioni (più 2100 schede con tolleranze casuali su IN1/IN2), valori e limiti, Gerber contro schema, dimensioni e fori, piazzole di tutti i 137 pezzi
+contro la libreria JLCPCB, polarità e scritte, regole JLCPCB e isolamento. Una correzione: le piazzole di D6, D7 (CESD5V0D3) e D9, D10, D14, D15 (SMF33CA)
+erano corte per questi modelli, ora hanno le misure della libreria JLCPCB. Circuito, codici, posizioni e valori non cambiano.
+
 ## Da controllare prima dell'ordine e sul prototipo
 
 - [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, RL1, RL2, Q1-Q4 e diodi.

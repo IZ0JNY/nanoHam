@@ -382,7 +382,7 @@ for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", 
             rt=(0, -5, ""), vt=(0, -3, ""))
     s = res(rs, "47k", 269, ys, h=True, rt=(0, 2, ""), vt=(0, 4, ""))
     a = res(ra, "100k", 276, ys + 3)
-    z = sym("Device:D_TVS", dz, "SMF33CA", 288, ys + 3, 270, fp="Diode_SMD:D_SOD-123F", lcsc="C523841", mpn="SMF33CA", rt=(2, -1, "left"), vt=(2, 1, "left"))
+    z = sym("Device:D_TVS", dz, "SMF33CA", 288, ys + 3, 270, fp="NanoHam:D_SOD-123FL", lcsc="C523841", mpn="SMF33CA", rt=(2, -1, "left"), vt=(2, 1, "left"))
     w(A[n], (x, A[n][1]), (x, ys), sp["1"])
     w(sp["2"], k["1"], c["3"], s["1"])
     pwr("GND", *c["1"]); pwr("+3.3V", *c["2"])
@@ -408,7 +408,7 @@ for i, (n, X) in enumerate((("11", 172), ("12", 244))):
     k = sym("Relay:G6K-2", f"RL{i + 1}", "G6K-2F-Y 5V", X + 36, y - 10, fp="Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y", lcsc="C47190", mpn="G6K-2F-Y-TR DC5",
             rt=(-4, 8, "left"), vt=(-4, 10, "left"))
     c = sym("Device:D", f"D{12 + i}", "1N4148W", X + 22, y - 10, 270, fp="Diode_SMD:D_SOD-123", lcsc="C81598", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
-    z = sym("Device:D_TVS", f"D{14 + i}", "SMF33CA", X + 52, y - 10, 90, fp="Diode_SMD:D_SOD-123F", lcsc="C523841", mpn="SMF33CA",
+    z = sym("Device:D_TVS", f"D{14 + i}", "SMF33CA", X + 52, y - 10, 90, fp="NanoHam:D_SOD-123FL", lcsc="C523841", mpn="SMF33CA",
             rt=(0, 10, ""), vt=(0, 12, ""))
     t = conn(2, f"J{21 + i}", f"RL{i + 1} 30V 1A", X + 63, y - 11, fp=TB2, mir=True)
     if i == 0:
@@ -559,7 +559,7 @@ def buf(x, y, unit, rf, rg, rs, d, *path):
     a = res(rf, "15k 0.1%", x, y + 7, h=True, lcsc="C326733", mpn="RT0603BRD0715KL")
     b = res(rg, "10k 0.1%", x - 8, y + 10, lcsc="C95204", mpn="RT0603BRD0710KL", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
     s = res(rs, "100R", x + 13, y, h=True)
-    z = sym("Device:D_Zener", d, "CESD5V0D3", x + 19, y + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C22643", mpn="CESD5V0D3")
+    z = sym("Device:D_Zener", d, "CESD5V0D3", x + 19, y + 3, 270, fp="NanoHam:D_SOD-323_larga", lcsc="C22643", mpn="CESD5V0D3")
     w(o[p[1]], (x - 8, y + 2), (x - 8, y + 7), a["1"])
     w(a["2"], (x + 8, y + 7), (x + 8, y), s["1"]); w(o[p[2]], (x + 8, y))
     w(s["2"], z["1"])
@@ -631,6 +631,16 @@ def main():
     for i in range(2):
         tb.append(f'(pad "{i + 1}" thru_hole oval (at {22 * i} 0) (size 2.4 3.4) (drill oval 1 2) (layers "*.Cu" "*.Mask"))')
     open(f"{OUT}/lib/NanoHam.pretty/Portafusibile_5x20_BLX-A.kicad_mod", "w").write("\n  ".join(tb) + ")\n")
+    # SMF33CA (lungo fino a 4,0 mm) e CESD5V0D3: piazzole della libreria JLCPCB, piu' lunghe di quelle di KiCad, cosi' lo stagno si vede oltre il terminale
+    for orig, name, x, w, h in (("D_SOD-123F", "D_SOD-123FL", 1.7, 1.2, 1.4), ("D_SOD-323", "D_SOD-323_larga", 1.17, 1.0, 0.7)):
+        t = open(f"/usr/share/kicad/footprints/Diode_SMD.pretty/{orig}.kicad_mod").read().replace(f'"{orig}"', f'"{name}"')
+        t = re.sub(r"\(pad (\S+) smd roundrect \(at (-?)[\d.]+ 0\) \(size [\d. ]+\)", lambda m: f"(pad {m[1]} smd roundrect (at {m[2]}{x} 0) (size {w} {h})", t)
+        e = x + w / 2 + 0.25                                                 # bordo dell'ingombro oltre le piazzole
+        def largo(m):                                                        # linee verticali e capi di serigrafia e ingombro spostati verso l'esterno
+            v = float(m[2])
+            return f"({m[1]} {(e if v > 0 else -e) if v < 0 or "CrtYd" in m.string else v:g} "
+        t = "\n".join(re.sub(r"\((start|end) (-?[\d.]+) ", largo, q) if "CrtYd" in q or "SilkS" in q and "fp_line" in q else q for q in t.splitlines())
+        open(f"{OUT}/lib/NanoHam.pretty/{name}.kicad_mod", "w").write(t + "\n")
     # Nano su due zoccoli da 15 poli: l'ingombro riguarda solo le due file, sotto c'e' posto per componenti bassi
     t = open("/usr/share/kicad/footprints/Module.pretty/Arduino_Nano.kicad_mod").read().replace('"Arduino_Nano"', '"Arduino_Nano_zoccoli"')
     t = "\n".join(q for q in t.splitlines() if "F.CrtYd" not in q).rstrip()[:-1]
