@@ -1,6 +1,6 @@
 # nanoHam Console
 
-Programma per PC che legge una NanoHam attraverso la fibra ottica, oppure in Wi-Fi, e ne comanda le due uscite.
+Programma per PC che legge una NanoHam 1.1 o 2.0 attraverso la fibra ottica, oppure in Wi-Fi, e ne comanda uscite, relè e DAC.
 La pagina è come la scheda nanoHam di EMELab, ma senza setup e bande: una NanoHam sola, generica,
 dove per ogni canale scegli il numero, il nome della misura, l'unità, il partitore e le soglie.
 
@@ -107,6 +107,10 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   finestra mostra l'allarme e compare una finestra di avviso in primo piano (si spegne in Configurazione con
   «Finestra di allarme»). All'avvio, e dopo «Connetti», gli allarmi restano spenti finché il collegamento non è in LINK da 5 secondi. Le soglie sono «Allarme sotto» / «Allarme sopra» di ogni canale. Le misure degli ADC
   di precisione I2C (DFR1184) hanno l'etichetta «15 bit»; l'etichetta di ogni canale si cambia in Configurazione.
+- **Controlli**: uscite e relè; le due uscite DAC (a mano, proporzionali a un canale, a soglia con isteresi); il verso di
+  IN1/IN2 e il modo di lettura di READ1 (corrente ACS712 o tensione). Relè e DAC compaiono solo con la scheda 2.0.
+- **Calibrazione**: si dà una tensione nota, si scrive il valore del Fluke, da 2 a 5 punti per canale. La Console calcola
+  guadagno e offset, mostra l'errore che resta e li salva nella NanoHam. Vale per CH1-CH4, READ1 in volt e i due DAC.
 - **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Sopra ogni grafico si sceglie il
   tipo con un clic: Linee, Gradini, Punti, Area o Barre (media di 40 intervalli; per gli stati = quota del tempo
   in ON). «⚙ Impostazioni» apre la sua riga in Configurazione, dove si cambiano titolo, altezza e canali
@@ -117,7 +121,7 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   mancanti) e un riassunto scritto: buchi nei dati, derive lente, salti improvvisi, sensori fermi o scollegati,
   quota di TX e numero di trasmissioni dal PTT, temperature in TX e in RX e quanto salgono in ogni TX, allarmi.
   «Esporta riassunto» lo salva in .txt.
-- **Configurazione**: lingua (italiano / inglese), nome della NanoHam, collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
+- **Configurazione**: lingua (italiano / inglese), nome della NanoHam, scheda (1.1 o 2.0), collegamento (fibra o Wi-Fi), porta COM, baud, indirizzo Wi-Fi, il Wi-Fi della NanoHam; per ogni canale
   numero CH, nome, tipo, unità, rapporto del partitore, offset, decimali, fondo scala e soglie, in campi da
   scrivere; nomi e testi delle uscite; i grafici (titolo, altezza e i canali da spuntare); le tessere
   per riga. Tutto si salva in `%APPDATA%\nanoHamConsole\settings.json` e si ricarica all'avvio.
@@ -144,13 +148,24 @@ Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e sca
 | CH7 | PTT (In 1) | ingresso logico GPIO 6 | 0/1 |
 | CH8 | In 2 | ingresso logico GPIO 7 | 0/1 |
 | CH9 | I A0 (ACS712) | ACS712-30A su A0 | ampere |
-| CH10 | I INA219 | INA219 0x40, shunt 0,1 Ω | ampere |
+| CH10 | I INA219 o I INA260 | INA219 0x40 (shunt 0,1 Ω) o INA260 0x40 / 0x41 | ampere |
 | CH11 | ADC A · AIN2 | DFR1184 0x48, AIN2 | 0..10 V |
 | CH12 | ADC B · AIN1 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
 | CH13 | ADC B · AIN2 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
-| CH14 | V INA219 | tensione del bus dell'INA219 | volt |
+| CH14 | V INA219 o V INA260 | tensione misurata dallo stesso modulo | volt |
 | CH21 | (uscita 1) | stato di Out 1, GPIO 4 | 0/1 |
 | CH22 | (uscita 2) | stato di Out 2, GPIO 5 | 0/1 |
+| CH23, CH24 | (relè RL1, RL2) | solo 2.0, D8 e D9 | 0/1 |
+| CH25, CH26 | DAC A, DAC B | solo 2.0, tensione impostata | volt |
+
+Con la 2.0 CH1 parte come «ADC 1» in volt e CH2-CH4 come «READ2», «READ3», «READ4», CH7 come «In 1» con ON e OFF. Cambiando scheda, i nomi seguono solo
+nei canali mai modificati.
+
+La NanoHam riconosce da sola se sul bus c'è un INA219 o un INA260 e la Console adatta nome e fondo scala di CH10 e CH14
+(15 A e 36 V con l'INA260), sempre solo se non li hai modificati.
+
+Sulla 2.0 gli LM35 si leggono su D2/D3 e funzionano anche con il Wi-Fi acceso. Scheda, Controlli e Calibrazione
+richiedono il firmware 0.7.0; con quello vecchio la 1.1 continua a funzionare come prima.
 
 CH12 e CH13 partono spenti: attivali in Configurazione quando monti il secondo DFR1184
 (selettori A1=0 A0=1, a scheda spenta). Un canale che non arriva per 1 s diventa `NO DATA`.

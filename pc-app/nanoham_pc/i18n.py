@@ -167,6 +167,103 @@ EN = {
     "Con «Solo Wi-Fi» la fibra smette di trasmettere e questo programma non riceve più niente finché non scegli Wi-Fi come collegamento. Continuare?":
         "With «Wi-Fi only» the fiber stops transmitting and this program receives nothing until you choose Wi-Fi as the link. Continue?",
     "Invio…": "Sending…", "Salvato nella NanoHam.": "Saved in the NanoHam.", "Non confermato": "Not confirmed",
+    # NanoHam 2.0: board type, controls, calibration
+    "Controlli": "Controls",
+    "Calibrazione": "Calibration",
+    "Soglia": "Threshold",
+    "Manuale": "Manual",
+    "Proporzionale": "Proportional",
+    "Ingresso da": "Input from",
+    "Ingresso a": "Input to",
+    "Uscita da (V)": "Output from (V)",
+    "Uscita a (V)": "Output to (V)",
+    "Isteresi": "Hysteresis",
+    "Uscita sotto (V)": "Output below (V)",
+    "Uscita sopra (V)": "Output above (V)",
+    "ADC di precisione, AIN1": "precision ADC, AIN1",
+    "Cosa calibrare": "What to calibrate",
+    "Salva nella NanoHam": "Save in the NanoHam",
+    "Togliere la calibrazione di questo canale e tornare ai valori nominali?":
+        "Remove the calibration of this channel and go back to the nominal values?",
+    "contatto chiuso (ponticello inserito)": "contact closed (jumper fitted)",
+    "tensione presente, 3,3-24 V (ponticello tolto)": "voltage present, 3.3-24 V (jumper removed)",
+    "ingresso basso (0 V)": "input low (0 V)",
+    "ingresso alto (3,3 V)": "input high (3.3 V)",
+    "corrente, sensore ACS712-30A": "current, ACS712-30A sensor",
+    "tensione, 0-5 V": "voltage, 0-5 V",
+    "La NanoHam non è collegata: i comandi partono solo con il link attivo.":
+        "The NanoHam is not connected: commands are sent only while the link is up.",
+    "Punto": "Point",
+    "NanoHam senza calibrazione (V)": "NanoHam, uncalibrated (V)",
+    "Errore dopo la calibrazione (mV)": "Error after calibration (mV)",
+    "relè": "relay",
+    "Applica": "Apply",
+    "Metti a 0 V": "Set to 0 V",
+    "scegli il canale da seguire": "choose the channel to follow",
+    "la NanoHam non è collegata": "the NanoHam is not connected",
+    "Questa NanoHam ha un firmware vecchio: DAC, relè e verso degli ingressi richiedono la 0.7.0.":
+        "This NanoHam has an old firmware: DAC, relays and input polarity need 0.7.0.",
+    "Aggiungi punto": "Add point",
+    "Togli ultimo": "Remove last",
+    "Togli la calibrazione": "Remove calibration",
+    "aspetta che la lettura sia stabile": "wait until the reading is steady",
+    "valori nominali": "nominal values",
+    "Le misure della NanoHam in fibra ottica o in Wi-Fi: tensioni, correnti, temperature, PTT e altri stati logici, uscite, relè e DAC.":
+        "The NanoHam's measurements over optical fiber or Wi-Fi: voltages, currents, temperatures, PTT and other logic states, outputs, relays and DAC.",
+    "Scheda": "Board",
+    "La 2.0 ha in più due relè, due uscite DAC 0-5 V e le sonde LM35 leggibili anche in Wi-Fi. La scelta si salva anche nella NanoHam; passando alla 1.1 relè e DAC si spengono.":
+        "The 2.0 adds two relays, two 0-5 V DAC outputs and LM35 probes that also work with Wi-Fi on. The choice is saved in the NanoHam too; switching to 1.1 turns relays and DAC off.",
+    "OUT1 = D4, OUT2 = D5; sulla 2.0 anche i relè RL1 = D8 e RL2 = D9. Tutte spente all'accensione della NanoHam, che conferma lo stato di ognuna in CH21 … CH24.":
+        "OUT1 = D4, OUT2 = D5; on the 2.0 also relays RL1 = D8 and RL2 = D9. All off when the NanoHam powers up; it confirms the state of each in CH21 … CH24.",
+    "si manda alla NanoHam appena collegata": "sent to the NanoHam as soon as it connects",
+    "Ingressi": "Inputs",
+    "Si legge come:": "Read as:",
+    "Segue il canale": "Follows",
+    "La NanoHam non ha confermato: riprova.": "The NanoHam did not confirm: try again.",
+    "Sulla scheda: nessuna risposta": "On the board: no answer",
+    "Sulla scheda": "On the board",
+    "Calibrazione con il multimetro": "Calibration with a multimeter",
+    "Compensa la tolleranza di partitori e DAC. Per ogni canale servono da 2 a 5 punti letti con il Fluke; la Console calcola guadagno e offset e li salva nella NanoHam.":
+        "Corrects the tolerance of dividers and DAC. Each channel needs 2 to 5 points read with the Fluke; the Console computes gain and offset and saves them in the NanoHam.",
+    "Valore letto sul Fluke (V)": "Fluke reading (V)",
+    "1. Collega l'alimentatore da banco all'ingresso, con il Fluke in parallelo.":
+        "1. Connect the bench supply to the input, with the Fluke in parallel.",
+    "2. Imposta una tensione e aspetta STABILE. Tensioni consigliate:":
+        "2. Set a voltage and wait for STEADY. Suggested voltages:",
+    "3. Scrivi il valore del Fluke e premi Aggiungi punto. Ripeti con le altre.":
+        "3. Type the Fluke reading and press Add point. Repeat with the others.",
+    "1. Scollega il carico e metti il Fluke sull'uscita.":
+        "1. Disconnect the load and put the Fluke on the output.",
+    "2. Premi una tensione: la NanoHam la mette in uscita e lascia il modo automatico.":
+        "2. Press a voltage: the NanoHam puts it out and leaves the automatic mode.",
+    "scrivi il valore letto sul Fluke": "type the Fluke reading",
+    "NanoHam non collegata": "NanoHam not connected",
+    "in movimento…": "moving…",
+    "Uscite e relè": "Outputs and relays",
+    "firmware senza scelta della scheda: aggiornalo alla 0.7.0":
+        "firmware without board choice: update it to 0.7.0",
+    "Uscite DAC 0-5 V": "DAC outputs 0-5 V",
+    "Attivo quando:": "Active when:",
+    "Il DAC (0x60) non risponde: controlla la scheda.": "The DAC (0x60) does not answer: check the board.",
+    "il DAC non risponde": "the DAC does not answer",
+    "Guadagno": "Gain",
+    "guadagno": "gain",
+    "serve il firmware 0.7.0": "firmware 0.7.0 needed",
+    "aspetta…": "wait…",
+    "scegli una tensione": "choose a voltage",
+    "STABILE": "STEADY",
+    "in uscita": "at the output",
+    "del": "on",
+    "Calibrazione salvata.": "Calibration saved.",
+    "Calibrazione tolta.": "Calibration removed.",
+    "il rapporto di questo canale deve essere positivo": "this channel's ratio must be positive",
+    "le uscite vanno da 0 a 5 V": "outputs go from 0 to 5 V",
+    "i due estremi dell'ingresso sono uguali": "the two input ends are equal",
+    "l'isteresi non può essere negativa": "the hysteresis cannot be negative",
+    "servono almeno due punti": "at least two points are needed",
+    "i punti sono troppo vicini: usa tensioni più distanti":
+        "the points are too close: use voltages further apart",
+    "valori impossibili: controlla le tensioni scritte": "impossible values: check the voltages you typed",
 }
 
 

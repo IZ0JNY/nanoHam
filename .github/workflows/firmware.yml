@@ -1,0 +1,29 @@
+# Compiles the reading board firmware for the boards it runs on (no upload, only a check).
+name: Firmware
+
+on:
+  push:
+    paths:
+      - "reading-board/ReadingBoardADC/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - core: arduino:esp32
+            fqbn: arduino:esp32:nano_nora
+          - core: arduino:renesas_uno
+            fqbn: arduino:renesas_uno:unor4wifi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: arduino-cli core update-index && arduino-cli core install ${{ matrix.core }}
+      - run: arduino-cli compile --fqbn ${{ matrix.fqbn }} reading-board/ReadingBoardADC

@@ -5,7 +5,8 @@ No web server and no Streamlit: the only package needed besides Python is pyseri
 
     python -m nanoham_pc            (or double click «Avvia nanoHam Console.bat»)
 
-Pages: Misure (link state, one tile per channel, the two outputs), Grafici, Configurazione, Log.
+Pages: Misure (link state, one tile per channel, the outputs), Controlli (outputs, relays, DAC, inputs), Grafici,
+Configurazione, Calibrazione (with a reference multimeter), Log, Analisi.
 The core (link.py) has no GUI code: EMELab's nanoHam tab uses the same one."""
 from __future__ import annotations
 
@@ -46,6 +47,13 @@ LINK_TEXT_WIFI = {"LINK": "dati in arrivo dal Wi-Fi",
 WIFI_STATE_TEXT = {"OFF": "spento", "NOSSID": "manca la rete", "CONNECTING": "si sta collegando",
                    "OK": "collegata"}
 MODE_TEXT = {"FIBER": "Solo fibra", "WIFI": "Solo Wi-Fi", "BOTH": "Fibra e Wi-Fi"}
+TAB_MEAS, TAB_CTRL, TAB_GRAPH, TAB_CFG, TAB_CAL, TAB_LOG, TAB_AN = range(7)       # order of the pages
+DAC_MODE_TEXT = {"MAN": "Manuale", "PROP": "Proporzionale", "THR": "Soglia"}
+DAC_FIELDS = {"PROP": ("Ingresso da", "Ingresso a", "Uscita da (V)", "Uscita a (V)"),
+              "THR": ("Soglia", "Isteresi", "Uscita sotto (V)", "Uscita sopra (V)")}
+CAL_WHERE = {"1": "ADC di precisione, AIN1", "2": "READ2 (A1)", "3": "READ3 (A2)", "4": "READ4 (A3)",
+             "9": "READ1 (A0)", "A": "DAC A", "B": "DAC B"}
+A0_AMP_NAME, A0_VOLT_NAME = "I A0 (ACS712)", "READ1 (A0)"
 GRAPH_MIN = [1, 5, 15, 30, 60]
 # chart types that suit time series of measurements (pie charts and the like make no sense here)
 GRAPH_TYPES = [("line", "Linee"), ("step", "Gradini"), ("points", "Punti"), ("area", "Area"), ("bars", "Barre")]
@@ -127,6 +135,36 @@ def set_cell(ch: link.Channel, k: str, text: str) -> str | None:
     if k == "name" and not ch.name:
         ch.name = f"CH{ch.n}"
     return None
+
+
+def dac_to_board(d: link.DacSet, c: link.Channel | None) -> link.DacSet:
+    """From what the user types (units shown for the channel) to the board's units (what the channel sends)."""
+    if d.mode == "MAN" or c is None or c.logic:
+        return d
+    if not c.scale or (c.scale < 0 and d.mode == "THR"):
+        raise ValueError("il rapporto di questo canale deve essere positivo")
+    a, b, lo, hi = d.p
+    b = (b - c.offset) / c.scale if d.mode == "PROP" else b / c.scale
+    return dataclasses.replace(d, p=((a - c.offset) / c.scale, b, lo, hi))
+
+
+def dac_to_shown(d: link.DacSet, c: link.Channel | None) -> link.DacSet:
+    if d.mode == "MAN" or c is None or c.logic:
+        return d
+    a, b, lo, hi = d.p
+    return dataclasses.replace(d, p=(a * c.scale + c.offset, b * c.scale + (c.offset if d.mode == "PROP" else 0), lo, hi))
+
+
+def dac_text(d: link.DacSet, c: link.Channel | None) -> str:
+    """One line that says what a DAC output is doing, in the channel's shown units."""
+    if d.mode == "MAN":
+        return f"{T('Manuale')} · {d.value:.3f} V"
+    a, b, lo, hi = dac_to_shown(d, c).p
+    name = c.name if c else f"CH{d.ch}"
+    u = f" {c.unit}" if c and c.unit and not c.logic else ""
+    if d.mode == "PROP":
+        return f"{T('Proporzionale')} · {name} {a:g} … {b:g}{u} → {lo:g} … {hi:g} V"
+    return f"{T('Soglia')} · {name} > {a:g}{u} → {hi:g} V, ≤ {a - b:g}{u} → {lo:g} V"
 
 
 def default_graphs(b: link.Board) -> list[dict]:
@@ -450,7 +488,7 @@ class App:
         main.pack(side="left", fill="both", expand=True, padx=(28, 20), pady=(18, 10))
         tk.Label(main, bg=BG, fg=MUTED, font=(FONT, 10), anchor="w",
                  text=T("Le misure della NanoHam in fibra ottica o in Wi-Fi: tensioni, correnti, temperature, PTT e "
-                        "altri stati logici, e le due uscite.")).pack(fill="x", pady=(0, 10))
+                        "altri stati logici, uscite, relè e DAC.")).pack(fill="x", pady=(0, 10))
         body = tk.Frame(main, bg=BG)
         self.nb = TabBar(main, body)
         self.nb.pack(fill="x")
@@ -458,15 +496,20 @@ class App:
         self.p_meas = tk.Frame(body, bg=BG)
         self.p_graph = tk.Frame(body, bg=BG)
         self.p_cfg = Scrollable(body)
+        self.p_ctrl = Scrollable(body)
+        self.p_cal = tk.Frame(body, bg=BG)
         self.p_log = tk.Frame(body, bg=BG)
         self.p_an = tk.Frame(body, bg=BG)
-        for p, t, ic, col in ((self.p_meas, "Misure", "●", BAD), (self.p_graph, "Grafici", "∿", GROUP),
-                              (self.p_cfg, "Configurazione", "⚙", MUTED), (self.p_log, "Log", "▤", WARN),
+        for p, t, ic, col in ((self.p_meas, "Misure", "●", BAD), (self.p_ctrl, "Controlli", "◉", OK),
+                              (self.p_graph, "Grafici", "∿", GROUP), (self.p_cfg, "Configurazione", "⚙", MUTED),
+                              (self.p_cal, "Calibrazione", "◎", "#0c8599"), (self.p_log, "Log", "▤", WARN),
                               (self.p_an, "Analisi", "◑", "#7048e8")):
             self.nb.add(p, T(t), ic, col)
         self._build_measures()
+        self._build_controls()
         self._build_graphs()
         self._fill_config()
+        self._build_cal()
         self._build_log()
         self._build_analysis()
         self._update_head()
@@ -525,7 +568,7 @@ class App:
         self.out_box.pack(fill="x", pady=(14, 0))
         self.meas_msg = tk.Label(f, bg=BG, fg=MUTED, font=(FONT, 10))
         self.meas_msg.pack(anchor="w", pady=8)
-        self.tiles, self.out_tiles = {}, {}
+        self.tiles, self.out_tiles = {}, []
 
     def _make_tiles(self):
         """(Re)creates the tiles when the channels or the outputs change."""
@@ -540,27 +583,31 @@ class App:
             self.tiles[c.n] = (t, c)
         for k in range(per_row):
             self.tiles_box.grid_columnconfigure(k, weight=1, uniform="t")
-        outs = [o for o in b.outputs if o.enabled]
-        self.out_tiles = {}
-        if outs:
-            ncol = max(4, per_row // 2)                     # output tiles wider than the measurement ones
-            tk.Label(self.out_box, text=T("Uscite"), font=(FONT, 11, "bold"), bg=BG, fg=TEXT, anchor="w") \
-                .grid(row=0, column=0, sticky="ew", columnspan=ncol)
-            tk.Frame(self.out_box, bg=GROUP, height=3).grid(row=1, column=0, sticky="ew", columnspan=ncol,
-                                                             pady=(2, 8))
-            for i, o in enumerate(outs):
-                box = tk.Frame(self.out_box, bg=BG)
-                box.grid(row=2, column=i, padx=(0, 14), sticky="ew")
-                t = Tile(box, o.name)
-                t.pack(fill="x")
-                bb = tk.Frame(box, bg=BG)
-                bb.pack(fill="x", pady=(6, 0))
-                Btn(bb, o.on_text, lambda n=o.n: self.set_output(n, True)).pack(side="left", expand=True, fill="x")
-                Btn(bb, o.off_text, lambda n=o.n: self.set_output(n, False)).pack(side="left", expand=True, fill="x",
-                                                                                  padx=(6, 0))
-                self.out_tiles[o.n] = (t, o)
-            for k in range(ncol):
-                self.out_box.grid_columnconfigure(k, weight=1, uniform="t")
+        self.out_tiles = []
+        self._output_tiles(self.out_box, max(4, per_row // 2))
+        self._fill_controls()
+
+    def _output_tiles(self, box, ncol: int):
+        """The outputs with their buttons, on Misure and on Controlli: both show the state the board confirms."""
+        outs = self.board.active_outputs
+        if not outs:
+            return
+        tk.Label(box, text=T("Uscite e relè") if self.board.v2 else T("Uscite"), font=(FONT, 11, "bold"), bg=BG,
+                 fg=TEXT, anchor="w").grid(row=0, column=0, sticky="ew", columnspan=ncol)
+        tk.Frame(box, bg=GROUP, height=3).grid(row=1, column=0, sticky="ew", columnspan=ncol, pady=(2, 8))
+        for i, o in enumerate(outs):
+            cell = tk.Frame(box, bg=BG)
+            cell.grid(row=2, column=i, padx=(0, 14), sticky="ew")
+            t = Tile(cell, o.name, T("relè") if o.relay else "")
+            t.pack(fill="x")
+            bb = tk.Frame(cell, bg=BG)
+            bb.pack(fill="x", pady=(6, 0))
+            Btn(bb, o.on_text, lambda n=o.n: self.set_output(n, True)).pack(side="left", expand=True, fill="x")
+            Btn(bb, o.off_text, lambda n=o.n: self.set_output(n, False)).pack(side="left", expand=True, fill="x",
+                                                                              padx=(6, 0))
+            self.out_tiles.append((t, o))
+        for k in range(ncol):
+            box.grid_columnconfigure(k, weight=1, uniform="t")
 
     def set_output(self, n: int, on: bool):
         rd = self.rd()
@@ -590,7 +637,7 @@ class App:
         self.side_state.configure(text=f"● {shown}", fg=color)
         self.group_name.configure(text=b.name)
         sig = (tuple((c.n, c.name, c.enabled, c.tag) for c in b.channels),
-               tuple((o.n, o.name, o.on_text, o.off_text, o.enabled) for o in b.outputs), self.cfg.get("per_row"))
+               tuple((o.n, o.name, o.on_text, o.off_text, o.enabled) for o in b.outputs), self.cfg.get("per_row"), b.hw)
         if sig != self._tiles_sig:
             self._tiles_sig = sig
             self._make_tiles()
@@ -621,16 +668,16 @@ class App:
             self.alarms_on[n] = bool(a)
             if a:
                 alarms.append(f"{c.name}: {a}")
-        for n, (tile, o) in self.out_tiles.items():
+        for tile, o in self.out_tiles:
             s = rd.raw(o.state_ch, now, stale_s=3.0) if rd else None
             if s is None:
                 tile.show(pill="?", lit=False, color=OFF,
-                          note=f"GPIO {3 + o.n} · {T('nessuna conferma')} (CH{o.state_ch})")
+                          note=f"{o.pin} · {T('nessuna conferma')} (CH{o.state_ch})")
             else:
                 lit = s >= 0.5
                 col = (DEMO_COLOR if b.demo else OK) if lit else OFF
                 tile.show(pill=o.on_text if lit else o.off_text, lit=lit, color=col,
-                          note=f"GPIO {3 + o.n} · {T('confermato dalla NanoHam')}")
+                          note=f"{o.pin} · {T('confermato dalla NanoHam')}")
         if new_alarms:
             self.root.bell()
             if self.cfg.get("alarm_popup", True):
@@ -691,7 +738,7 @@ class App:
             tab = self.nb.index("current")
         except tk.TclError:
             return
-        cv = self.g_canvas if tab == 1 else (self.p_cfg.cv if tab == 2 else None)
+        cv = {TAB_GRAPH: self.g_canvas, TAB_CFG: self.p_cfg.cv, TAB_CTRL: self.p_ctrl.cv}.get(tab)
         if cv is not None:
             cv.yview_scroll(-int(e.delta / 120), "units")
 
@@ -757,7 +804,7 @@ class App:
 
     def _goto_graph_cfg(self, i: int):
         """Opens Configurazione at this chart's row and makes it blink."""
-        self.nb.select(2)
+        self.nb.select(TAB_CFG)
         rows = getattr(self, "g_rows", [])
         if not 0 <= i < len(rows):
             return
@@ -903,6 +950,20 @@ class App:
         # the link: one place for fiber / Wi-Fi / both
         lk = tk.Frame(box3, bg=CARD, highlightthickness=1, highlightbackground=LINE)
         lk.pack(anchor="w", fill="x", pady=(14, 0), ipadx=10, ipady=8)
+        tk.Label(lk, text=T("Scheda"), font=(FONT, 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", padx=10)
+        hr = tk.Frame(lk, bg=CARD)
+        hr.pack(anchor="w", padx=10, pady=(6, 2))
+        self.v_hw = tk.StringVar(value=b.hw)
+        for hw in link.HW_TYPES:
+            tk.Radiobutton(hr, text=f"NanoHam {hw}", value=hw, variable=self.v_hw, bg=CARD, activebackground=CARD,
+                           font=(FONT, 11), selectcolor="#fff", highlightthickness=0,
+                           command=lambda: self._pick_hw(self.v_hw.get())).pack(side="left", padx=(0, 22))
+        self.hw_msg = tk.Label(hr, bg=CARD, fg=MUTED, font=(FONT, 9))
+        self.hw_msg.pack(side="left")
+        tk.Label(lk, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=980,
+                 text=T("La 2.0 ha in più due relè, due uscite DAC 0-5 V e le sonde LM35 leggibili anche in Wi-Fi. La scelta "
+                        "si salva anche nella NanoHam; passando alla 1.1 relè e DAC si spengono.")) \
+            .pack(anchor="w", padx=10, pady=(0, 10))
         tk.Label(lk, text=T("Collegamento"), font=(FONT, 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", padx=10)
         rr = tk.Frame(lk, bg=CARD)
         rr.pack(anchor="w", padx=10, pady=(6, 4))
@@ -998,23 +1059,26 @@ class App:
         # outputs
         ttk.Label(f, text=T("Uscite"), style="H.TLabel").grid(row=8, column=0, pady=(18, 2), **pad)
         ttk.Label(f, style="Muted.TLabel", wraplength=980, justify="left",
-                  text=T("OUT1 = GPIO 4, OUT2 = GPIO 5 (HIGH = acceso, spente all'accensione della NanoHam). Il PC "
-                         "manda «OUT<n>,<0|1>» nella fibra; la NanoHam conferma lo stato in CH21 / CH22.")) \
+                  text=T("OUT1 = D4, OUT2 = D5; sulla 2.0 anche i relè RL1 = D8 e RL2 = D9. Tutte spente all'accensione della "
+                         "NanoHam, che conferma lo stato di ognuna in CH21 … CH24.")) \
             .grid(row=9, column=0, **pad)
         of = tk.Frame(f, bg=BG)
         of.grid(row=10, column=0, pady=4, **pad)
-        self.out_vars = []
+        self.out_vars, self.relay_rows = [], []
         for j, h in enumerate(("OUT", "Nome", "Testo acceso", "Testo spento", "Mostra")):
             tk.Label(of, text=T(h), bg=BG, fg=MUTED).grid(row=0, column=j, sticky="w", padx=4)
         for i, o in enumerate(b.outputs):
             vs = (tk.StringVar(value=o.name), tk.StringVar(value=o.on_text), tk.StringVar(value=o.off_text),
                   tk.BooleanVar(value=o.enabled))
-            tk.Label(of, text=f"OUT{o.n}", bg=BG).grid(row=i + 1, column=0, padx=4)
-            ttk.Entry(of, textvariable=vs[0], width=24).grid(row=i + 1, column=1, padx=4, pady=2)
-            ttk.Entry(of, textvariable=vs[1], width=12).grid(row=i + 1, column=2, padx=4)
-            ttk.Entry(of, textvariable=vs[2], width=12).grid(row=i + 1, column=3, padx=4)
-            ttk.Checkbutton(of, variable=vs[3]).grid(row=i + 1, column=4, padx=4)
+            row_w = (tk.Label(of, text=f"RL{o.n - 2}" if o.relay else f"OUT{o.n}", bg=BG),
+                     ttk.Entry(of, textvariable=vs[0], width=24), ttk.Entry(of, textvariable=vs[1], width=12),
+                     ttk.Entry(of, textvariable=vs[2], width=12), ttk.Checkbutton(of, variable=vs[3]))
+            for j, w in enumerate(row_w):
+                w.grid(row=i + 1, column=j, padx=4, pady=2)
             self.out_vars.append((o.n, vs))
+            if o.relay:
+                self.relay_rows.append(row_w)
+        self._show_relay_rows()
         Btn(f, T("Salva uscite"), self._save_outputs, primary=True).grid(row=11, column=0, pady=4, **pad)
 
         # graphs
@@ -1041,7 +1105,7 @@ class App:
             self.cfg["lang"] = code
             self.save()
             self._build()
-            self.nb.select(2)
+            self.nb.select(TAB_CFG)
 
     # ports
     def _refresh_ports(self):
@@ -1087,7 +1151,7 @@ class App:
         self.alarm_arm.reset()
         self.save()
         self.wifi_msg.configure(text=f"{T('Collegamento a')} {port}…", fg=MUTED)
-        self.nb.select(0)
+        self.nb.select(TAB_MEAS)
 
     def _auto_port(self):
         """First start (no port chosen): if the fiber cable is plugged in, use it."""
@@ -1172,7 +1236,7 @@ class App:
 
     def _reset_ch(self):
         if messagebox.askyesno("nanoHam Console", T("Rimettere i canali predefiniti della NanoHam?")):
-            self.chans_edit = link.nanoham_channels()
+            self.chans_edit = link.nanoham_channels(self.board.hw) + (link.dac_channels() if self.board.v2 else [])
             self._fill_channels()
 
     def _save_board(self):
@@ -1203,7 +1267,7 @@ class App:
         self.root.after(3000, lambda: self.save_msg.winfo_exists() and self.save_msg.configure(text=""))
 
     def _save_outputs(self):
-        self.board.outputs = [link.Output(n=n, name=vs[0].get().strip() or f"Out {n}", on_text=vs[1].get() or "ON",
+        self.board.outputs = [link.Output(n=n, name=vs[0].get().strip() or (f"Out {n}" if n < 3 else f"RL{n - 2}"), on_text=vs[1].get() or "ON",
                                           off_text=vs[2].get() or "OFF", enabled=vs[3].get())
                               for n, vs in self.out_vars]
         self.save()
@@ -1284,6 +1348,605 @@ class App:
     def _reset_graphs(self):
         self.graphs_edit = default_graphs(self.board)
         self._fill_graph_editor()
+
+    # ---------------------------------------------------------------- board type (1.1 / 2.0)
+    def _bg(self, work, done):
+        """work() in a thread (it waits for the board's answer), then done(result) in the window."""
+        def run():
+            try:
+                res = work()
+            except Exception:
+                res = False
+            self.root.after(0, done, res)
+        threading.Thread(target=run, daemon=True, name="nanoham-cmd").start()
+
+    def _live(self):
+        """The reader when data are arriving, else None."""
+        rd = self.rd()
+        return rd if rd is not None and rd.status() == "LINK" else None
+
+    def _set_hw(self, hw: str):
+        """The Console for this type of board: channels, outputs, charts and pages follow."""
+        b = self.board
+        follow = self.cfg["graphs"] == default_graphs(b)
+        b.set_hw(hw)
+        if follow:
+            self.cfg["graphs"] = default_graphs(b)
+        self.save()
+        self.v_hw.set(hw)
+        self.chans_edit = [link.Channel(**vars(c)) for c in b.channels]
+        self._fill_channels()
+        self._show_relay_rows()
+        self.graphs_edit = [dict(g, series=list(g["series"])) for g in self.cfg["graphs"]]
+        self._fill_graph_editor()
+        self._fill_cal_list()
+
+    def _pick_hw(self, hw: str):
+        if hw == self.board.hw:
+            return
+        self.board.hw_send = True                            # the board gets it now, or as soon as it answers
+        self._hw_sent_at = 0.0
+        self._set_hw(hw)
+
+    def _show_relay_rows(self):
+        for row in self.relay_rows:
+            for w in row:
+                w.grid() if self.board.v2 else w.grid_remove()
+
+    def _sync_hw(self, now: float):
+        """Same type of board here and in the NanoHam: a choice made here goes to it, otherwise the board's own wins
+        (so a 2.0 is recognised by itself on another PC)."""
+        b, rd = self.board, self._live()
+        h = rd.hw() if rd else None
+        if rd and b.set_ina(rd.ina()):
+            self._set_hw(b.hw)                               # channels and charts shown again with the new names
+        if rd is None:
+            self.hw_msg.configure(text=T("si manda alla NanoHam appena collegata") if b.hw_send else "", fg=MUTED)
+        elif h is None:
+            self.hw_msg.configure(text=T("firmware senza scelta della scheda: aggiornalo alla 0.7.0") if b.v2 else "",
+                                  fg=WARN)
+        elif h["hw"] == b.hw:
+            if b.hw_send:
+                b.hw_send = False
+                self.save()
+            self.hw_msg.configure(text=f"✓ firmware {h['fw']}" + (
+                f" · {T('il DAC non risponde')}" if b.v2 and not h["dac"] else ""),
+                fg=WARN if b.v2 and not h["dac"] else OK)
+        elif b.hw_send or b.demo:
+            if now - getattr(self, "_hw_sent_at", 0.0) > 6.0:
+                self._hw_sent_at = now
+                self._bg(lambda: rd.set_hw(b.hw), lambda ok: None)
+        else:
+            self._set_hw(h["hw"])
+
+    # ---------------------------------------------------------------- Controlli
+    def _build_controls(self):
+        self.ctrl = tk.Frame(self.p_ctrl.inner, bg=BG)
+        self.ctrl.pack(anchor="w", fill="x", padx=2, pady=(4, 20))
+        self.dac_ui, self.in_ui = {}, {}
+
+    def _card(self, master, title: str) -> tk.Frame:
+        f = tk.Frame(master, bg=CARD, highlightthickness=1, highlightbackground="#c9cdd6")
+        tk.Label(f, text=title, font=(FONT, 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", padx=14, pady=(10, 2))
+        return f
+
+    def _radio(self, master, text, value, var, cmd):
+        return tk.Radiobutton(master, text=text, value=value, variable=var, command=cmd, bg=CARD, activebackground=CARD,
+                              font=(FONT, 10), selectcolor="#fff", highlightthickness=0)
+
+    def _fill_controls(self):
+        """Rebuilt with the tiles, when channels, outputs or type of board change."""
+        b = self.board
+        for w in self.ctrl.winfo_children():
+            w.destroy()
+        self.dac_ui, self.in_ui = {}, {}
+        self.ctrl_msg = tk.Label(self.ctrl, bg=BG, fg=MUTED, font=(FONT, 10), anchor="w", justify="left")
+        self.ctrl_msg.pack(fill="x", pady=(0, 8))
+        outs = tk.Frame(self.ctrl, bg=BG)
+        outs.pack(fill="x")
+        self._output_tiles(outs, 4)
+        if b.v2:
+            tk.Label(self.ctrl, text=T("Uscite DAC 0-5 V"), font=(FONT, 11, "bold"), bg=BG, fg=TEXT, anchor="w") \
+                .pack(fill="x", pady=(20, 0))
+            tk.Frame(self.ctrl, bg=GROUP, height=3).pack(fill="x", pady=(2, 8))
+            row = tk.Frame(self.ctrl, bg=BG)
+            row.pack(anchor="w")
+            for k in "AB":
+                self._dac_card(row, k).pack(side="left", padx=(0, 14), anchor="n")
+        tk.Label(self.ctrl, text=T("Ingressi"), font=(FONT, 11, "bold"), bg=BG, fg=TEXT, anchor="w") \
+            .pack(fill="x", pady=(20, 0))
+        tk.Frame(self.ctrl, bg=GROUP, height=3).pack(fill="x", pady=(2, 8))
+        row = tk.Frame(self.ctrl, bg=BG)
+        row.pack(anchor="w")
+        low, high = ((T("contatto chiuso (ponticello inserito)"), T("tensione presente, 3,3-24 V (ponticello tolto)"))
+                     if b.v2 else (T("ingresso basso (0 V)"), T("ingresso alto (3,3 V)")))
+        for i in (1, 2):
+            c = b.channel(6 + i)
+            f = self._card(row, f"IN{i} · {c.name if c else f'CH{6 + i}'}")
+            f.pack(side="left", padx=(0, 14), anchor="n")
+            st = tk.Label(f, bg=CARD, font=(FONT, 16, "bold"))
+            st.pack(anchor="w", padx=14)
+            tk.Label(f, text=T("Attivo quando:"), bg=CARD, fg=MUTED, font=(FONT, 9)).pack(anchor="w", padx=14)
+            v = tk.StringVar()
+            for val, text in (("L", low), ("H", high)):
+                self._radio(f, text, val, v, lambda i=i, v=v: self._set_input(i, v.get())).pack(anchor="w", padx=10)
+            tk.Frame(f, bg=CARD, height=8).pack()
+            self.in_ui[i] = (st, v)
+        f = self._card(row, "READ1 (A0)")
+        f.pack(side="left", padx=(0, 14), anchor="n")
+        self.a0_lbl = tk.Label(f, bg=CARD, font=(FONT, 16, "bold"))
+        self.a0_lbl.pack(anchor="w", padx=14)
+        tk.Label(f, text=T("Si legge come:"), bg=CARD, fg=MUTED, font=(FONT, 9)).pack(anchor="w", padx=14)
+        self.v_a0 = tk.StringVar()
+        for val, text in (("A", T("corrente, sensore ACS712-30A")), ("V", T("tensione, 0-5 V"))):
+            self._radio(f, text, val, self.v_a0, lambda: self._set_a0(self.v_a0.get())).pack(anchor="w", padx=10)
+        tk.Frame(f, bg=CARD, height=8).pack()
+
+    def _dac_card(self, master, k: str) -> tk.Frame:
+        b = self.board
+        c = b.channel(link.DAC_CH[k])
+        name = c.name if c else f"DAC {k}"
+        f = self._card(master, f"DAC {k}" + (f" · {name}" if name != f"DAC {k}" else ""))
+        ui = {"seen": None, "vars": [tk.StringVar() for _ in range(4)], "mode": tk.StringVar(value="MAN"),
+              "val": tk.StringVar(value="0.000"), "src": tk.StringVar()}
+        self.dac_ui[k] = ui
+        top = tk.Frame(f, bg=CARD)
+        top.pack(fill="x", padx=14)
+        ui["big"] = tk.Label(top, text="—", bg=CARD, fg=OFF, font=(FONT, 24, "bold"), width=9, anchor="w")
+        ui["big"].pack(side="left")
+        ui["cv"] = tk.Canvas(top, width=190, height=74, bg=CARD, highlightthickness=0)
+        ui["cv"].pack(side="right")
+        ui["now"] = tk.Label(f, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w", width=68)
+        ui["now"].pack(fill="x", padx=14)
+        rr = tk.Frame(f, bg=CARD)
+        rr.pack(anchor="w", padx=10, pady=(6, 0))
+        for m, text in DAC_MODE_TEXT.items():
+            self._radio(rr, T(text), m, ui["mode"], lambda: self._show_dac_mode(k)).pack(side="left", padx=(0, 14))
+        ui["form"] = tk.Frame(f, bg=CARD, height=96)
+        ui["form"].pack(fill="x", padx=14, pady=(4, 0))
+        ui["form"].pack_propagate(False)
+        man = ui["MAN"] = tk.Frame(ui["form"], bg=CARD)
+        ui["scale"] = tk.Scale(man, from_=0, to=link.DAC_MAX_V, resolution=0.01, orient="horizontal", length=300,
+                               showvalue=False, bg=CARD, troughcolor="#eceef2", highlightthickness=0, bd=0,
+                               activebackground=ACCENT, command=lambda v: ui["val"].set(f"{float(v):.3f}"))
+        ui["scale"].grid(row=0, column=0, padx=(0, 10), pady=(12, 0))
+        ui["scale"].bind("<ButtonRelease-1>", lambda e: self._send_dac(k))
+        e = ttk.Entry(man, textvariable=ui["val"], width=8)
+        e.grid(row=0, column=1, pady=(12, 0))
+        e.bind("<Return>", lambda e: self._send_dac(k))
+        tk.Label(man, text="V", bg=CARD).grid(row=0, column=2, pady=(12, 0))
+        auto = ui["AUTO"] = tk.Frame(ui["form"], bg=CARD)
+        srcs = [x for x in b.channels if x.enabled and x.n <= 20]
+        ui["map"] = {f"CH{x.n} · {x.name}" + (f" ({x.unit})" if x.unit and not x.logic else ""): x.n for x in srcs}
+        tk.Label(auto, text=T("Segue il canale"), bg=CARD, fg=MUTED, font=(FONT, 9)).grid(row=0, column=0, columnspan=2,
+                                                                                       sticky="w")
+        ttk.Combobox(auto, textvariable=ui["src"], values=list(ui["map"]), width=30, state="readonly") \
+            .grid(row=0, column=1, columnspan=3, sticky="w", padx=(30, 0))
+        ui["labels"] = []
+        for j, v in enumerate(ui["vars"]):
+            lb = tk.Label(auto, bg=CARD, fg=MUTED, font=(FONT, 9))
+            lb.grid(row=1, column=j, sticky="w", pady=(6, 0))
+            ui["labels"].append(lb)
+            ttk.Entry(auto, textvariable=v, width=10).grid(row=2, column=j, sticky="w", padx=(0, 12))
+        bb = tk.Frame(f, bg=CARD)
+        bb.pack(anchor="w", padx=14, pady=(6, 12))
+        Btn(bb, T("Applica"), lambda: self._send_dac(k), primary=True).pack(side="left")
+        Btn(bb, T("Metti a 0 V"), lambda: self._send_dac(k, link.DacSet())).pack(side="left", padx=8)
+        ui["msg"] = tk.Label(bb, bg=CARD, fg=OK, font=(FONT, 9))
+        ui["msg"].pack(side="left", padx=4)
+        self._show_dac_mode(k)
+        return f
+
+    def _show_dac_mode(self, k: str):
+        ui = self.dac_ui[k]
+        m = ui["mode"].get()
+        ui["MAN"].pack_forget()
+        ui["AUTO"].pack_forget()
+        ui["MAN" if m == "MAN" else "AUTO"].pack(anchor="w")
+        if m != "MAN":
+            for lb, t in zip(ui["labels"], DAC_FIELDS[m]):
+                lb.configure(text=T(t))
+            if not ui["src"].get() and ui["map"]:
+                ui["src"].set(next(iter(ui["map"])))
+            if ui.get("filled") != m:                        # sensible start: the channel's full scale, half of it
+                ui["filled"] = m
+                c = self.board.channel(ui["map"].get(ui["src"].get(), 1))
+                fs = c.full_scale if c and not c.logic else 1.0
+                for v, x in zip(ui["vars"], (0, fs, 0, 5) if m == "PROP" else (fs / 2, fs * 0.02, 0, 5)):
+                    v.set(f"{x:g}")
+
+    def _dac_form(self, k: str) -> link.DacSet:
+        """The form as a setting for the board; ValueError with the reason when something is wrong."""
+        ui = self.dac_ui[k]
+        m = ui["mode"].get()
+
+        def num(v):
+            try:
+                return float(v.get().replace(",", "."))
+            except ValueError:
+                raise ValueError(f"«{v.get()}» {T('non è un numero')}") from None
+        if m == "MAN":
+            d = link.DacSet("MAN", num(ui["val"]))
+        else:
+            n = ui["map"].get(ui["src"].get())
+            if n is None:
+                raise ValueError(T("scegli il canale da seguire"))
+            d = dac_to_board(link.DacSet(m, 0.0, n, tuple(num(v) for v in ui["vars"])), self.board.channel(n))
+        err = d.error()
+        if err:
+            raise ValueError(T(err))
+        return d
+
+    def _send_dac(self, k: str, d: link.DacSet | None = None):
+        ui, rd = self.dac_ui[k], self._live()
+        try:
+            d = d or self._dac_form(k)
+        except ValueError as e:
+            ui["msg"].configure(text=T(str(e)), fg=BAD)
+            return
+        if rd is None:
+            ui["msg"].configure(text=T("la NanoHam non è collegata"), fg=BAD)
+            return
+        ui["msg"].configure(text=T("Invio…"), fg=MUTED)
+
+        def done(ok):
+            if ui["msg"].winfo_exists():
+                ui["msg"].configure(text=f"✓ {T('confermato dalla NanoHam')}" if ok else T("nessuna conferma"),
+                                    fg=OK if ok else BAD)
+        self._bg(lambda: rd.set_dac(k, d), done)
+
+    def _set_input(self, i: int, level: str):
+        rd = self._live()
+        if rd:
+            self._bg(lambda: rd.set_input_level(i, level), self._ctrl_done)
+
+    def _set_a0(self, kind: str):
+        rd = self._live()
+        if not rd:
+            return
+
+        def done(ok):
+            self._ctrl_done(ok)
+            c = self.board.channel(9)
+            if ok and c and c.unit == ("A" if kind == "V" else "V"):   # the channel follows, unless already changed by hand
+                c.unit, c.full_scale, c.decimals = ("V", 5.0, 3) if kind == "V" else ("A", 30.0, 2)
+                if c.name in (A0_AMP_NAME, A0_VOLT_NAME):
+                    c.name = A0_VOLT_NAME if kind == "V" else A0_AMP_NAME
+                self._set_hw(self.board.hw)
+        self._bg(lambda: rd.set_a0(kind), done)
+
+    def _ctrl_done(self, ok):
+        self._ctrl_err_until = 0.0 if ok else time.time() + 6.0
+
+    def _update_controls(self, now: float):
+        if self.nb.index("current") != TAB_CTRL or not self.in_ui:
+            return
+        b, rd = self.board, self._live()
+        h = rd.hw() if rd else None
+        if rd is None:
+            msg = T("La NanoHam non è collegata: i comandi partono solo con il link attivo."), MUTED
+        elif h is None:
+            msg = T("Questa NanoHam ha un firmware vecchio: DAC, relè e verso degli ingressi richiedono la 0.7.0."), WARN
+        elif now < getattr(self, "_ctrl_err_until", 0.0):
+            msg = T("La NanoHam non ha confermato: riprova."), BAD
+        elif b.v2 and not h["dac"]:
+            msg = T("Il DAC (0x60) non risponde: controlla la scheda."), BAD
+        else:
+            msg = f"NanoHam {h['hw']} · firmware {h['fw']}", MUTED
+        self.ctrl_msg.configure(text=msg[0], fg=msg[1])
+        live_col = DEMO_COLOR if b.demo else OK
+        for i, (st, v) in self.in_ui.items():
+            c = b.channel(6 + i)
+            r = rd.raw(6 + i, now) if rd else None
+            st.configure(text="—" if r is None else (c.fmt(c.value(r)) if c else f"{r:.0f}"),
+                         fg=live_col if r is not None and r >= 0.5 else OFF)
+            v.set(h[f"in{i}"] if h else "")
+        c = b.channel(9)
+        r = rd.raw(9, now) if rd else None
+        self.a0_lbl.configure(text="—" if r is None or c is None else f"{c.fmt(c.value(r))} {c.unit}",
+                              fg=OFF if r is None else live_col)
+        self.v_a0.set(h["a0"] if h else "")
+        for k, ui in self.dac_ui.items():
+            d = rd.dac(k) if rd else None
+            out = rd.raw(link.DAC_CH[k], now) if rd else None
+            ui["big"].configure(text="—" if out is None else f"{out:.3f} V", fg=OFF if out is None else live_col)
+            src = b.channel(d.ch) if d else None
+            ui["now"].configure(text=f"{T('Sulla scheda')}: {dac_text(d, src)}" if d else
+                                T("Sulla scheda: nessuna risposta"))
+            if d and d != ui["seen"]:                        # changed on the board: the form follows
+                ui["seen"] = d
+                self._fill_dac_form(k, d)
+            self._draw_dac(ui["cv"], d, rd.raw(d.ch, now) if d and d.mode != "MAN" else None, out, live_col)
+
+    def _fill_dac_form(self, k: str, d: link.DacSet):
+        ui = self.dac_ui[k]
+        ui["mode"].set(d.mode)
+        if d.mode == "MAN":
+            ui["scale"].set(d.value)
+            ui["val"].set(f"{d.value:.3f}")
+        else:
+            ui["filled"] = d.mode
+            lab = next((t for t, n in ui["map"].items() if n == d.ch), "")
+            ui["src"].set(lab)
+            for v, x in zip(ui["vars"], dac_to_shown(d, self.board.channel(d.ch)).p):
+                v.set(f"{x:.6g}")
+        self._show_dac_mode(k)
+
+    @staticmethod
+    def _draw_dac(cv: tk.Canvas, d: link.DacSet | None, x: float | None, out: float | None, col: str):
+        """The output against the channel it follows, with a dot where it is now."""
+        cv.delete("all")
+        if d is None or d.mode == "MAN":
+            return
+        L, R, T_, B = 26, 182, 8, 62
+        a, b, lo, hi = d.p
+        if d.mode == "PROP":
+            m = abs(b - a) * 0.2
+            x0, x1 = min(a, b) - m, max(a, b) + m
+            first, last = (lo, hi) if a < b else (hi, lo)
+            pts = [(x0, first), (min(a, b), first), (max(a, b), last), (x1, last)]
+        else:
+            m = max(abs(a) * 0.5, b * 2, 0.5)
+            x0, x1 = a - m, a + m
+            pts = [(x0, lo), (a, lo), (a, hi), (x1, hi)]
+
+        def X(v):
+            return L + (min(max(v, x0), x1) - x0) / (x1 - x0) * (R - L)
+
+        def Y(v):
+            return B - v / link.DAC_MAX_V * (B - T_)
+        for v in (0, 5):
+            cv.create_line(L, Y(v), R, Y(v), fill="#e6e9ef")
+            cv.create_text(L - 5, Y(v), anchor="e", text=f"{v} V", font=(FONT, 7), fill=MUTED)
+        if d.mode == "THR" and b > 0:
+            cv.create_line(X(a), Y(hi), X(a - b), Y(hi), X(a - b), Y(lo), fill="#a5b4c4", dash=(3, 2))
+        cv.create_line(*[z for px, py in pts for z in (X(px), Y(py))], fill=GROUP, width=2)
+        if x is not None and out is not None:
+            cv.create_oval(X(x) - 5, Y(out) - 5, X(x) + 5, Y(out) + 5, fill=col, outline="#fff", width=2)
+
+    # ---------------------------------------------------------------- Calibrazione
+    def _build_cal(self):
+        """Calibration by hand with a reference multimeter (Fluke): some points per channel, least squares, saved in
+        the board. Inputs: known voltage at the terminal. DAC: known setting, voltage read at the output."""
+        f = self.p_cal
+        ttk.Label(f, text=T("Calibrazione con il multimetro"), style="H.TLabel").pack(anchor="w", padx=10, pady=(4, 2))
+        ttk.Label(f, style="Muted.TLabel", wraplength=1100, justify="left",
+                  text=T("Compensa la tolleranza di partitori e DAC. Per ogni canale servono da 2 a 5 punti letti con il "
+                         "Fluke; la Console calcola guadagno e offset e li salva nella NanoHam.")).pack(anchor="w", padx=10)
+        row = tk.Frame(f, bg=BG)
+        row.pack(anchor="w", padx=10, pady=12)
+        left = self._card(row, T("Cosa calibrare"))
+        left.pack(side="left", anchor="n", padx=(0, 14))
+        self.cal_list = tk.Frame(left, bg=CARD)
+        self.cal_list.pack(anchor="w", padx=10, pady=(0, 10))
+        right = tk.Frame(row, bg=CARD, highlightthickness=1, highlightbackground="#c9cdd6")
+        right.pack(side="left", anchor="n")
+        self.cal_title = tk.Label(right, bg=CARD, fg=TEXT, font=(FONT, 12, "bold"))
+        self.cal_title.pack(anchor="w", padx=14, pady=(10, 4))
+        self.cal_help = tk.Label(right, bg=CARD, fg=TEXT, font=(FONT, 10), justify="left", anchor="w", wraplength=700)
+        self.cal_help.pack(anchor="w", padx=14)
+        live = tk.Frame(right, bg=CARD)
+        live.pack(anchor="w", padx=14, pady=(8, 4))
+        self.cal_live = tk.Label(live, bg=CARD, fg=OFF, font=(FONT, 24, "bold"), width=11, anchor="w")
+        self.cal_live.pack(side="left")
+        self.cal_stab = tk.Label(live, bg=CARD, fg=MUTED, font=(FONT, 11, "bold"), width=26, anchor="w")
+        self.cal_stab.pack(side="left")
+        self.cal_set_row = tk.Frame(right, bg=CARD)          # DAC only: the voltage to put out
+        self.cal_set_row.pack(anchor="w", padx=14)
+        er = tk.Frame(right, bg=CARD)
+        er.pack(anchor="w", padx=14, pady=(6, 6))
+        tk.Label(er, text=T("Valore letto sul Fluke (V)"), bg=CARD, font=(FONT, 10)).pack(side="left")
+        self.v_fluke = tk.StringVar()
+        e = ttk.Entry(er, textvariable=self.v_fluke, width=10)
+        e.pack(side="left", padx=8)
+        e.bind("<Return>", lambda e: self._cal_add())
+        Btn(er, T("Aggiungi punto"), self._cal_add, primary=True).pack(side="left")
+        Btn(er, T("Togli ultimo"), self._cal_drop).pack(side="left", padx=8)
+        self.cal_tv = ttk.Treeview(right, columns=("n", "f", "r", "e"), show="headings", height=5)
+        for c, h, w in (("n", T("Punto"), 70), ("f", "Fluke (V)", 150), ("r", T("NanoHam senza calibrazione (V)"), 250),
+                        ("e", T("Errore dopo la calibrazione (mV)"), 230)):
+            self.cal_tv.heading(c, text=h)
+            self.cal_tv.column(c, width=w, anchor="center", stretch=False)
+        self.cal_tv.pack(padx=14, pady=(2, 4))
+        self.cal_res = tk.Label(right, bg=CARD, fg=TEXT, font=(FONT, 10), anchor="w", justify="left")
+        self.cal_res.pack(anchor="w", padx=14)
+        bb = tk.Frame(right, bg=CARD)
+        bb.pack(anchor="w", padx=14, pady=(8, 14))
+        self.cal_save = Btn(bb, T("Salva nella NanoHam"), self._cal_store, primary=True)
+        self.cal_save.pack(side="left")
+        Btn(bb, T("Togli la calibrazione"), self._cal_reset).pack(side="left", padx=8)
+        self.cal_msg = tk.Label(bb, bg=CARD, fg=OK, font=(FONT, 9))
+        self.cal_msg.pack(side="left", padx=4)
+        self.v_cal = tk.StringVar(value="2")
+        self.cal_pts: list[tuple[float, float]] = []         # x, y of the fit (see _cal_add)
+        self.cal_out: float | None = None                    # DAC: the voltage set for the point in progress
+        self._cal_asked = self._cal_get_at = 0.0
+        self._cal_sig = None
+        self._fill_cal_list()
+
+    def _cal_ids(self) -> list[str]:
+        rd = self._live()
+        h = rd.hw() if rd else None
+        c9 = self.board.channel(9)
+        volts = h["a0"] == "V" if h else bool(c9 and c9.unit == "V")
+        return [i for i in link.CAL_IDS if i != "9" or volts] + (["A", "B"] if self.board.v2 else [])
+
+    def _fill_cal_list(self):
+        if not hasattr(self, "cal_list"):
+            return
+        for w in self.cal_list.winfo_children():
+            w.destroy()
+        ids = self._cal_ids()
+        if self.v_cal.get() not in ids:
+            self.v_cal.set("2")
+        self.cal_lbl = {}
+        for i in ids:
+            c = self.board.channel(int(i)) if i.isdigit() else None
+            text = f"CH{i} · {c.name if c else ''} · {T(CAL_WHERE[i])}" if i.isdigit() else CAL_WHERE[i]
+            self._radio(self.cal_list, text, i, self.v_cal, self._cal_select).pack(anchor="w")
+            lb = tk.Label(self.cal_list, bg=CARD, fg=MUTED, font=(FONT, 9))
+            lb.pack(anchor="w", padx=(26, 0), pady=(0, 4))
+            self.cal_lbl[i] = lb
+        self._cal_select()
+
+    def _cal_select(self):
+        i = self.v_cal.get()
+        self._cal_dac_off()
+        self.cal_pts = []
+        self.cal_msg.configure(text="")
+        self.cal_title.configure(text=T(CAL_WHERE[i]))
+        for w in self.cal_set_row.winfo_children():
+            w.destroy()
+        full = link.CAL_FULL_V[i]
+        if i.isdigit():
+            vs = " · ".join(f"{full * k:.3g} V" for k in (0.1, 0.5, 0.9))
+            self.cal_help.configure(text=T("1. Collega l'alimentatore da banco all'ingresso, con il Fluke in parallelo.") + "\n"
+                                    + T("2. Imposta una tensione e aspetta STABILE. Tensioni consigliate:") + f" {vs}\n"
+                                    + T("3. Scrivi il valore del Fluke e premi Aggiungi punto. Ripeti con le altre."))
+        else:
+            self.cal_help.configure(text=T("1. Scollega il carico e metti il Fluke sull'uscita.") + "\n"
+                                    + T("2. Premi una tensione: la NanoHam la mette in uscita e lascia il modo automatico.") + "\n"
+                                    + T("3. Scrivi il valore del Fluke e premi Aggiungi punto. Ripeti con le altre."))
+            for v in (0.5, 1.5, 2.5, 3.5, 4.5):
+                Btn(self.cal_set_row, f"{v:g} V", lambda v=v: self._cal_dac(v)).pack(side="left", padx=(0, 6))
+        self._cal_table()
+
+    def _cal_dac_off(self):
+        """The DAC output being calibrated goes back to 0 V when the page or the choice changes."""
+        on, self.cal_out = self.cal_out, None
+        rd = self._live()
+        if on is not None and rd is not None:
+            self._bg(lambda i=self.cal_dac: rd.set_dac(i, link.DacSet()), lambda ok: None)
+
+    def _cal_dac(self, v: float):
+        i, rd = self.v_cal.get(), self._live()
+        if rd is None:
+            return
+        self.cal_out, self.cal_dac = None, i
+
+        def done(ok):
+            if self.v_cal.get() == i:
+                self.cal_out = v                             # also without an answer: it may be out, _cal_dac_off
+                if not ok:
+                    self._cal_dac_off()
+                    self.cal_msg.configure(text=T("nessuna conferma"), fg=BAD)
+        self._bg(lambda: rd.set_dac(i, link.DacSet("MAN", v)), done)
+
+    def _cal_reading(self) -> tuple[float, bool] | None:
+        """(volts the board works with before calibration, steady?) for the selected channel; None = not known."""
+        i, rd = self.v_cal.get(), self._live()
+        if rd is None:
+            return None
+        if i.isdigit():
+            m = rd.raw_mean(i)
+            return (m[0], m[1] <= max(0.01, link.CAL_FULL_V[i] * 0.003)) if m else None
+        c = rd.calibration(i)
+        if self.cal_out is None or c is None:
+            return None
+        lsb = 5.12 / 4096                                    # what was really written in the DAC
+        return round((self.cal_out * c["gain"] + c["offset"]) / lsb) * lsb, True
+
+    def _cal_add(self):
+        r = self._cal_reading()
+        try:
+            f = float(self.v_fluke.get().replace(",", "."))
+        except ValueError:
+            self.cal_msg.configure(text=T("scrivi il valore letto sul Fluke"), fg=BAD)
+            return
+        if r is None or not r[1]:
+            self.cal_msg.configure(text=T("aspetta che la lettura sia stabile"), fg=BAD)
+            return
+        self.cal_pts.append((r[0], f) if self.v_cal.get().isdigit() else (f, r[0]))   # DAC: from wanted to written
+        self.v_fluke.set("")
+        self.cal_msg.configure(text="")
+        self._cal_table()
+
+    def _cal_drop(self):
+        self.cal_pts = self.cal_pts[:-1]
+        self._cal_table()
+
+    def _cal_table(self):
+        self.cal_tv.delete(*self.cal_tv.get_children())
+        i = self.v_cal.get()
+        err = link.cal_check(self.cal_pts, link.CAL_FULL_V[i])
+        g, o = (1.0, 0.0) if err else link.fit_line(self.cal_pts)
+        for k, (x, y) in enumerate(self.cal_pts):
+            f, r = (y, x) if i.isdigit() else (x, y)
+            self.cal_tv.insert("", "end", values=(k + 1, f"{f:.4f}", f"{r:.4f}",
+                                                  "" if err else f"{(g * x + o - y) * 1000:+.1f}"))
+        self.cal_res.configure(text=T(err) if err else f"{T('Guadagno')} {g:.5f} · offset {o * 1000:+.1f} mV",
+                               fg=MUTED if err else TEXT)
+        self.cal_save.configure(state="disabled" if err else "normal")
+
+    def _cal_send(self, gain: float, offset: float, date: str, text: str):
+        i, rd = self.v_cal.get(), self._live()
+        if rd is None:
+            self.cal_msg.configure(text=T("la NanoHam non è collegata"), fg=BAD)
+            return
+        self.cal_msg.configure(text=T("Invio…"), fg=MUTED)
+
+        def work():
+            ok = rd.set_calibration(i, gain, offset, date)
+            if ok and not i.isdigit():
+                rd.set_dac(i, link.DacSet())                 # the output back to 0 V
+            return ok
+
+        def done(ok):
+            if self.v_cal.get() != i:
+                return
+            if ok:
+                self._cal_select()
+            self.cal_msg.configure(text=f"✓ {T(text)}" if ok else T("La NanoHam non ha confermato: riprova."),
+                                   fg=OK if ok else BAD)
+        self._bg(work, done)
+
+    def _cal_store(self):
+        if link.cal_check(self.cal_pts, link.CAL_FULL_V[self.v_cal.get()]) is None:
+            self._cal_send(*link.fit_line(self.cal_pts), time.strftime("%Y%m%d"), "Calibrazione salvata.")
+
+    def _cal_reset(self):
+        if messagebox.askyesno("nanoHam Console", T("Togliere la calibrazione di questo canale e tornare ai valori nominali?")):
+            self._cal_send(1.0, 0.0, "0", "Calibrazione tolta.")
+
+    def _update_cal(self, now: float):
+        if self.nb.index("current") != TAB_CAL:
+            if self.cal_out is not None:
+                self._cal_dac_off()
+            return
+        rd = self._live()
+        h = rd.hw() if rd else None
+        sig = (tuple(self._cal_ids()), tuple((c.n, c.name) for c in self.board.channels))
+        if sig != self._cal_sig:
+            self._cal_sig = sig
+            self._fill_cal_list()
+        i = self.v_cal.get()
+        if h and any(rd.calibration(k) is None for k in self.cal_lbl) and now - self._cal_get_at > 2.0:
+            self._cal_get_at = now
+            rd.send(link.with_checksum("CALGET"))
+        if h and i.isdigit() and now - self._cal_asked > 3.0:
+            self._cal_asked = now                            # the board sends the raw values for 10 s each time
+            rd.send(link.with_checksum(f"CALRAW,{i}"))
+        for k, lb in self.cal_lbl.items():
+            c = rd.calibration(k) if h else None
+            if c is None:
+                t = "—"
+            elif c["gain"] == 1 and c["offset"] == 0:
+                t = T("valori nominali")
+            else:
+                t = f"{T('guadagno')} {c['gain']:.5f} · offset {c['offset'] * 1000:+.1f} mV" + (
+                    f" · {T('del')} {c['date']}" if c["date"] else "")
+            lb.configure(text=t)
+        r = self._cal_reading() if h else None
+        if r is None:
+            self.cal_live.configure(text="—", fg=OFF)
+            self.cal_stab.configure(fg=MUTED, text=T("NanoHam non collegata") if rd is None else
+                                    (T("serve il firmware 0.7.0") if h is None else
+                                     (T("aspetta…") if i.isdigit() else T("scegli una tensione"))))
+        else:
+            v = r[0] if i.isdigit() else self.cal_out
+            self.cal_live.configure(text=f"{v:.3f} V", fg=DEMO_COLOR if self.board.demo else OK)
+            self.cal_stab.configure(text=("● " + (T("STABILE") if i.isdigit() else T("in uscita"))) if r[1] else
+                                    T("in movimento…"), fg=OK if r[1] else WARN)
 
     # ---------------------------------------------------------------- Log
     def _build_log(self):
@@ -1380,7 +2043,7 @@ class App:
         b = self.board
         if bid:
             self.id_lbl.configure(text=f"{T('Codice di fabbrica')}: {bid['chip']}")
-            self.side_id.configure(text=f"S/N {bid['chip']}")
+            self.side_id.configure(text=f"NanoHam {b.hw} · S/N {bid['chip']}")
             if bid["label"] and bid["label"] != b.name and not self._renaming:
                 b.name = bid["label"]                        # the name saved in the board wins
                 self.v_name.set(b.name)
@@ -1629,6 +2292,9 @@ class App:
             self._link_guard(time.time())
             self._update_measures(time.time())
             self._update_wifi()
+            self._sync_hw(time.time())
+            self._update_controls(time.time())
+            self._update_cal(time.time())
             self._update_log()
         finally:
             self.root.after(250, self._tick)
@@ -1889,7 +2555,7 @@ class App:
 
     def _tick_graphs(self):
         try:
-            if self.nb.index("current") == 1:
+            if self.nb.index("current") == TAB_GRAPH:
                 self._draw_graphs(time.time())
         finally:
             self.root.after(1000, self._tick_graphs)

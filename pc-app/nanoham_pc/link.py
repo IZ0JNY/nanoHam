@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Ivan De Cesaris, IZ0JNY
 """NanoHam link on the PC: reads the NanoHam's lines from a serial (COM) port, keeps the latest values and a short
-history, checks the alarm thresholds and writes a CSV log. The only thing sent to the board is the command
-of its two outputs, «OUT<n>,<0|1>» (n = 1 → GPIO 4, 2 → GPIO 5), confirmed by the board in CH21 / CH22.
+history, checks the alarm thresholds and writes a CSV log. To the board it sends the commands of its outputs,
+«OUT<n>,<0|1>» (n = 1 → D4, 2 → D5; NanoHam 2.0 also 3 = relay RL1, 4 = RL2), confirmed in CH21..CH24, and the
+board's own settings (type of board, input polarity, DAC, calibration: see «NanoHam 2.0» below).
 
 No GUI code here. Same code as EMELab's nanoHam tab (emelab/nanoham.py), without setups and bands: nanoHam Console
 reads one generic NanoHam, whose channels (number, name, unit, scale, thresholds) are chosen by the user.
@@ -30,7 +31,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -97,10 +98,15 @@ class Channel:
         return f"{v:.{max(0, int(self.decimals))}f}"
 
 
-def nanoham_channels() -> list[Channel]:
+# Starting names on a NanoHam 2.0, neutral: the 1.1 keeps those of the setup it was made for.
+V2_CHANNELS = {1: {"name": "ADC 1", "unit": "V"}, 2: {"name": "READ2"}, 3: {"name": "READ3"}, 4: {"name": "READ4"},
+               7: {"name": "In 1", "on_text": "ON", "off_text": "OFF"}}
+
+
+def nanoham_channels(hw: str = "1.1") -> list[Channel]:
     """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
-    2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
-    return [
+    2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the current sensor on I2C (INA219, or INA260: see INA_CHANNELS)."""
+    chans = [
         Channel(1, "V Helix", "kV", full_scale=10.0, tag="15 bit"),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
         Channel(2, "V Master", "V", full_scale=24.0),                   # A1, real volts (divider applied)
         Channel(3, "V Slave", "V", full_scale=24.0),                    # A2
@@ -117,12 +123,18 @@ def nanoham_channels() -> list[Channel]:
         Channel(13, "ADC B · AIN2", "V", full_scale=10.0, enabled=False, tag="15 bit"),
         Channel(14, "V INA219", "V", decimals=2, full_scale=26.0),                   # INA219 bus voltage
     ]
+    return [replace(c, **V2_CHANNELS.get(c.n, {})) for c in chans] if hw == "2.0" else chans
+
+
+# Starting CH10 and CH14 for the current sensor that the board finds on I2C (INA219 is the default of nanoham_channels).
+INA_CHANNELS = {219: {10: {"name": "I INA219", "full_scale": 3.2}, 14: {"name": "V INA219", "full_scale": 26.0}},
+                260: {10: {"name": "I INA260", "full_scale": 15.0}, 14: {"name": "V INA260", "full_scale": 36.0}}}
 
 
 @dataclass
 class Output:
     """A NanoHam output driven from the PC: «OUT<n>,<0|1>» over the fiber, state read back in CH<state_ch>."""
-    n: int                                 # 1 = GPIO 4, 2 = GPIO 5
+    n: int                                 # 1 = D4, 2 = D5; NanoHam 2.0: 3 = relay RL1 (D8), 4 = relay RL2 (D9)
     name: str = ""
     on_text: str = "ON"
     off_text: str = "OFF"
@@ -132,12 +144,133 @@ class Output:
     def state_ch(self) -> int:
         return OUT_STATE_CH + self.n
 
+    @property
+    def pin(self) -> str:
+        return OUT_PIN[self.n]
 
-OUT_STATE_CH = 20                          # Out 1 → CH21, Out 2 → CH22
+    @property
+    def relay(self) -> bool:
+        return self.n > 2
+
+
+OUT_STATE_CH = 20                          # Out 1 → CH21, Out 2 → CH22, RL1 → CH23, RL2 → CH24
+OUT_PIN = {1: "D4", 2: "D5", 3: "D8", 4: "D9"}
 
 
 def nanoham_outputs() -> list[Output]:
-    return [Output(1, "Out 1"), Output(2, "Out 2")]
+    """All the outputs; a NanoHam 1.1 has only the first two (Board.active_outputs)."""
+    return [Output(1, "Out 1"), Output(2, "Out 2"), Output(3, "RL1"), Output(4, "RL2")]
+
+
+# ---------------------------------------------------------------- NanoHam 2.0
+HW_TYPES = ("1.1", "2.0")
+HW_CODE = {"1.1": "11", "2.0": "20"}       # as in «HW,<11|20>»
+DAC_CH = {"A": 25, "B": 26}                # the voltage set on each DAC output comes back in these channels
+DAC_MAX_V = 5.0
+DAC_MODES = ("MAN", "PROP", "THR")
+CAL_IDS = ("1", "2", "3", "4", "9")        # channels with calibration coefficients (9 = A0, when read in volts)
+CAL_FULL_V = {"1": 10.0, "2": 24.0, "3": 15.0, "4": 15.0, "9": 5.0, "A": 4.8, "B": 4.8}   # volts at the terminal
+
+
+def dac_channels() -> list[Channel]:
+    return [Channel(DAC_CH["A"], "DAC A", "V", full_scale=DAC_MAX_V), Channel(DAC_CH["B"], "DAC B", "V", full_scale=DAC_MAX_V)]
+
+
+def with_checksum(body: str) -> bytes:
+    """«DACA,MAN,2.500» → «DACA,MAN,2.500*HH\\n», HH = XOR of the bytes: a line disturbed on the fiber is dropped by
+    the board instead of moving an output to a wrong value."""
+    x = 0
+    for c in body.encode("ascii"):
+        x ^= c
+    return f"{body}*{x:02X}\n".encode("ascii")
+
+
+def hw_status(line: str) -> dict | None:
+    """«#HW,20,0.7.0,1,L,H,A» → {hw, fw, dac, in1, in2, a0}: board type, firmware, DAC found, level that means
+    «active» on IN1 / IN2 (H or L), A0 read as amps (A) or volts (V)."""
+    p = line.strip().split(",")
+    if len(p) != 7 or p[0] != "#HW" or p[1] not in HW_CODE.values():
+        return None
+    return {"hw": "2.0" if p[1] == "20" else "1.1", "fw": p[2], "dac": p[3] == "1", "in1": p[4], "in2": p[5], "a0": p[6]}
+
+
+@dataclass
+class DacSet:
+    """How a DAC output works, in the board's own units (what the channel sends, before scale and offset).
+    MAN: value. PROP: ch from in0 to in1 → out0 to out1, held at the ends. THR: «high» when ch goes over thr, «low»
+    when it comes back to thr - hyst."""
+    mode: str = "MAN"
+    value: float = 0.0
+    ch: int = 1
+    p: tuple = (0.0, 10.0, 0.0, 5.0)       # PROP: in0, in1, out0, out1 · THR: thr, hyst, low, high
+
+    def error(self) -> str | None:
+        """The same checks as the firmware; None = fine."""
+        outs = [self.value] if self.mode == "MAN" else list(self.p[2:])
+        if any(not math.isfinite(x) for x in [*outs, *self.p]):
+            return "non è un numero"
+        if any(not 0 <= x <= DAC_MAX_V for x in outs):
+            return "le uscite vanno da 0 a 5 V"
+        if self.mode == "PROP" and round(self.p[0], 3) == round(self.p[1], 3):
+            return "i due estremi dell'ingresso sono uguali"
+        if self.mode == "THR" and self.p[1] < 0:
+            return "l'isteresi non può essere negativa"
+        return None
+
+    def body(self) -> str:
+        if self.mode == "MAN":
+            return f"MAN,{self.value:.3f}"
+        return f"{self.mode},{int(self.ch)}," + ",".join(f"{x:.3f}" for x in self.p)
+
+    @classmethod
+    def parse(cls, line: str) -> "DacSet | None":
+        """«#DACA,PROP,1,0.000,10.000,0.000,5.000» → DacSet."""
+        f = line.strip().split(",")
+        try:
+            if len(f) == 3 and f[1] == "MAN":
+                return cls("MAN", float(f[2]))
+            if len(f) == 7 and f[1] in ("PROP", "THR"):
+                return cls(f[1], 0.0, int(f[2]), tuple(float(x) for x in f[3:]))
+        except ValueError:
+            pass
+        return None
+
+
+def cal_line(line: str) -> dict | None:
+    """«#CAL2,1.012000,-0.010000,20261225» → {id, gain, offset, date}; date "" = never calibrated from the PC."""
+    f = line.strip().split(",")
+    if len(f) != 4 or not f[0].startswith("#CAL"):
+        return None
+    try:
+        return {"id": f[0][4:], "gain": float(f[1]), "offset": float(f[2]),
+                "date": f"{f[3][6:8]}/{f[3][4:6]}/{f[3][:4]}" if len(f[3]) == 8 else ""}
+    except ValueError:
+        return None
+
+
+def fit_line(pts: list[tuple[float, float]]) -> tuple[float, float]:
+    """Least squares y = gain·x + offset through the calibration points (at least two different x)."""
+    n = len(pts)
+    mx, my = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
+    sxx = sum((x - mx) ** 2 for x, _ in pts)
+    if n < 2 or sxx <= 0:
+        raise ValueError("points")
+    g = sum((x - mx) * (y - my) for x, y in pts) / sxx
+    return g, my - g * mx
+
+
+def cal_check(pts: list[tuple[float, float]], full: float) -> str | None:
+    """Why these points cannot make a calibration (None = fine): the firmware takes a gain from 0.1 to 10 and an
+    offset within 10 V."""
+    if len(pts) < 2:
+        return "servono almeno due punti"
+    xs = [x for x, _ in pts]
+    if max(xs) - min(xs) < full * 0.1:
+        return "i punti sono troppo vicini: usa tensioni più distanti"
+    g, o = fit_line(pts)
+    if not 0.1 < g < 10 or abs(o) >= 10:
+        return "valori impossibili: controlla le tensioni scritte"
+    return None
 
 
 def out_command(n: int, on: bool) -> bytes:
@@ -158,6 +291,47 @@ class Board:
     mode: str = "FIBER"                    # what the NanoHam sends on: FIBER, WIFI or BOTH (the PC reads the fiber
     wifi_ssid: str = ""                    # unless WIFI); network and name last sent to it (never the password)
     wifi_name: str = "nanoham"
+    hw: str = "1.1"                        # NanoHam 1.1 or 2.0 (relays, DAC)
+    hw_send: bool = False                  # chosen here with the board not connected: sent at the first contact
+
+    @property
+    def v2(self) -> bool:
+        return self.hw == "2.0"
+
+    @property
+    def active_outputs(self) -> list[Output]:
+        return [o for o in self.outputs if o.enabled and (self.v2 or not o.relay)]
+
+    def set_hw(self, hw: str):
+        """Type of board; the first time on a 2.0 the two DAC channels are added (then they are as any other). On a
+        1.1 they are switched off, with their settings kept. The starting names follow the board only in the channels
+        never changed by the user."""
+        old = {c.n: c for c in nanoham_channels(self.hw)}
+        new = {c.n: c for c in nanoham_channels(hw)}
+        for c in self.channels:
+            if c.n in V2_CHANNELS and c == replace(old[c.n], enabled=c.enabled):
+                for k in V2_CHANNELS[c.n]:
+                    setattr(c, k, getattr(new[c.n], k))
+        self.hw = hw
+        for d in dac_channels():
+            c = self.channel(d.n)
+            if c is None and self.v2:
+                self.channels.append(d)
+            elif c is not None:
+                c.enabled = self.v2
+
+    def set_ina(self, kind: int) -> bool:
+        """Current sensor found by the board, 219 or 260: name and full scale of CH10 and CH14 follow it, only in the
+        channels never changed by the user. True = something changed."""
+        base = {c.n: c for c in nanoham_channels(self.hw)}
+        changed = False
+        for n, new in INA_CHANNELS.get(kind, {}).items():
+            c = self.channel(n)
+            for other, chans in INA_CHANNELS.items():
+                if c and other != kind and c == replace(base[n], **chans[n], enabled=c.enabled):
+                    c.name, c.full_scale = new["name"], new["full_scale"]
+                    changed = True
+        return changed
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -167,9 +341,10 @@ class Board:
         tags = {c.n: c.tag for c in nanoham_channels()}         # settings saved before «tag»: default labels
         chans = [Channel(**({"tag": tags.get(c.get("n"), "")} | {k: v for k, v in c.items()
                                                                  if k in Channel.__dataclass_fields__}))
-                 for c in d.get("channels") or []] or nanoham_channels()
+                 for c in d.get("channels") or []] or nanoham_channels(d.get("hw") or "1.1")
         outs = [Output(**{k: v for k, v in o.items() if k in Output.__dataclass_fields__})
-                for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in (1, 2)] or nanoham_outputs()
+                for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in OUT_PIN]
+        outs = sorted(outs + [o for o in nanoham_outputs() if o.n not in {x.n for x in outs}], key=lambda o: o.n)
         try:
             tcp = int(d.get("tcp_port") or TCP_PORT)
         except (TypeError, ValueError):
@@ -179,7 +354,8 @@ class Board:
                    outputs=outs, source="wifi" if d.get("source") == "wifi" else "fiber",
                    host=str(d.get("host") or WIFI_HOST).strip(), tcp_port=tcp,
                    mode=d.get("mode") if d.get("mode") in WIFI_MODES else ("WIFI" if d.get("source") == "wifi" else "FIBER"),
-                   wifi_ssid=str(d.get("wifi_ssid") or ""), wifi_name=str(d.get("wifi_name") or "nanoham"))
+                   wifi_ssid=str(d.get("wifi_ssid") or ""), wifi_name=str(d.get("wifi_name") or "nanoham"),
+                   hw=d.get("hw") if d.get("hw") in HW_TYPES else "1.1", hw_send=bool(d.get("hw_send")))
 
     def channel(self, n: int) -> Channel | None:
         return next((c for c in self.channels if c.n == n), None)
@@ -298,7 +474,12 @@ class _DemoSerial:
         self._t0 = time.time() - seed * 37
         self._buf: list[bytes] = []
         self._next = time.time()
-        self.out = [0.0, 0.0]
+        self.out = [0.0, 0.0, 0.0, 0.0]
+        self.hw, self.in_level, self.a0, self.ina = "11", ["", ""], "A", 219
+        self.dac = {"A": DacSet(), "B": DacSet()}
+        self._high = {"A": False, "B": False}
+        self.cal = {i: (1.0, 0.0, "0") for i in (*CAL_IDS, "A", "B")}
+        self._raw_id, self._raw_end = "", 0.0
         self.wifi = {"MODE": "FIBER", "SSID": "", "PASS": "", "NAME": "nanoham"}
         self.label = ""
         self._status_at = 0.0
@@ -315,11 +496,71 @@ class _DemoSerial:
                     7: float(int(t / 20) % 2), 8: 0.0, 9: 4.0 + 0.5 * math.sin(t / 9), 10: 1.2 + 0.1 * math.sin(t / 4),
                     11: 2.5 + 0.02 * math.sin(t / 2), 14: 13.8 + 0.05 * math.sin(t / 11),
                     21: self.out[0], 22: self.out[1]}
+            if self.a0 == "V":
+                vals[9] = 2.5 + 0.02 * math.sin(t / 9)
+            for i in CAL_IDS:                                  # what the ADC reads, then the saved calibration
+                n = int(i)
+                if n != 9 or self.a0 == "V":
+                    if i == self._raw_id and now < self._raw_end:
+                        self._buf.append(f"#RAW{i},{vals[n]:.5f}\n".encode())
+                    vals[n] = max(0.0, vals[n] * self.cal[i][0] + self.cal[i][1])
+            if self.hw == "20":
+                vals |= {23: self.out[2], 24: self.out[3]} | {DAC_CH[k]: self._dac_v(k, vals) for k in "AB"}
             self._buf.extend(f"CH{i},{v:.3f}\n".encode() for i, v in vals.items())   # extend: write() may have added
             if now - self._status_at >= 5.0:
                 self._buf.append(self._status())
                 self._buf.append(f"#ID,DEMO00000001,{self.label}\n".encode())
+                self._buf.extend(self._hw_lines())
         return self._buf.pop(0)
+
+    def _level(self, i: int) -> str:
+        return self.in_level[i] or ("L" if self.hw == "20" else "H")
+
+    def _hw_lines(self) -> list[bytes]:
+        v2 = self.hw == "20"
+        return [f"#HW,{self.hw},DEMO,{int(v2)},{self._level(0)},{self._level(1)},{self.a0}\n".encode(), f"#INA,{self.ina}\n".encode()] + \
+               ([f"#DAC{k},{self.dac[k].body()}\n".encode() for k in "AB"] if v2 else [])
+
+    def _dac_v(self, k: str, vals: dict) -> float:
+        d = self.dac[k]
+        if d.mode == "MAN":
+            return d.value
+        v = vals.get(d.ch)
+        if v is None:
+            return 0.0
+        if d.mode == "PROP":
+            return d.p[2] + min(1.0, max(0.0, (v - d.p[0]) / (d.p[1] - d.p[0]))) * (d.p[3] - d.p[2])
+        self._high[k] = v > d.p[0] or (self._high[k] and v > d.p[0] - d.p[1])
+        return d.p[3] if self._high[k] else d.p[2]
+
+    def _command(self, s: str):
+        """The board's commands with a checksum, as in the firmware (boardCommand)."""
+        f = s.split(",")
+        if f[0] == "HW" and f[1] in HW_CODE.values():
+            if f[1] != self.hw:
+                self.hw, self.out[2:], self.dac = f[1], [0.0, 0.0], {"A": DacSet(), "B": DacSet()}
+        elif f[0] == "INPOL":
+            self.in_level[int(f[1]) - 1] = f[2]
+        elif f[0] == "A0":
+            self.a0 = f[1]
+        elif f[0] in ("DACA", "DACB") and self.hw == "20":
+            d = DacSet.parse("#" + s)
+            if d is None or d.error():
+                return
+            self.dac[f[0][3]] = d
+        elif f[0] == "CALGET":
+            self._buf.extend(f"#CAL{i},{g:.6f},{o:.6f},{d}\n".encode() for i, (g, o, d) in self.cal.items())
+            return
+        elif f[0] == "CALRAW":
+            self._raw_id, self._raw_end = f[1], time.time() + 10
+            return
+        elif f[0] == "CALSET":
+            self.cal[f[1]] = (float(f[2]), float(f[3]), f[4])
+            self._buf.append(f"#CAL{f[1]},{float(f[2]):.6f},{float(f[3]):.6f},{f[4]}\n".encode())
+            return
+        else:
+            return
+        self._buf.extend(self._hw_lines())
 
     def _status(self) -> bytes:
         self._status_at = time.time()
@@ -330,8 +571,11 @@ class _DemoSerial:
                 f"{w['NAME']},{w['SSID']}\n").encode()
 
     def write(self, data: bytes) -> int:
-        m = re.fullmatch(rb"OUT([12]),([01])\n", data)
-        if m:
+        m = re.fullmatch(rb"(.+)\*[0-9A-F]{2}\n", data)
+        if m and with_checksum(m.group(1).decode("ascii", "replace")) == data:
+            self._command(m.group(1).decode())
+        m = re.fullmatch(rb"OUT([1-4]),([01])\n", data)
+        if m and (self.hw == "20" or m.group(1) in b"12"):
             self.out[int(m.group(1)) - 1] = float(m.group(2))
             self._buf.append(f"CH{OUT_STATE_CH + int(m.group(1))},{self.out[int(m.group(1)) - 1]:.3f}\n".encode())
         m = re.fullmatch(rb"LABEL,(.*)\n", data)
@@ -457,6 +701,7 @@ class Reader:
         self._ser = None                                             # open port, for send()
         self._rate = collections.deque(maxlen=200)                   # arrival times, for lines/s
         self.info: dict[str, tuple[float, str]] = {}                 # «#WIFI,…» → "WIFI": (time, line)
+        self.raws: collections.deque = collections.deque(maxlen=400)  # «#RAW<id>,…»: (time, id, value)
         self._scan: list[dict] = []                                  # «#NET,…» lines of the scan in progress
         self._scan_end: tuple[float, int] | None = None              # «#SCANEND,<n>»: (time, n)
         self._thread = threading.Thread(target=self._run, daemon=True, name=f"nanoham-{port}")
@@ -496,6 +741,11 @@ class Reader:
                             self._scan_end = (t, int(txt.split(",")[1]))
                         except ValueError:
                             self._scan_end = (t, -1)
+                    elif key.startswith("RAW"):
+                        try:
+                            self.raws.append((t, key[3:], float(txt.split(",")[1])))
+                        except ValueError:
+                            pass
                     else:
                         self.info[key] = (t, txt)
                 elif txt:
@@ -582,6 +832,74 @@ class Reader:
         if not x or time.time() - x[0] > max_age_s:
             return None
         return board_id(x[1])
+
+    # --- NanoHam 2.0 (and 1.1 with the 0.7 firmware)
+    def _info(self, key: str, max_age_s: float) -> str | None:
+        with self._lock:
+            x = self.info.get(key)
+        return x[1] if x and time.time() - x[0] <= max_age_s else None
+
+    def hw(self, max_age_s: float = 12.0) -> dict | None:
+        """Board type and firmware from «#HW»; None = nothing recent, or a firmware older than 0.7."""
+        ln = self._info("HW", max_age_s)
+        return hw_status(ln) if ln else None
+
+    def ina(self, max_age_s: float = 12.0) -> int:
+        """Current sensor that the board reads for CH10 / CH14: 219, 260, or 0 = none (or not known)."""
+        ln = self._info("INA", max_age_s) or ""
+        v = ln.partition(",")[2]
+        return int(v) if v in ("219", "260") else 0
+
+    def dac(self, which: str, max_age_s: float = 12.0) -> DacSet | None:
+        """How the board is driving DAC «A» or «B» now."""
+        ln = self._info(f"DAC{which}", max_age_s)
+        return DacSet.parse(ln) if ln else None
+
+    def calibration(self, cal_id: str) -> dict | None:
+        ln = self._info(f"CAL{cal_id}", 1e9)
+        return cal_line(ln) if ln else None
+
+    def raw_mean(self, cal_id: str, seconds: float = 2.0) -> tuple[float, float] | None:
+        """(mean, max - min) of the raw values of the last seconds; None until they cover that time."""
+        now = time.time()
+        with self._lock:
+            pts = [(t, v) for t, i, v in self.raws if i == cal_id and now - t <= seconds]
+        if len(pts) < 5 or pts[-1][0] - pts[0][0] < seconds * 0.75:
+            return None
+        vs = [v for _, v in pts]
+        return sum(vs) / len(vs), max(vs) - min(vs)
+
+    def request(self, body: str, key: str, ok, tries: int = 5, wait_s: float = 0.5) -> bool:
+        """Sends a command with its checksum until the board answers «#<key>,…» with what was asked (ok(line) true).
+        Blocking: call it from a thread. False = port closed, no answer, or refused."""
+        for _ in range(tries):
+            t0 = time.time()
+            if not self.send(with_checksum(body)):
+                return False
+            while time.time() < t0 + wait_s and not self._stop.is_set():
+                with self._lock:
+                    x = self.info.get(key)
+                if x and x[0] > t0 and ok(x[1]):
+                    return True
+                time.sleep(0.02)
+        return False
+
+    def set_hw(self, hw: str) -> bool:
+        return self.request(f"HW,{HW_CODE[hw]}", "HW", lambda l: (hw_status(l) or {}).get("hw") == hw)
+
+    def set_input_level(self, n: int, level: str) -> bool:
+        return self.request(f"INPOL,{n},{level}", "HW", lambda l: (hw_status(l) or {}).get(f"in{n}") == level)
+
+    def set_a0(self, kind: str) -> bool:
+        return self.request(f"A0,{kind}", "HW", lambda l: (hw_status(l) or {}).get("a0") == kind)
+
+    def set_dac(self, which: str, d: DacSet) -> bool:
+        return self.request(f"DAC{which},{d.body()}", f"DAC{which}",
+                            lambda l: (x := DacSet.parse(l)) is not None and x.body() == d.body())
+
+    def set_calibration(self, cal_id: str, gain: float, offset: float, date: str) -> bool:
+        return self.request(f"CALSET,{cal_id},{gain:.6f},{offset:.6f},{date}", f"CAL{cal_id}",
+                            lambda l: l == f"#CAL{cal_id},{gain:.6f},{offset:.6f},{date}")
 
     def set_label(self, label: str, tries: int = 5, wait_s: float = 0.4) -> bool:
         """Writes the board's name into it («LABEL,<text>») and waits for its «#ID» answer."""
