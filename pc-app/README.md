@@ -158,7 +158,7 @@ Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e sca
 | CH23, CH24 | (relè RL1, RL2) | solo 2.0, D8 e D9 | 0/1 |
 | CH25, CH26 | DAC A, DAC B | solo 2.0, tensione impostata | volt |
 
-Con la 2.0 CH1 parte come «ADC 1» in volt e CH2-CH4 come «READ2», «READ3», «READ4». Cambiando scheda, i nomi seguono solo
+Con la 2.0 CH1 parte come «ADC 1» in volt e CH2-CH4 come «READ2», «READ3», «READ4», CH7 come «In 1» con ON e OFF. Cambiando scheda, i nomi seguono solo
 nei canali mai modificati.
 
 Sulla 2.0 gli LM35 si leggono su D2/D3 e funzionano anche con il Wi-Fi acceso. Scheda, Controlli e Calibrazione

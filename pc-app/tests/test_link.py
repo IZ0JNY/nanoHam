@@ -517,6 +517,7 @@ def test_starting_names_follow_the_board_only_if_untouched():
     b = link.Board()
     b.set_hw("2.0")
     assert [(c.name, c.unit) for c in b.channels][:4] == [("ADC 1", "V"), ("READ2", "V"), ("READ3", "V"), ("READ4", "V")]
+    assert (b.channel(7).name, b.channel(7).fmt(1), b.channel(7).fmt(0)) == ("In 1", "ON", "OFF")
     b.set_hw("1.1")
     assert b.channels[:14] == link.nanoham_channels()
     b.channel(1).scale = 2.0                                  # changed by the user, even if not in the name

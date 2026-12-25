@@ -99,7 +99,8 @@ class Channel:
 
 
 # Starting names on a NanoHam 2.0, neutral: the 1.1 keeps those of the setup it was made for.
-V2_CHANNELS = {1: {"name": "ADC 1", "unit": "V"}, 2: {"name": "READ2"}, 3: {"name": "READ3"}, 4: {"name": "READ4"}}
+V2_CHANNELS = {1: {"name": "ADC 1", "unit": "V"}, 2: {"name": "READ2"}, 3: {"name": "READ3"}, 4: {"name": "READ4"},
+               7: {"name": "In 1", "on_text": "ON", "off_text": "OFF"}}
 
 
 def nanoham_channels(hw: str = "1.1") -> list[Channel]:
@@ -304,7 +305,8 @@ class Board:
         new = {c.n: c for c in nanoham_channels(hw)}
         for c in self.channels:
             if c.n in V2_CHANNELS and c == replace(old[c.n], enabled=c.enabled):
-                c.name, c.unit = new[c.n].name, new[c.n].unit
+                for k in V2_CHANNELS[c.n]:
+                    setattr(c, k, getattr(new[c.n], k))
         self.hw = hw
         for d in dac_channels():
             c = self.channel(d.n)
