@@ -17,7 +17,7 @@ sensori di temperatura non lavorano. Nella 2.0 sono collegati a GND.
 
 ## Prima di ordinare
 
-- [ ] Confrontare la piedinatura del TRACO con il disegno del datasheet. L'impronta deriva da quella KiCad del TEN 20 (stesso formato 2" × 1").
+- [x] Piedinatura del TRACO confrontata con il disegno del datasheet TEN 15WI (rev. 1 luglio 2026): i cinque piedini coincidono.
 - [ ] Controllo elettrico (ERC) in KiCad: non eseguito, `kicad-cli` 7 non lo offre.
 - [ ] Generare Gerber, BOM e file di posizione per JLCPCB.
 
