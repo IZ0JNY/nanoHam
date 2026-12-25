@@ -78,7 +78,17 @@ fibra monomodale 1310 nm con connettori SC, **doppia** (una fibra per verso).
 - Fibra su D0 (RX) / D1 (TX), `Serial0`.
 - La Nano ESP32 lavora a 3,3 V e i pin non reggono i 5 V: DFR1184 e TEL0153 a **3,3 V**.
 
+## NanoHam 1.1 e 2.0
+
+Un firmware solo per le due schede (versione 0.7.0). Il tipo si sceglie nella nanoHam Console, Configurazione → Scheda, oppure dal
+monitor seriale USB con `HW,20` (`HW` mostra lo stato). Predefinita la 1.1, che si comporta come prima. Comandi, canali e
+comportamento all'accensione: [PROTOCOLLO.md](../../control-board/GigaMeasureDisplay/PROTOCOLLO.md).
+
+La parte 2.0 non è ancora stata provata su una scheda vera: relè, DAC, LM35 su D2/D3 e partitori vanno verificati sul prototipo.
+
 ## Calibrazione
+
+La via normale è la pagina **Calibrazione** della nanoHam Console (fibra o Wi-Fi). Qui sotto i comandi dal monitor USB.
 
 Dal monitor seriale dell'IDE Arduino (115200, fine riga "a capo" / newline), con la scheda
 collegata in USB. Valore inviato = grezzo × gain + offset, per ogni canale. I valori si

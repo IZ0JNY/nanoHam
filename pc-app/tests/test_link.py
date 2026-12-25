@@ -411,3 +411,103 @@ def test_link_label_both():
     assert link_label(False, dict(ok, mode="FIBER", state="OFF")) == "LINK OPTICAL"
     assert link_label(False, None) == "LINK OPTICAL"
     assert link_label(True, ok) == "LINK Wi-Fi"
+
+
+# ---------------------------------------------------------------- NanoHam 2.0
+def _demo():
+    r = link.Reader("DEMO")
+    t0 = time.time()
+    while r.status() != "LINK" and time.time() - t0 < 5:
+        time.sleep(0.02)
+    return r
+
+
+def _wait(cond, s=2.0):
+    t0 = time.time()
+    while not cond() and time.time() - t0 < s:
+        time.sleep(0.02)
+    return cond()
+
+
+def test_old_settings_are_a_1_1():
+    b = link.Board.from_dict({"port": "COM9", "outputs": [{"n": 1, "name": "PA"}, {"n": 2, "name": "Fan"}]})
+    assert b.hw == "1.1" and [o.name for o in b.active_outputs] == ["PA", "Fan"]
+    assert b.channel(25) is None
+    b.set_hw("2.0")
+    assert [o.n for o in b.active_outputs] == [1, 2, 3, 4] and b.channel(25).enabled and b.channel(26).enabled
+    b.channel(25).name = "Drive"
+    b.set_hw("1.1")
+    assert not b.channel(25).enabled and len(b.active_outputs) == 2
+    b = link.Board.from_dict(b.to_dict())
+    b.set_hw("2.0")
+    assert b.channel(25).name == "Drive" and b.channel(25).enabled
+
+
+def test_checksum_and_status_lines():
+    assert link.with_checksum("HW,20") == b"HW,20*31\n"
+    assert link.hw_status("#HW,20,0.7.0,1,L,H,A") == {"hw": "2.0", "fw": "0.7.0", "dac": True, "in1": "L", "in2": "H",
+                                                       "a0": "A"}
+    assert link.hw_status("#HW,33,x,1,L,H,A") is None
+    d = link.DacSet.parse("#DACB,THR,2,13.000,1.000,0.000,4.500")
+    assert d == link.DacSet("THR", 0.0, 2, (13.0, 1.0, 0.0, 4.5)) and d.body() == "THR,2,13.000,1.000,0.000,4.500"
+    assert link.DacSet.parse("#DACA,PROP,1,2") is None
+    assert link.DacSet("MAN", 5.1).error() and link.DacSet("PROP", p=(3, 3, 0, 5)).error()
+    assert link.DacSet("THR", p=(3, -1, 0, 5)).error() and link.DacSet("MAN", 5.0).error() is None
+    assert link.cal_line("#CAL2,1.012000,-0.010000,20261225") == {"id": "2", "gain": 1.012, "offset": -0.01,
+                                                                 "date": "25/12/2026"}
+
+
+def test_board_2_0_on_demo():
+    r = _demo()
+    try:
+        assert _wait(lambda: r.hw() is not None) and r.hw()["hw"] == "1.1"
+        assert not r.set_dac("A", link.DacSet("MAN", 1.0)) and r.raw(23) is None      # a 1.1 has no DAC, no relays
+        assert r.set_hw("2.0") and r.hw()["in1"] == "L"
+        assert r.set_dac("A", link.DacSet("MAN", 2.5)) and _wait(lambda: r.raw(25) == 2.5)
+        assert r.set_dac("B", link.DacSet("PROP", 0.0, 2, (0.0, 24.0, 0.0, 5.0)))
+        assert _wait(lambda: (r.raw(26) or 0) > 1) and abs(r.raw(26) - r.raw(2) / 24 * 5) < 0.05
+        assert r.set_output(4, True) and _wait(lambda: r.raw(24) == 1.0)
+        assert r.set_input_level(1, "H") and r.hw()["in1"] == "H"
+        assert r.set_hw("1.1") and _wait(lambda: r.raw(25) is None)
+    finally:
+        r.stop()
+
+
+def test_calibration_fit_and_demo():
+    g, o = link.fit_line([(1.0, 1.12), (6.0, 6.17), (11.0, 11.22)])
+    assert abs(g - 1.01) < 1e-9 and abs(o - 0.11) < 1e-9
+    assert link.cal_check([(1.0, 1.0)], 24) and link.cal_check([(1.0, 1.0), (1.5, 1.5)], 24)
+    assert link.cal_check([(1.0, 1.0), (12.0, 500.0)], 24) and link.cal_check([(1.0, 1.0), (12.0, 12.1)], 24) is None
+    r = _demo()
+    try:
+        r.send(link.with_checksum("CALRAW,3"))
+        assert _wait(lambda: r.raw_mean("3", 1.0) is not None, 4)
+        assert abs(r.raw_mean("3", 1.0)[0] - 12) < 0.2
+        assert r.set_calibration("3", 1.1, 0.05, "20261225") and r.calibration("3")["gain"] == 1.1
+        assert _wait(lambda: r.raw(3) > 13)
+    finally:
+        r.stop()
+
+
+def test_dac_units_shown_and_board():
+    import pytest
+    gui = pytest.importorskip("nanoham_pc.gui")
+    c = link.Channel(5, "T", "°F", scale=1.8, offset=32.0)
+    d = link.DacSet("THR", 0.0, 5, (140.0, 9.0, 0.0, 5.0))
+    b = gui.dac_to_board(d, c)
+    assert [round(x, 6) for x in b.p] == [60.0, 5.0, 0.0, 5.0]            # 140 °F = 60 °C, 9 °F of hysteresis = 5 °C
+    assert [round(x, 6) for x in gui.dac_to_shown(b, c).p] == [140.0, 9.0, 0.0, 5.0]
+    c.scale = 0.0
+    with pytest.raises(ValueError):
+        gui.dac_to_board(d, c)
+
+
+def test_all_texts_have_english():
+    import ast
+    from pathlib import Path
+    from nanoham_pc import i18n
+    src = (Path(link.__file__).parent / "gui.py").read_text(encoding="utf-8")
+    missing = [n.args[0].value for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call)
+               and getattr(n.func, "id", "") == "T" and n.args and isinstance(n.args[0], ast.Constant)
+               and n.args[0].value not in i18n.EN and n.args[0].value != "Wi-Fi"]
+    assert not missing

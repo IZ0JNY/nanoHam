@@ -101,7 +101,7 @@ scala e soglie modificabili.
 La fibra è bidirezionale. Dal PC (programma `pc-app/`) arrivano solo righe esatte:
 
 ```
-OUT<n>,<0|1>\n      n = 1 (GPIO 4) o 2 (GPIO 5)
+OUT<n>,<0|1>\n      n = 1 (D4) o 2 (D5); sulla NanoHam 2.0 anche 3 (relè RL1, D8) e 4 (relè RL2, D9)
 ```
 
 La NanoHam accende o spegne l'uscita e manda subito `CH21` / `CH22` con il nuovo stato. Ogni altra riga
@@ -157,3 +157,45 @@ Le righe che iniziano con `#` sono informazioni, non misure: la GIGA le ignora.
 Senza modulo in fibra la UART trasmette lo stesso, perché non c'è controllo di flusso: i dati si perdono senza
 bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con il Wi-Fi acceso gli LM35 su A6/A7
 (CH5/CH6) possono leggere male.
+
+## Scheda 1.1 o 2.0 (firmware 0.7.0)
+
+Lo stesso firmware va sulle due schede. Il tipo si sceglie dalla nanoHam Console (o con `HW,20`) e resta salvato;
+quello predefinito è 1.1. Con la 2.0 cambiano i partitori di A0-A3 (1,75 · 11 · 5,7 · 5,7), gli LM35 si leggono su D2/D3
+e ci sono questi canali in più:
+
+| canale | valore |
+|---|---|
+| CH23, CH24 | 0 o 1, stato dei relè RL1 e RL2 |
+| CH25, CH26 | volt impostati sulle uscite DAC A e B (non misurati) |
+
+I comandi della scheda finiscono con `*HH`: XOR dei byte prima di `*`, due cifre esadecimali maiuscole. Una riga disturbata
+viene scartata, il PC la rimanda finché non vede la risposta. Dal monitor seriale USB si scrivono senza `*HH`.
+
+```
+HW,<11|20>                                     tipo di scheda
+INPOL,<1|2>,<H|L>                              livello che vale "attivo" per IN1 / IN2
+A0,<A|V>                                       CH9 in ampere (ACS712) o in volt all'ingresso READ1
+DAC<A|B>,MAN,<volt>                            uscita a mano, 0-5 V
+DAC<A|B>,PROP,<ch>,<in0>,<in1>,<out0>,<out1>   proporzionale a un canale CH1-CH20, fermo agli estremi
+DAC<A|B>,THR,<ch>,<soglia>,<isteresi>,<sotto>,<sopra>
+CALGET                                         chiede i coefficienti di calibrazione
+CALRAW,<id>                                    per 10 s manda anche il valore grezzo del canale
+CALSET,<id>,<gain>,<offset>,<aaaammgg>         salva: id = 1..4, 9 (A0 in volt), A, B (DAC)
+```
+
+Esempio: `DACA,MAN,2.500` diventa `DACA,MAN,2.500*6C`. Risposte:
+
+```
+#HW,<11|20>,<firmware>,<DAC presente 0|1>,<IN1 H|L>,<IN2 H|L>,<A0 A|V>      ogni 5 s e dopo ogni comando
+#DAC<A|B>,...                                  come il comando, ogni 5 s e dopo ogni comando (solo 2.0)
+#CAL<id>,<gain>,<offset>,<data>                dopo CALGET e CALSET
+#RAW<id>,<valore>                              dopo CALRAW
+```
+
+- I valori di ingresso dei DAC sono quelli mandati nel canale (volt, °C, ampere), prima di rapporto e offset della Console.
+- All'accensione relè e uscite sono spenti e i DAC a mano ripartono da 0 V. I modi `PROP` e `THR` sono salvati e riprendono da soli.
+- Se il canale seguito da un DAC non arriva da 1 s, quell'uscita va a 0 V.
+- Se cade il collegamento col PC, relè, uscite e DAC restano come sono.
+- Verso degli ingressi predefinito: `H` sulla 1.1, `L` sulla 2.0 (contatto pulito, ponticello JP1/JP2 inserito).
+- Ogni tipo di scheda ha la sua calibrazione salvata.

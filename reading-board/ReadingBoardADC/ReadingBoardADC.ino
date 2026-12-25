@@ -53,7 +53,31 @@
  *   nome   = nome scelto dall'utente (es. 10GHz), salvato nella scheda: "LABEL,<nome>" da fibra o Wi-Fi,
  *            "LABEL <nome>" dal monitor seriale USB (massimo 24 caratteri, senza virgole).
  * Attenzione: sull'ESP32-S3 l'ADC2 (A4..A7, quindi gli LM35 su A6/A7) e' condiviso
- * col Wi-Fi: con il Wi-Fi acceso CH5/CH6 possono saltare o leggere male.
+ * col Wi-Fi: con il Wi-Fi acceso CH5/CH6 possono saltare o leggere male (solo scheda 1.1).
+ *
+ * Scheda 1.1 o 2.0 (salvata nella scheda, predefinita 1.1): lo stesso firmware va su tutte e due.
+ * Sulla 2.0 cambiano i partitori di A0..A3 (DIV_20) e in piu' ci sono:
+ *   CH5/CH6 LM35 letti su D2/D3 (ADC1): funzionano anche con il Wi-Fi acceso
+ *   CH23 / CH24     stato dei rele' RL1 (D8) / RL2 (D9), comandi "OUT3,<0|1>" / "OUT4,<0|1>"
+ *   CH25 / CH26     tensione impostata sulle uscite DAC A / B (MCP4728 a 0x60, 0..5 V)
+ * Comandi della scheda, da fibra o Wi-Fi, con somma di controllo "*HH" in fondo (XOR dei byte prima di '*',
+ * due cifre esadecimali): una riga disturbata non deve muovere un'uscita. Dal monitor USB: uguali, senza "*HH".
+ *   HW,<11|20>                          tipo di scheda
+ *   INPOL,<1|2>,<H|L>                   livello che vale "attivo" (1) per IN1 / IN2
+ *   A0,<A|V>                            CH9 = ampere (ACS712) oppure volt all'ingresso READ1
+ *   DAC<A|B>,MAN,<volt>                 uscita a mano (all'accensione riparte da 0 V)
+ *   DAC<A|B>,PROP,<ch>,<in0>,<in1>,<out0>,<out1>    proporzionale al canale, fermo agli estremi
+ *   DAC<A|B>,THR,<ch>,<soglia>,<isteresi>,<sotto>,<sopra>
+ *                                       "sopra" se il canale supera la soglia, "sotto" se scende a soglia - isteresi
+ *   CALGET                              manda i coefficienti di calibrazione
+ *   CALRAW,<id>                         per 10 s manda anche il valore grezzo di quel canale (id 1..4, 9; 0 = basta)
+ *   CALSET,<id>,<gain>,<offset>,<aaaammgg>   salva i coefficienti (id 1..4, 9 con A0 in volt, A, B)
+ * Risposte (stato ogni 5 s e dopo ogni comando):
+ *   #HW,<11|20>,<firmware>,<DAC presente 0|1>,<IN1 H|L>,<IN2 H|L>,<A0 A|V>
+ *   #DAC<A|B>,<MAN|PROP|THR>,...        come il comando
+ *   #CAL<id>,<gain>,<offset>,<data>     solo dopo CALGET e CALSET
+ *   #RAW<id>,<valore>                   solo dopo CALRAW
+ * Se il canale che guida un DAC non arriva da 1 s, quell'uscita va a 0 V.
  *
  * Altre schede (UNO R4 WiFi, prove): due DFR1184
  *   Modulo A  0x48 (A1=0 A0=0)  AIN1 -> CH1, AIN2 -> CH2
@@ -138,14 +162,41 @@ NanoDigital nanoDin[2] = {
 };
 // Uscite (nanoHam_09: Out_1 = GPIO 4, Out_2 = GPIO 5, HIGH = acceso): pin, canale di stato.
 struct NanoOutput { uint8_t pin; uint8_t ch; bool on; };
-NanoOutput nanoOut[2] = {
+NanoOutput nanoOut[4] = {
   { 4, 21, false },          // Out 1
   { 5, 22, false },          // Out 2
+  { 8, 23, false },          // rele' RL1 (solo scheda 2.0)
+  { 9, 24, false },          // rele' RL2 (solo scheda 2.0)
 };
+// Scheda 2.0: uscite DAC A / B, MCP4728 (Vref interno 2,048 V) + MCP6002 a guadagno 2,5.
+const char     FW_VERSION[]  = "0.7.0";
+const uint8_t  ADDR_DAC      = 0x60;
+const float    DAC_FULL_V    = 5.12f;    // 2,048 V x 2,5, codice 4096
+const float    DAC_MAX_V     = 5.0f;
+const uint8_t  DAC_CH        = 25;       // CH25 = DAC A, CH26 = DAC B
+const uint16_t DAC_MS        = 50;
+const uint16_t DAC_STALE_MS  = 1000;     // canale sorgente fermo da tanto: uscita a 0 V
+const uint8_t  SRC_CH_MAX    = 20;       // un DAC segue solo le misure (CH1..CH20), non le uscite
+enum DacMode : uint8_t { DAC_MAN = 0, DAC_PROP = 1, DAC_THR = 2 };
+struct DacCfg { uint8_t mode; uint8_t src; float p[4]; };   // PROP: in0 in1 out0 out1; THR: soglia isteresi sotto sopra
+DacCfg   dacCfg[2]  = { { DAC_MAN, 1, { 0, 10, 0, 5 } }, { DAC_MAN, 1, { 0, 10, 0, 5 } } };
+float    dacMan[2]  = { 0, 0 };          // valore a mano: non si salva, all'accensione 0 V
+float    dacCal[2][2] = { { 1, 0 }, { 1, 0 } };   // gain, offset (volt)
+uint8_t  hwRev      = 11;                // 11 = scheda 1.1, 20 = scheda 2.0
+uint8_t  inPol[2]   = { 255, 255 };      // 1 = attivo alto, 0 = attivo basso, 255 = predefinito della scheda
+float    lastVal[SRC_CH_MAX + 1];        // ultimo valore mandato per canale, per i DAC
+uint32_t lastValAt[SRC_CH_MAX + 1];      // 0 = mai arrivato
+uint8_t  rawCh      = 0;                 // canale di cui mandare anche il grezzo (CALRAW)
+uint32_t rawSince   = 0;
 // ACS712-30A su A0, come readCurrent() di nanoHam_09: I = 1.51 * (V - 1.65) / sensibilita'.
 const float ACS_ZERO_V = 1.65f;
 const float ACS_SENS   = 0.056f;  // V/A
 const float ACS_K      = 1.51f;
+// Partitori nominali (volt all'ingresso = volt al pin x rapporto) di A0..A3. Sulla 1.1 restano quelli di sempre,
+// a cui si riferiscono le calibrazioni gia' salvate. L'errore delle resistenze si toglie con la calibrazione.
+const float DIV_11[4]  = { ACS_K, 10.0f, 5.0f, 5.0f };
+const float DIV_20[4]  = { 1.75f, 11.0f, 5.7f, 5.7f };
+float a0Ratio = ACS_K;
 // INA219 (0x40, default di accensione: 32 V, +-320 mV, 12 bit, continuo).
 const uint8_t  ADDR_INA219  = 0x40;
 const float    INA_SHUNT    = 0.1f;   // ohm, R100 del modulo (3,2 A max)
@@ -201,6 +252,7 @@ Module mods[NUM_MODULES] = {
 
 float    lastV[5] = { -1, -1, -1, -1, -1 };   // ultima tensione per CH1..CH4 (<0 = nessun dato)
 uint32_t lastPrint = 0;
+bool     a0Volts = false;  // A0: false = ampere (ACS712), true = volt all'ingresso
 uint8_t  wizCh = 0;        // calibrazione guidata: 0 = non attiva, altrimenti canale 1..4
 
 uint8_t  ain = 1;          // ingresso in conversione su entrambi i moduli (1/2)
@@ -296,19 +348,28 @@ void calDefaults() {
   for (uint8_t i = 0; i < 5; i++) { cal.gain[i] = 1.0f; cal.offset[i] = 0.0f; }
 }
 
+// Un posto per tipo di scheda: i partitori sono diversi, e una Nano spostata dalla 1.1 alla 2.0 non deve
+// portarsi dietro la calibrazione dell'altra (che resta salvata).
+int calAddr() {
+#ifdef NANOHAM
+  if (hwRev == 20) return 64;
+#endif
+  return 0;
+}
+
 void calLoad() {
 #if defined(ARDUINO_ARCH_ESP32)
-  EEPROM.begin(sizeof(CalData));
+  EEPROM.begin(64 + sizeof(CalData));
 #endif
-  EEPROM.get(0, cal);
+  EEPROM.get(calAddr(), cal);
   bool ok = cal.magic == CAL_MAGIC;
-  for (uint8_t i = 1; i <= 4 && ok; i++)
+  for (uint8_t i = 0; i <= 4 && ok; i++)
     ok = isfinite(cal.gain[i]) && isfinite(cal.offset[i]) && cal.gain[i] > 0.1f && cal.gain[i] < 10.0f;
   if (!ok) calDefaults();
 }
 
 void calSave() {
-  EEPROM.put(0, cal);
+  EEPROM.put(calAddr(), cal);
 #if defined(ARDUINO_ARCH_ESP32)
   EEPROM.commit();
 #endif
@@ -387,10 +448,12 @@ String idLine() {
   return String("#ID,") + chipCode + ',' + boardLabel + '\n';
 }
 
+String boardStatusLines();   // stato della scheda (#HW, #DAC), piu' sotto
+
 // Stato e identita' su fibra e Wi-Fi (ogni 5 s e dopo ogni cambio).
 void wifiSendStatus() {
   wifiStatusAt = millis();
-  String l = wifiStatusLine() + idLine();
+  String l = wifiStatusLine() + idLine() + boardStatusLines();
   linkWrite(l.c_str(), l.length());
 }
 
@@ -557,14 +620,30 @@ void wifiTask() {
 }
 #endif
 
+// Posto dei coefficienti di un canale: CH1..CH4, piu' CH9 (A0) nel posto 0 quando si legge in volt; -1 = non calibrato.
+int8_t calSlot(uint8_t ch) {
+  if (ch >= 1 && ch <= 4) return ch;
+  return ch == 9 && a0Volts ? 0 : -1;
+}
+
 void sendMeasure(uint8_t ch, float raw) {
   float volts = raw;
-  if (ch >= 1 && ch <= 4) {
-    lastRaw[ch] = raw;
-    volts = raw * cal.gain[ch] + cal.offset[ch];
+  int8_t slot = calSlot(ch);
+  if (slot >= 0) {
+    lastRaw[slot] = raw;
+    volts = raw * cal.gain[slot] + cal.offset[slot];
   }
   if (volts < 0.0f) volts = 0.0f;
   if (ch <= 4) lastV[ch] = volts;
+#ifdef NANOHAM
+  if (ch <= SRC_CH_MAX) { lastVal[ch] = volts; lastValAt[ch] = millis() | 1; }   // | 1: mai 0, puo' essere 1 ms avanti
+  if (rawCh && ch == rawCh) {
+    char rb[32];
+    int rn = snprintf(rb, sizeof(rb), "#RAW%u,%.5f\n", (unsigned)ch, raw);
+    linkWrite(rb, rn);
+    if (millis() - rawSince > 10000) rawCh = 0;
+  }
+#endif
   char buf[32];
   int n = snprintf(buf, sizeof(buf), "CH%u,%s\n", (unsigned)ch, String(volts, 3).c_str());
   if (n > 0) linkWrite(buf, min(n, (int)sizeof(buf) - 1));
@@ -661,8 +740,289 @@ void inaTask() {
   sendMeasure(14, ((uint16_t)bus >> 3) * 0.004f);              // bus: 4 mV per bit
 }
 
+// ---------------- scheda 1.1 / 2.0 ----------------
+
+uint8_t outCount() { return hwRev == 20 ? 4 : 2; }
+
+// Predefinito: 1.1 attivo alto (come sempre); 2.0 attivo basso (contatto pulito, ponticello JP1/JP2 inserito).
+bool inActiveHigh(uint8_t i) { return inPol[i] == 255 ? hwRev != 20 : inPol[i] == 1; }
+
+bool     dacPresent = false;
+bool     dacHigh[2] = { false, false };       // soglia: stato attuale
+int16_t  dacCode[2] = { -1, -1 };             // ultimo codice scritto
+uint32_t dacLast = 0, dacTryAt = 0, dacBusyAt = 0, dacRefreshAt = 0;
+bool     dacBusy = false;                     // EEPROM del DAC in scrittura (max 50 ms)
+
+// Scrive l'uscita i (0 = A, 1 = B), Vref interno, guadagno 1, subito attiva.
+bool dacWrite(uint8_t i, uint16_t code) {
+  I2C_BUS.beginTransmission(ADDR_DAC);
+  I2C_BUS.write((uint8_t)(0x40 | (i << 1)));
+  I2C_BUS.write((uint8_t)(0x80 | (code >> 8)));
+  I2C_BUS.write((uint8_t)(code & 0xFF));
+  return I2C_BUS.endTransmission() == 0;
+}
+
+// Cerca il DAC e controlla che la sua EEPROM lo faccia partire da 0 V: la scrive solo se e' diversa.
+void dacInit() {
+  dacTryAt = millis();
+  dacCode[0] = dacCode[1] = -1;
+  dacPresent = probe(ADDR_DAC);
+  if (!dacPresent) return;
+  bool ok = I2C_BUS.requestFrom(ADDR_DAC, (uint8_t)24) == 24;
+  if (!ok) { dacPresent = false; return; }
+  for (uint8_t k = 0; k < 24; k++) {          // per canale: 3 byte del registro, 3 della EEPROM
+    uint8_t b = I2C_BUS.read();
+    if (k % 6 == 4 && b != 0x80) ok = false;
+    if (k % 6 == 5 && b != 0x00) ok = false;
+  }
+  if (ok) return;
+  I2C_BUS.beginTransmission(ADDR_DAC);
+  I2C_BUS.write((uint8_t)0x50);               // scrittura in sequenza A..D, registro ed EEPROM
+  for (uint8_t k = 0; k < 4; k++) { I2C_BUS.write((uint8_t)0x80); I2C_BUS.write((uint8_t)0x00); }
+  I2C_BUS.endTransmission();
+  dacBusy = true;
+  dacBusyAt = millis();
+}
+
+// Tensione voluta sull'uscita i secondo il modo.
+float dacTarget(uint8_t i) {
+  const DacCfg &c = dacCfg[i];
+  if (c.mode == DAC_MAN) return dacMan[i];
+  if (!lastValAt[c.src] || (int32_t)(millis() - lastValAt[c.src]) > DAC_STALE_MS) { dacHigh[i] = false; return 0.0f; }
+  float v = lastVal[c.src];
+  if (c.mode == DAC_PROP) return c.p[2] + constrain((v - c.p[0]) / (c.p[1] - c.p[0]), 0.0f, 1.0f) * (c.p[3] - c.p[2]);
+  if (v > c.p[0]) dacHigh[i] = true;
+  else if (v <= c.p[0] - c.p[1]) dacHigh[i] = false;
+  return dacHigh[i] ? c.p[3] : c.p[2];
+}
+
+void dacTask(bool report) {
+  if (hwRev != 20) return;
+  if (dacBusy) { if (millis() - dacBusyAt < 60) return; dacBusy = false; }
+  if (!dacPresent) {
+    if (millis() - dacTryAt >= RETRY_MS) { dacInit(); if (dacPresent) wifiSendStatus(); }
+    return;
+  }
+  if (!report && millis() - dacLast < DAC_MS) return;
+  dacLast = millis();
+  bool refresh = millis() - dacRefreshAt >= 1000;           // riscritto ogni secondo: se il DAC si e' riavviato riprende
+  if (refresh) dacRefreshAt = millis();
+  for (uint8_t i = 0; i < 2; i++) {
+    float t = constrain(dacTarget(i), 0.0f, DAC_MAX_V);
+    int16_t code = 0;                                       // 0 V = sempre codice 0
+    if (t > 0.0f) code = constrain((int)lroundf((t * dacCal[i][0] + dacCal[i][1]) / DAC_FULL_V * 4096.0f), 0, 4095);
+    if (code != dacCode[i] || refresh) {
+      if (!dacWrite(i, code)) { dacPresent = false; dacTryAt = millis(); wifiSendStatus(); return; }
+      dacCode[i] = code;
+    }
+    if (report) sendMeasure(DAC_CH + i, t);
+  }
+}
+
+// Pin e sensori secondo la scheda. Rele' e DAC partono spenti; sulla 1.1 D2, D3, D8 e D9 non si toccano.
+void hwApply() {
+  nanoIn[4].pin = hwRev == 20 ? D2 : A6;
+  nanoIn[5].pin = hwRev == 20 ? D3 : A7;
+  const float *div = hwRev == 20 ? DIV_20 : DIV_11;
+  a0Ratio = div[0];
+  for (uint8_t i = 1; i < 4; i++) nanoIn[i].ratio = div[i];
+  for (uint8_t i = 0; i < NANO_NIN; i++) {
+    nanoIn[i].sumMv = 0; nanoIn[i].n = 0; nanoV[i] = -1.0f;
+    analogSetPinAttenuation(nanoIn[i].pin, ADC_11db);
+  }
+  for (uint8_t i = 2; i < 4; i++) {
+    nanoOut[i].on = false;
+    if (hwRev == 20) { digitalWrite(nanoOut[i].pin, LOW); pinMode(nanoOut[i].pin, OUTPUT); }
+  }
+  dacMan[0] = dacMan[1] = 0.0f;
+  dacHigh[0] = dacHigh[1] = false;
+  if (hwRev == 20) dacInit();
+  else dacPresent = false;
+}
+
+void hwSet(uint8_t rev) {
+  if (rev == hwRev) return;
+  if (hwRev == 20) {                                        // dalla 2.0 alla 1.1: tutto spento, poi pin liberi
+    for (uint8_t i = 2; i < 4; i++) { digitalWrite(nanoOut[i].pin, LOW); pinMode(nanoOut[i].pin, INPUT); }
+    if (dacPresent) for (uint8_t i = 0; i < 2; i++) dacWrite(i, 0);
+  }
+  hwRev = rev;
+  calLoad();
+  prefs.begin("nanoham", false);
+  prefs.putUChar("hw", rev);
+  prefs.end();
+  hwApply();
+}
+
+bool dacCfgOk(const DacCfg &c) {
+  if (c.mode > DAC_THR || c.src < 1 || c.src > SRC_CH_MAX) return false;
+  for (float x : c.p) if (!isfinite(x)) return false;
+  if (c.p[2] < 0 || c.p[2] > DAC_MAX_V || c.p[3] < 0 || c.p[3] > DAC_MAX_V) return false;
+  return c.mode != DAC_PROP ? c.p[1] >= 0 : c.p[0] != c.p[1];
+}
+
+bool calCoefOk(float g, float o) { return isfinite(g) && isfinite(o) && g > 0.1f && g < 10.0f && fabsf(o) < 10.0f; }
+
+// Prima di wifiLoad: impostazioni della scheda salvate in NVS.
+void hwLoad() {
+  prefs.begin("nanoham", true);
+  hwRev = prefs.getUChar("hw", 11) == 20 ? 20 : 11;
+  inPol[0] = prefs.getUChar("pol1", 255);
+  inPol[1] = prefs.getUChar("pol2", 255);
+  a0Volts = prefs.getUChar("a0v", 0) == 1;
+  DacCfg c;
+  float g[2];
+  for (uint8_t i = 0; i < 2; i++) {
+    if (prefs.getBytes(i ? "dacB" : "dacA", &c, sizeof(c)) == sizeof(c) && dacCfgOk(c)) dacCfg[i] = c;
+    if (prefs.getBytes(i ? "dcalB" : "dcalA", g, sizeof(g)) == sizeof(g) && calCoefOk(g[0], g[1])) {
+      dacCal[i][0] = g[0]; dacCal[i][1] = g[1];
+    }
+  }
+  prefs.end();
+}
+
+String dacLine(uint8_t i) {
+  const DacCfg &c = dacCfg[i];
+  char b[96];
+  if (c.mode == DAC_MAN) snprintf(b, sizeof(b), "#DAC%c,MAN,%.3f\n", 'A' + i, dacMan[i]);
+  else snprintf(b, sizeof(b), "#DAC%c,%s,%u,%.3f,%.3f,%.3f,%.3f\n", 'A' + i, c.mode == DAC_PROP ? "PROP" : "THR",
+                (unsigned)c.src, c.p[0], c.p[1], c.p[2], c.p[3]);
+  return String(b);
+}
+
+String boardStatusLines() {
+  String l = String("#HW,") + (int)hwRev + ',' + FW_VERSION + ',' + (dacPresent ? '1' : '0') + ','
+           + (inActiveHigh(0) ? 'H' : 'L') + ',' + (inActiveHigh(1) ? 'H' : 'L') + ',' + (a0Volts ? 'V' : 'A') + '\n';
+  if (hwRev == 20) l += dacLine(0) + dacLine(1);
+  return l;
+}
+
+// Coefficienti di un canale: id '1'..'4', '9', 'A', 'B'.
+void calSendLine(char id) {
+  float g, o;
+  if (id == 'A' || id == 'B') { g = dacCal[id - 'A'][0]; o = dacCal[id - 'A'][1]; }
+  else { uint8_t s = id == '9' ? 0 : id - '0'; g = cal.gain[s]; o = cal.offset[s]; }
+  char key[4] = { 'c', hwRev == 20 ? 'e' : 'd', id, 0 };     // data, una per tipo di scheda
+  prefs.begin("nanoham", true);
+  uint32_t date = prefs.getUInt(key, 0);
+  prefs.end();
+  char b[64];
+  int n = snprintf(b, sizeof(b), "#CAL%c,%.6f,%.6f,%lu\n", id, g, o, (unsigned long)date);
+  linkWrite(b, n);
+}
+
+bool calSetCoef(char id, float g, float o, uint32_t date) {
+  if (!calCoefOk(g, o)) return false;
+  char key[4] = { 'c', hwRev == 20 ? 'e' : 'd', id, 0 };     // data, una per tipo di scheda
+  if (id == 'A' || id == 'B') {
+    uint8_t i = id - 'A';
+    dacCal[i][0] = g; dacCal[i][1] = o;
+    prefs.begin("nanoham", false);
+    prefs.putBytes(i ? "dcalB" : "dcalA", dacCal[i], sizeof(dacCal[i]));
+  } else {
+    uint8_t s = id == '9' ? 0 : id - '0';
+    cal.gain[s] = g; cal.offset[s] = o;
+    calSave();
+    prefs.begin("nanoham", false);
+  }
+  prefs.putUInt(key, date);
+  prefs.end();
+  calSendLine(id);
+  return true;
+}
+
+// Legge esattamente n numeri separati da virgole.
+bool readNums(const char *s, float *v, uint8_t n) {
+  for (uint8_t i = 0; i < n; i++) {
+    char *e;
+    v[i] = strtof(s, &e);
+    if (e == s || !isfinite(v[i]) || *e != (i + 1 < n ? ',' : 0)) return false;
+    s = e + 1;
+  }
+  return true;
+}
+
+bool dacCommand(uint8_t i, const char *a) {
+  if (hwRev != 20) return false;
+  float v[5];
+  if (strncmp(a, "MAN,", 4) == 0) {
+    if (!readNums(a + 4, v, 1) || v[0] < 0 || v[0] > DAC_MAX_V) return false;
+    dacMan[i] = v[0];
+    if (dacCfg[i].mode == DAC_MAN) { wifiSendStatus(); return true; }   // niente scritture in memoria a ogni ritocco
+    dacCfg[i].mode = DAC_MAN;
+  } else {
+    DacCfg c;
+    if (strncmp(a, "PROP,", 5) == 0) { c.mode = DAC_PROP; a += 5; }
+    else if (strncmp(a, "THR,", 4) == 0) { c.mode = DAC_THR; a += 4; }
+    else return false;
+    if (!readNums(a, v, 5) || v[0] < 1 || v[0] > SRC_CH_MAX) return false;
+    c.src = (uint8_t)v[0];
+    for (uint8_t k = 0; k < 4; k++) c.p[k] = v[k + 1];
+    if (!dacCfgOk(c)) return false;
+    dacCfg[i] = c;
+    dacHigh[i] = false;
+    dacMan[i] = 0.0f;
+  }
+  prefs.begin("nanoham", false);
+  prefs.putBytes(i ? "dacB" : "dacA", &dacCfg[i], sizeof(DacCfg));
+  prefs.end();
+  wifiSendStatus();
+  return true;
+}
+
+// Comandi della scheda (vedi in cima al file), senza somma di controllo. false = non riconosciuto o non valido.
+bool boardCommand(const char *l) {
+  size_t len = strlen(l);
+  if (strcmp(l, "HW,11") == 0 || strcmp(l, "HW,20") == 0) hwSet(l[3] == '2' ? 20 : 11);
+  else if (len == 9 && strncmp(l, "INPOL,", 6) == 0 && (l[6] == '1' || l[6] == '2') && l[7] == ','
+           && (l[8] == 'H' || l[8] == 'L')) {
+    uint8_t i = l[6] - '1';
+    inPol[i] = l[8] == 'H';
+    prefs.begin("nanoham", false);
+    prefs.putUChar(i ? "pol2" : "pol1", inPol[i]);
+    prefs.end();
+  } else if (strcmp(l, "A0,A") == 0 || strcmp(l, "A0,V") == 0) {
+    a0Volts = l[3] == 'V';
+    prefs.begin("nanoham", false);
+    prefs.putUChar("a0v", a0Volts);
+    prefs.end();
+  } else if (len > 5 && strncmp(l, "DAC", 3) == 0 && (l[3] == 'A' || l[3] == 'B') && l[4] == ',') {
+    return dacCommand(l[3] - 'A', l + 5);
+  } else if (strcmp(l, "CALGET") == 0) {
+    for (const char *c = hwRev == 20 ? "12349AB" : "12349"; *c; c++) calSendLine(*c);
+    return true;
+  } else if (len == 8 && strncmp(l, "CALRAW,", 7) == 0) {
+    uint8_t ch = l[7] - '0';
+    if (ch != 0 && calSlot(ch) < 0) return false;
+    rawCh = ch;
+    rawSince = millis();
+    return true;
+  } else if (len > 9 && strncmp(l, "CALSET,", 7) == 0 && strchr("12349AB", l[7]) && l[8] == ',') {
+    float v[2];
+    const char *d = strrchr(l, ',');
+    char nums[48];
+    if (d <= l + 9 || (size_t)(d - l - 9) >= sizeof(nums)) return false;
+    memcpy(nums, l + 9, d - l - 9);
+    nums[d - l - 9] = 0;
+    return readNums(nums, v, 2) && calSetCoef(l[7], v[0], v[1], strtoul(d + 1, NULL, 10));
+  } else return false;
+  wifiSendStatus();
+  return true;
+}
+
+// Riga con somma di controllo "...*HH": la toglie se e' giusta.
+bool checkSum(char *l) {
+  char *st = strrchr(l, '*');
+  if (!st || strlen(st) != 3 || !isxdigit(st[1]) || !isxdigit(st[2])) return false;
+  uint8_t x = 0;
+  for (char *c = l; c < st; c++) x ^= (uint8_t)*c;
+  if (x != strtoul(st + 1, NULL, 16)) return false;
+  *st = 0;
+  return true;
+}
+
 void setOutput(uint8_t n, bool on) {
-  if (n < 1 || n > 2) return;
+  if (n < 1 || n > outCount()) return;
   nanoOut[n - 1].on = on;
   digitalWrite(nanoOut[n - 1].pin, on ? HIGH : LOW);
   sendMeasure(nanoOut[n - 1].ch, on ? 1.0f : 0.0f);           // conferma subito
@@ -670,11 +1030,11 @@ void setOutput(uint8_t n, bool on) {
 
 // Comandi dalla fibra o dal Wi-Fi, righe esatte:
 //   "OUT<n>,<0|1>"  e  "WIFISSID,<rete>" "WIFIPASS,<password>" "WIFINAME,<nome>" "WIFIMODE,<FIBER|WIFI|BOTH>"
-//   "WIFISCAN" (ricerca reti) "LABEL,<nome>".
+//   "WIFISCAN" (ricerca reti) "LABEL,<nome>", e i comandi della scheda con "*HH" (boardCommand).
 // Il resto si scarta (un byte disturbato in fibra rovina la riga, il PC la rimanda).
 void linkLine(char *l, uint8_t len) {
   if (len == 6 && strncmp(l, "OUT", 3) == 0 && l[4] == ','
-      && (l[3] == '1' || l[3] == '2') && (l[5] == '0' || l[5] == '1')) {
+      && l[3] >= '1' && l[3] <= '0' + outCount() && (l[5] == '0' || l[5] == '1')) {
     setOutput(l[3] - '0', l[5] == '1');
   } else if (len >= 6 && strncmp(l, "LABEL,", 6) == 0) {
     setLabel(l + 6);
@@ -685,6 +1045,8 @@ void linkLine(char *l, uint8_t len) {
     memcpy(key, l + 4, 4);
     key[4] = 0;
     wifiSet(key, l + 9);
+  } else if (checkSum(l)) {
+    boardCommand(l);
   }
 }
 
@@ -731,11 +1093,12 @@ void nanoTask() {
     for (uint8_t i = 0; i < NANO_NIN; i++) {
       if (nanoV[i] < 0.0f) continue;
       float v = nanoV[i];
-      if (nanoIn[i].ch == 9) v = ACS_K * (v - ACS_ZERO_V) / ACS_SENS;   // ACS712 -> ampere
+      if (nanoIn[i].ch == 9) v = a0Volts ? a0Ratio * v : (a0Ratio * v - ACS_K * ACS_ZERO_V) / ACS_SENS;   // volt al morsetto o ampere
       sendMeasure(nanoIn[i].ch, v);
     }
-    for (NanoDigital &d : nanoDin) sendMeasure(d.ch, digitalRead(d.pin) == HIGH ? 1.0f : 0.0f);
-    for (NanoOutput &o : nanoOut) sendMeasure(o.ch, o.on ? 1.0f : 0.0f);
+    for (uint8_t i = 0; i < 2; i++) sendMeasure(nanoDin[i].ch, (digitalRead(nanoDin[i].pin) == HIGH) == inActiveHigh(i) ? 1.0f : 0.0f);
+    for (uint8_t i = 0; i < outCount(); i++) sendMeasure(nanoOut[i].ch, nanoOut[i].on ? 1.0f : 0.0f);
+    dacTask(true);
   }
 }
 #endif
@@ -884,18 +1247,22 @@ void handleCommand(char *line) {
 #endif
   for (char *c = line; *c; c++) *c = toupper(*c);
   if (wizCh) { wizInput(line); return; }
+#ifdef NANOHAM
+  if (strcmp(line, "HW") == 0) { calReply(boardStatusLines().c_str()); return; }
+  if (boardCommand(line)) { calReply("OK"); return; }
+#endif
   char *tok = strtok(line, " \t");
 #ifdef NANOHAM
   if (tok && strcmp(tok, "OUT") == 0) {
     char *a = strtok(NULL, " \t"), *b = strtok(NULL, " \t");
-    if (a && b && (atoi(a) == 1 || atoi(a) == 2) && (strcmp(b, "0") == 0 || strcmp(b, "1") == 0)) {
+    if (a && b && atoi(a) >= 1 && atoi(a) <= outCount() && (strcmp(b, "0") == 0 || strcmp(b, "1") == 0)) {
       setOutput(atoi(a), b[0] == '1');
       calReply("OK");
-    } else calReply("Uso: OUT <1|2> <0|1>");
+    } else calReply("Uso: OUT <n> <0|1> (n = 1, 2; sulla 2.0 anche 3 = RL1, 4 = RL2)");
     return;
   }
 #endif
-  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1 | WIFI | LABEL"); return; }
+  if (!tok || strcmp(tok, "CAL") != 0) { calReply("Comandi: CAL AUTO | CAL SHOW | CAL n LO v | CAL n HI v | CAL n v | CAL n RESET | OUT n 0/1 | WIFI | LABEL | HW"); return; }
 
   tok = strtok(NULL, " \t");
   if (!tok || strcmp(tok, "SHOW") == 0) { for (uint8_t i = 1; i <= 4; i++) calPrintCh(i); return; }
@@ -974,16 +1341,22 @@ void setup() {
 #endif
 #endif
   LINK_SERIAL.begin(LINK_BAUD);
+#ifdef NANOHAM
+  hwLoad();       // prima di calLoad: ogni tipo di scheda ha la sua calibrazione
+#endif
   calLoad();
 #ifdef NANOHAM
   analogReadResolution(12);
   for (NanoInput &n : nanoIn) analogSetPinAttenuation(n.pin, ADC_11db);
   for (NanoDigital &d : nanoDin) pinMode(d.pin, INPUT);   // come nanoHam_09, senza pull-up
-  for (NanoOutput &o : nanoOut) { digitalWrite(o.pin, LOW); pinMode(o.pin, OUTPUT); }   // spente
-  wifiLoad();
+  for (uint8_t i = 0; i < 2; i++) { digitalWrite(nanoOut[i].pin, LOW); pinMode(nanoOut[i].pin, OUTPUT); }   // spente
 #endif
   I2C_BUS.begin();
   I2C_BUS.setClock(100000);
+#ifdef NANOHAM
+  hwApply();      // rele' e DAC della 2.0 a zero, prima del Wi-Fi
+  wifiLoad();
+#endif
 
   for (Module &m : mods) {
     m.present = probe(m.addr);
@@ -1010,6 +1383,7 @@ void loop() {
 #endif
 #ifdef NANOHAM
   nanoTask();
+  dacTask(false);
   inaTask();
   linkCommandTask();
   wifiTask();
