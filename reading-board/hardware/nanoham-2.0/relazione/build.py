@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "1.2", "25 dicembre 2026"
+REV, DATE = "1.3", "25 dicembre 2026"
 LOGO = (HERE / "logo.svg").read_text()
 LANG = "it"
 
@@ -89,11 +89,11 @@ def block_diagram():
     b += box(6, 156, 82, 30, "T1, T2", (t("LM35 probes", "sonde LM35"),)) + line((88, 171), (112, 171), end=True)
     b += box(112, 156, 102, 30, t("10 kΩ, 1 µF filter", "Filtro 10 kΩ, 1 µF")) + line((214, 171), (258, 171), end=True) + txt(236, 167, "A6 A7")
     b += box(6, 200, 82, 30, "IN1, IN2", (t("jumper JP1, JP2", "ponticelli JP1, JP2"),)) + line((88, 215), (112, 215), end=True)
-    b += box(112, 200, 102, 30, t("ESD, filter, LED", "ESD, filtro, LED")) + line((214, 215), (258, 215), end=True) + txt(236, 211, "D6 D7")
+    b += box(112, 200, 102, 30, t("Protection, filter, LED", "Protezione, filtro, LED")) + line((214, 215), (258, 215), end=True) + txt(236, 211, "D6 D7")
     b += box(258, 14, 104, 216, "Arduino", ("Nano ESP32", "", "Wi-Fi", "Bluetooth LE", "USB-C"), "n")
     right = [(14, "MCP4728 + MCP6002", (t("12-bit DAC, gain 2.5", "DAC a 12 bit, guad. 2,5"),), "DAC A, DAC B", "0-5 V", "I²C", 34),
              (62, t("MOSFET + relay", "MOSFET + relè"), ("G6K-2F-Y",), "RL1, RL2", "30 V 1 A", "D8 D9", 34),
-             (110, t("Status LEDs", "LED di stato"), (), "OUT1, OUT2", "3,3 V" if LANG == "it" else "3.3 V", "D4 D5", 34)]
+             (110, t("220 Ω + LED", "220 Ω + LED"), (), "OUT1, OUT2", "3,3 V" if LANG == "it" else "3.3 V", "D4 D5", 34)]
     for y, a, s, c, d, p, h in right:
         m = y + h / 2
         b += line((362, m), (406, m), end=True) + txt(384, m - 4, p)
@@ -104,7 +104,7 @@ def block_diagram():
     b += box(546, 198, 84, 34, "UART", (t("optional fiber", "fibra opzionale"),), "o")
     y = 262
     b += box(6, y, 82, 34, "VIN", ("9-15 V DC",)) + line((88, y + 17), (112, y + 17), end=True)
-    b += box(112, y, 102, 34, t("Fuse 1.6 A + TVS", "Fusibile 1,6 A + TVS")) + line((214, y + 17), (258, y + 17), end=True)
+    b += box(112, y, 102, 34, t("MOSFET, fuse, TVS", "MOSFET, fusibile, TVS")) + line((214, y + 17), (258, y + 17), end=True)
     b += box(258, y, 104, 34, "AP63205", (t("switching, 5 V", "switching, 5 V"),)) + line((362, y + 17), (406, y + 17), end=True) + txt(384, y + 13, "5 V")
     b += box(406, y, 116, 34, "AMS1117-3.3", (t("linear, 3.3 V", "lineare, 3,3 V"),)) + line((522, y + 17), (546, y + 17), end=True)
     b += box(546, y, 84, 34, "POWER", (t("5 V and 3.3 V pins", "pin 5 V e 3,3 V"),))
@@ -166,16 +166,16 @@ def pages():
 <h2>In sintesi</h2>
 <p>La NanoHam 2.0 legge tensioni, temperature e contatti a distanza, comanda relè e uscite analogiche e manda i dati al PC via Wi-Fi o fibra ottica. Rispetto alla v1.1 ha due uscite analogiche, due relè, un reset remoto isolato e un'alimentazione che scalda molto meno. Schema e circuito stampato sono finiti e i file di produzione sono pronti.</p>
 <p>Le verifiche fatte finora sono calcoli, simulazioni e controlli sui file. <b>La scheda non è ancora stata costruita, quindi nessun valore di questa relazione è misurato.</b> Le simulazioni hanno fatto emergere un solo errore di schema, sui partitori degli ingressi, già corretto. I controlli del circuito stampato, ripetuti dopo le ultime modifiche, non hanno trovato altri errori elettrici.</p>
-<p class="small"><b>Revisione 1.2:</b> montaggio completo da JLCPCB e costi aggiornati. <b>Revisione 1.1:</b> controlli ripetuti, componenti esauriti sostituiti, alimentazione del Nano verificata, errore delle uscite analogiche ricalcolato, limiti d'uso aggiunti.</p>
+<p class="small"><b>Revisione 1.3:</b> aggiunte tre protezioni, su VIN invertita, ingressi IN1 e IN2 fino a 24 V e corto circuito di OUT1 e OUT2. Simulazioni, controlli e costi aggiornati.</p>
 {table(["Grandezza", "Valore di progetto", "Origine"], [
- ["Alimentazione", "9-15 V DC, 5 V interni fino a 2 A, consigliati 1,5 A continui", D + C],
+ ["Alimentazione", "9-15 V DC protetta da inversione, 5 V interni fino a 2 A, consigliati 1,5 A continui", D + C],
  ["Ingressi analogici", "4, fondo scala 5, 30, 15 e 15 V, disturbo a 50 Hz ridotto di 15-20 dB", C + S],
  ["Uscite analogiche", "2, da 0 a circa 4,95 V, passo 1,25 mV", C + S],
  ["Relè", "2 contatti puliti, 30 V 1 A, scatto garantito fino a 70 °C di bobina", D + S],
- ["Ingressi e uscite digitali", "2 ingressi, contatto pulito o 3,3 V; 2 uscite logiche a 3,3 V", C + S],
+ ["Ingressi e uscite digitali", "2 ingressi, contatto pulito o segnale da 3,3 a 24 V; 2 uscite logiche a 3,3 V", C + S],
  ["Reset remoto", "5-24 V, isolato, distanza sul circuito 2,9 mm", C + S],
  ["Scheda", "100 × 80 mm, 4 strati, processore Arduino Nano ESP32 su zoccoli", "Progetto"],
- ["Costo stimato", "circa 110 dollari, al massimo 130, per 2 schede montate, senza spedizione, IVA e Nano", "Stima"],
+ ["Costo stimato", "circa 120-140 dollari per 2 schede montate, senza spedizione, IVA e Nano", "Stima"],
 ], (24, 62, 14))}
 <h2>Come leggere i valori</h2>
 <div class="keys"><div>{D} <b>Dato del costruttore</b>, preso dal datasheet del componente.</div>
@@ -195,6 +195,7 @@ def pages():
  ["Riavviare la scheda da lontano", "Comando isolato 5-24 V che toglie l'alimentazione"],
  ["Ridurre il calore della v1.1", "Regolatore switching al posto del lineare"],
  ["Cablare con comodità", "Morsetti a vite a passo 5,08 mm e una scritta per ogni pin"],
+ ["Resistere agli errori di collegamento più comuni", "Protezione da VIN invertita, ingressi digitali fino a 24 V, uscite digitali protette dal corto"],
  ["Farla montare in fabbrica", "Componenti scelti dal catalogo JLCPCB/LCSC"],
  ["Sostituire il processore senza saldare", "Arduino Nano ESP32 su zoccoli"],
 ], (42, 58))}
@@ -218,6 +219,7 @@ def pages():
 <p>La tabella riporta le decisioni principali e le alternative scartate.</p>
 {table(["Scelta", "Alternativa scartata", "Motivo"], [
  ["Switching AP63205 da 5 V 2 A, non isolato", "Modulo isolato TRACO da 15 W sulla scheda", "Senza il modulo la scheda è più piccola ed economica. L'isolamento, dove serve, lo dà un alimentatore esterno isolato, per esempio un TRACO da 9 V 3 A"],
+ ["MOSFET in serie all'ingresso contro l'inversione", "Diodo che fa intervenire il fusibile", "La scheda resta spenta e basta correggere i fili, senza cambiare il fusibile"],
  ["Ingresso 9-15 V", "10-24 V della prima specifica", "Copre gli alimentatori comuni da 12 V e i 9 V dell'alimentatore isolato"],
  ["DAC MCP4728 a 3,3 V con riferimento interno, più operazionale", "DAC alimentato a 5 V con traslatore di livello", "Si collega al bus I²C a 3,3 V senza altri componenti e non dipende dalla precisione dell'alimentazione"],
  ["Relè meccanici Omron G6K", "Relè allo stato solido (PhotoMOS)", "Contatto pulito senza polarità e scatto udibile"],
@@ -231,7 +233,7 @@ def pages():
 <h2>Componenti sostituiti</h2>
 <p>Due codici erano esauriti da JLCPCB. C9 è cambiato perché il codice precedente non era ammesso dal servizio Economic. I sostituti sono equivalenti e hanno la stessa impronta: la disposizione della scheda non cambia.</p>
 {table(["Posizione", "Prima", "Ora", "Funzione"], [
- ["D6, D7, D9, D10", "ESD3Z5V0, C727159", "CESD5V0D3, C22643", "Protezione di uscite DAC e ingressi IN1, IN2"],
+ ["D6, D7", "ESD3Z5V0, C727159", "CESD5V0D3, C22643", "Protezione delle uscite DAC"],
  ["U12", "EL817S1(C)(TU), C183800", "EL817S1(C)(TU)-F, C2912100", "Fotoaccoppiatore del reset"],
  ["C9", "47 µF 35 V, C72522", "47 µF 35 V, C2895270", "Condensatore di ingresso"],
 ], (19, 25, 27, 29))}
@@ -251,9 +253,20 @@ def pages():
 <h2>Masse e isolamento</h2>
 <p>Il meno di VIN, il meno dei READ e GND sono lo stesso punto. Sono separati dalla massa solo i contatti dei relè e il comando di reset. Verso il PC, la separazione elettrica si ottiene con il collegamento in fibra o in Wi-Fi, non con il cavo USB.</p>""")
 
-    P.append(f"""<h2>4. Alimentazione e reset</h2><figure>{img("alimentazione")}<figcaption>Alimentazione e reset remoto. Lo schema completo è nell'ultima pagina.</figcaption></figure>
-<h3>Protezione di ingresso</h3>
-<p>Il fusibile F1 da 1,6 A ritardato protegge da corto circuito. Il diodo D11 (SMBJ18A) limita le sovratensioni a circa 29 V {D}, sotto i 32 V massimi di lavoro di U7 {D}. Con la polarità invertita D11 conduce e fa intervenire il fusibile, ma non subito: con un alimentatore che limita a circa 3 A può servire un minuto o più {C}, e intanto D11 scalda. Protegge da un errore breve.</p>
+    P.append(f"""<h2>4. Alimentazione e reset</h2>
+<h3 style="margin-top:0">Protezione da polarità invertita</h3>
+<div class="side"><figure>{img("polarita")}<figcaption>Protezione fra il morsetto J10 e il fusibile.</figcaption></figure>
+<div><p>Q3 (AO4421) è in serie all'ingresso. Q4 (2N7002) lo accende solo se VIN è positiva. Con i fili invertiti Q3 resta aperto: la scheda è spenta e non si rovina, anche con la USB collegata {S}.</p>
+<p>R53 e R54 dividono a metà la tensione di comando: 7,5 V con 15 V in ingresso, contro i 20 V massimi di Q3 {D}.</p></div></div>
+{table(["Condizione simulata " + S, "Risultato"], [
+ ["Uso normale, 9 V e 1,3 A", "Persi 0,06 V, Q3 dissipa 0,08 W"],
+ ["9 V e 2 A assorbiti", "Persi 0,10 V, Q3 dissipa 0,18 W"],
+ ["Invertita a −9, −15 e −24 V", "Scheda spenta, corrente fino a 0,12 mA"],
+ ["Invertita di colpo a 15 V con i condensatori carichi", "23 V su Q3, che ne regge 60; energia assorbita 2 mJ"],
+], (48, 52), "dense")}
+<h3>Fusibile e sovratensioni</h3>
+<p>Il fusibile F1 da 1,6 A ritardato protegge da corto circuito. Il diodo D11 (SMBJ18A) limita le sovratensioni a circa 29 V {D}, sotto i 32 V massimi di lavoro di U7 {D}.</p>
+<figure>{img("alimentazione")}<figcaption>Dal fusibile ai 5 V e 3,3 V. Lo schema completo è nell'ultima pagina.</figcaption></figure>
 <h3>Regolatore a 5 V</h3>
 <p>Ondulazione di corrente nella bobina a 12 V, con L = 4,7 µH e f = 1,1 MHz:</p>
 <div class="eq">ΔI = 5 V × (1 − 5/12) / (4,7 µH × 1,1 MHz) = {it(5 * (1 - 5 / 12) / (4.7e-6 * 1.1e6), 2)} A &nbsp; quindi a 2 A il picco è {it(2 + 5 * (1 - 5 / 12) / (4.7e-6 * 1.1e6) / 2, 2)} A {C}</div>
@@ -263,14 +276,22 @@ def pages():
  ["1,5 A", "–", "–", "–", "0,43 W", "+39 °C"],
  ["2,0 A", "1,29 A", "0,96 A", "0,76 A", "0,69 W", "+61 °C"]], (15, 18, 13, 13, 20, 21))}
 <p class="small">Il trattino indica un caso non simulato. Aumento calcolato con 89 °C/W {D}, senza contare il rame della scheda. A 9 V e 2 A il fusibile lavora all'{round(129 / 1.6)} % del suo valore nominale. Per questi due motivi si consigliano 1,5 A in continuo.</p>
-<h3>Linea a 3,3 V</h3>
+""")
+
+    P.append(f"""<h3 style="margin-top:0">Linea a 3,3 V</h3>
 <p>U8 (AMS1117) ricava i 3,3 V dai 5 V e dissipa (5 − 3,3) × I: 0,17 W con 0,1 A e 0,51 W con 0,3 A, cioè da 31 a 46 °C in più {C}. U8 alimenta solo operazionali, DAC, ingressi e moduli esterni, perché il Nano ha il proprio regolatore.</p>
 <h3>Nano ESP32 alimentato a 5 V</h3>
 <p>Il Nano riceve i 5 V sul pin VIN, come nella v1.1. Arduino consiglia 6-21 V, ma il regolatore a bordo del Nano è un MP2322, che lavora da 3 a 22 V {D}. Per dare 3,3 V a 0,5 A gli bastano circa 3,7 V: a 4,95 V resta oltre 1 V di margine {C}. La scheda non va modificata; il Wi-Fi a piena potenza va provato {M}.</p>
 <h3>Reset remoto</h3>
+<div class="side"><figure>{img("reset")}<figcaption>Reset remoto isolato.</figcaption></figure><div>
 <p>Una tensione su J18 accende il fotoaccoppiatore U12, che porta a massa il piedino EN di U7 e spegne la scheda. Tolto il comando, la scheda riparte. Corrente di comando, con R36 + R37 = 2 kΩ e 1,2 V sul LED:</p>
 <div class="eq">I = (5 − 1,2) / 2000 = {it(3.8 / 2)} mA &nbsp;&nbsp;&nbsp; I = (24 − 1,2) / 2000 = {it(22.8 / 2)} mA {C}</div>
-<p>Se il Nano è collegato anche via USB resta acceso, perché riceve i 5 V dal PC. Con la sola USB il Nano alimenta tutta la scheda a circa 4,6 V, e sul morsetto VIN possono comparire circa 4 V.</p>""")
+</div></div>
+{table(["Comando su J18", "Corrente nel LED " + S, "Scheda"], [
+ ["0 V", "0 mA", "Accesa"], ["3,3 V", "1,1 mA", "Spenta"], ["5 V", "1,9 mA", "Spenta"], ["12 V", "5,4 mA", "Spenta"], ["24 V", "11,4 mA", "Spenta"], ["24 V rovesciati", "Bloccata da D8", "Accesa"]], (34, 33, 33), "dense")}
+<p style="margin-top:2mm">Dopo un impulso di 100 ms la scheda si riabilita in circa 0,1 ms {S}, poi il Nano deve riavviarsi. La distanza fra il lato del comando e la scheda è di almeno 2,9 mm.</p>
+<h3>Con la USB collegata</h3>
+<p>Il Nano riceve i 5 V dal PC, quindi il reset remoto non lo spegne. Con la sola USB il Nano alimenta tutta la scheda a circa 4,6 V. Se si toglie VIN con la USB collegata, sul morsetto VIN possono restare circa 4 V.</p>""")
 
     righe = []
     sim = {"READ1": ("−14,9", "−25,2", "52"), "READ2": ("−20,0", "−31,3", "63"), "READ3, READ4": ("−19,2", "−30,5", "61")}
@@ -310,18 +331,31 @@ def pages():
 <p>All'accensione le uscite partono dal valore salvato nella memoria del DAC, che di fabbrica è zero {D}.</p>""")
 
     P.append(f"""<h2>7. Ingressi digitali e relè</h2>
-<div class="side"><figure>{img("in1")}<figcaption>Ingresso IN1. IN2 è uguale.</figcaption></figure><div>
-<p><b>Ponticello inserito.</b> Un contatto pulito fra IN e GND chiude l'ingresso a livello basso e accende il LED. Corrente nel contatto:</p>
-<div class="eq">3,3 / 2,2k + (3,3 − 1,6) / 5,1k ≈ {it(3.3 / 2.2 + 1.7 / 5.1, 1)} mA {C}</div>
-<p><b>Ponticello tolto.</b> L'ingresso accetta un segnale esterno da 0 a 3,3 V. R39 lo tiene basso quando non è collegato nulla. Il LED resta spento.</p>
-<p>Il livello attivo è opposto nei due modi, quindi il verso si sceglie per ogni ingresso nel programma.</p></div></div>
+<h3 style="margin-top:0">Ingressi IN1 e IN2</h3>
+<figure>{img("in1", "82%")}<figcaption>Ingresso IN1. IN2 è uguale.</figcaption></figure>
+<div class="two" style="margin-top:3mm"><div>
+<p><b>Ponticello inserito.</b> Un contatto pulito fra IN e GND porta l'ingresso a livello basso e accende il LED. D18 fa perdere circa 0,2 V. Corrente nel contatto:</p>
+<div class="eq">(3,3 − 0,2) / 3,3k + (3,3 − 0,2 − 1,6) / 5,1k = {it(3.1 / 3.3 + 1.5 / 5.1)} mA {C}</div></div><div>
+<p><b>Ponticello tolto.</b> L'ingresso accetta un segnale esterno da 3,3 a 24 V. R39 lo tiene basso quando non è collegato nulla e il LED resta spento. Corrente assorbita a 24 V:</p>
+<div class="eq">24 / 100k + (24 − 3,8) / 47k = {it(24 / 100 + 20.2 / 47)} mA {C}</div></div></div>
+<h3>Protezione</h3>
+{ul(["<b>D9 (SMF33CA)</b> assorbe gli impulsi sul morsetto.",
+ "<b>R41 da 47 kΩ e D20 (BAV99)</b> limitano corrente e tensione; <b>R59 da 10 kΩ</b> limita ciò che arriva al Nano.",
+ "<b>D18 (B5819W)</b> impedisce a una tensione esterna di risalire sui 3,3 V se il ponticello è rimasto inserito."])}
 {table(["Condizione simulata " + S, "Tensione al Nano", "Lettura"], [
- ["Ponticello, contatto aperto", "3,23 V", "Alto"], ["Ponticello, contatto chiuso con 100 Ω di resistenza", "0,17 V", "Basso"],
- ["Ponticello, contatto umido da 100 kΩ", "3,16 V", "Alto"], ["Senza ponticello, scollegato", "0,00 V", "Basso"],
- ["Senza ponticello, 5 V per errore", "3,90 V, limitati a 0,11 mA", "Alto"],
-], (52, 30, 18), "dense")}
-<p class="small">Le soglie del Nano sono 0,83 e 2,48 V. Un errore a 12 V scalda il diodo di protezione D9 e va evitato. Dopo rimbalzi di 1,2 ms il livello è stabile entro circa 2 ms.</p>
-<p>OUT1 e OUT2 escono direttamente dal Nano, con un LED ciascuna che assorbe 0,33 mA {S}. Possono pilotare un LED o un ingresso logico, non un carico.</p>
+ ["Ponticello, contatto aperto", "3,09 V", "Alto"], ["Ponticello, contatto chiuso con 100 Ω di resistenza", "0,12 V", "Basso"],
+ ["Ponticello, contatto umido da 100 kΩ", "2,97 V", "Alto"], ["Senza ponticello, scollegato", "0,00 V", "Basso"],
+ ["Senza ponticello, 3,3 V", "3,29 V", "Alto"], ["Senza ponticello, 12 V", "3,77 V", "Alto"], ["Senza ponticello, 24 V", "3,79 V", "Alto"],
+ ["Senza ponticello, 24 V rovesciati", "−0,52 V, limitati dai diodi", "Basso"], ["24 V per errore con il ponticello inserito", "3,79 V, i 3,3 V non salgono", "Alto"],
+], (52, 32, 16), "dense")}
+<p class="small">L'ingresso è alto da 2,5 V in su e basso sotto 0,8 V. Nelle prove da −20 a 85 °C al Nano arrivano sempre meno di 3,9 V, attraverso 10 kΩ. I 24 V sono il massimo nominale, con picchi fino a 30 V.</p>
+<p>L'ingresso segue il segnale in 7-8 ms {S}, abbastanza da assorbire i rimbalzi di un contatto. Il livello attivo è opposto nei due modi, quindi il verso si sceglie per ogni ingresso nel programma.</p>""")
+
+    P.append(f"""<h3 style="margin-top:0">Uscite OUT1 e OUT2</h3>
+<p>Ogni uscita del Nano ha un LED e 220 Ω in serie. In corto verso massa la corrente resta a un valore che il Nano sopporta.</p>
+{table(["Carico " + S, "Tensione in uscita", "Corrente dal Nano"], [
+ ["1 mA", "3,06 V", "1,3 mA, LED compreso"], ["5 mA", "2,10 V", "5,2 mA"], ["LED con 1 kΩ in serie", "2,64 V", "3,0 mA"], ["Corto verso massa", "0 V", "13,7 mA"]], (36, 30, 34), "dense")}
+<p style="margin-top:2mm">Vanno bene per un LED, un fotoaccoppiatore o un ingresso logico. Non sopportano tensioni esterne: 5, 12 o 24 V non vanno mai collegati qui.</p>
 <h3>Relè RL1 e RL2</h3>
 <div class="side"><figure>{img("rele")}<figcaption>Pilotaggio di RL1. RL2 è uguale.</figcaption></figure><div>
 <p>Il MOSFET Q1 comanda la bobina da 237 Ω e 21,1 mA {D}. D12 assorbe la sovratensione allo spegnimento, R47 tiene il relè aperto mentre il Nano si avvia. D14 protegge il contatto dai carichi induttivi.</p>
@@ -339,7 +373,7 @@ def pages():
 {ul(["Connettori verticali, tutti lungo i bordi.", "Quattro fori da 3,2 mm per viti M3.", "Zona senza rame sotto l'antenna del Nano."])}</div></div>
 <h3>Correnti e distanze</h3>
 {table(["Percorso", "Realizzato", "Corrente ammessa " + C, "Corrente prevista"], [
- ["Ingresso VIN", "Pista da 2,5 mm", "4,6 A", "1,3 A a 9 V con 2 A sui 5 V"],
+ ["Ingresso VIN", "Pista da 2,5 mm, 1,5 mm sui piedini di Q3", "4,6 A sui 2,5 mm", "1,3 A a 9 V con 2 A sui 5 V"],
  ["Contatti dei relè", "Pista da 1,2 mm", "2,7 A", "1 A"],
  ["Reset, lato comando verso scheda", "Almeno 2,9 mm", "–", "Comando fino a 24 V"],
  ["Contatti dei relè verso massa", "Almeno 0,5 mm", "–", "Contatti fino a 30 V"],
@@ -352,7 +386,9 @@ def pages():
  ["Ingressi READ", "Da zero a fondo scala, sovratensione, tensione rovesciata, disturbo a 50 Hz, 300 schede con tolleranze fra 25 e 85 °C", "Partitori corretti. Sovratensioni senza danno"],
  ["Sonde LM35", "Gradino da 25 a 60 °C", "Letti 59,9 °C, assestamento 48 ms"],
  ["Uscite DAC", "Carichi da 1 kΩ a 1 MΩ, fino a 1 µF, tolleranze", "Massimo 4,95 V, stabili. Errore fino a circa ±5 % a 4 V prima della taratura"],
- ["IN1, IN2", "Due modi, contatto sporco, rimbalzi, 5 e 12 V per errore", "Livelli validi, 1,8 mA nel contatto. 12 V da evitare"],
+ ["IN1, IN2", "Due modi, da 0 a 30 V, tensione rovesciata, 24 V con ponticello, da −20 a 85 °C", "Livelli validi, meno di 3,9 V al Nano"],
+ ["OUT1, OUT2", "A vuoto, 1 e 5 mA, corto verso massa", "3,06 V a 1 mA, 14 mA in corto"],
+ ["VIN invertita", "−9, −15 e −24 V, con e senza USB, di colpo", "Scheda spenta, meno di 0,2 mA"],
  ["Relè e LED", "Da 0 a 85 °C, 5 V e solo USB, disturbo all'accensione", "Garantiti fino a 70 °C di bobina, 60 °C con sola USB"],
  ["Reset", "Da 3,3 a 24 V, rovesciato, impulso di 100 ms", "Spegne già a 3,3 V, riparte da solo"],
  ["Alimentazione", "9, 12 e 15 V, da 0,3 a 2 A, avvio e gradino di carico", "Ondulazione sotto 10 mV. 5 V pronti in circa 4 ms, valore indicativo"],
@@ -366,63 +402,64 @@ def pages():
 {table(["Controllo", "Esito"], [
  ["Regole elettriche e di disegno (ERC e DRC, KiCad 9)", "Nessun errore elettrico. Restano avvisi di serigrafia e di libreria"],
  ["Limiti di fabbricazione JLCPCB per 4 strati", "Piste, via, fori, bordo e serigrafia: nessun errore"],
- ["Gerber riletti e confrontati con lo schema", "90 reti: nessuna interrotta, nessuna in corto"],
- ["Collegamento dei piedini", "338 piedini, tutti sulla stessa rete dello schema"],
- ["Impronte, piedinature e polarità", "Coincidono con la libreria JLCPCB, tranne C9, da confrontare. Relè e AP63205 confrontati anche con il datasheet"],
+ ["Gerber riletti e confrontati con lo schema", "100 reti: nessuna interrotta, nessuna in corto"],
+ ["Collegamento dei piedini", "375 piedini, tutti sulla stessa rete dello schema"],
+ ["Impronte, piedinature e polarità", "Coincidono con la libreria JLCPCB. Relè e AP63205 confrontati anche con il datasheet"],
  ["Correnti, calore e isolamento", "Piste sufficienti, reset separato di 2,9 mm"],
  ["Serigrafia, fori, distinta e posizioni", "Coerenti. Fori ad almeno 1,6 mm dal bordo, QR code leggibile. Scritte dei connettori alte almeno 1 mm"],
  ["Verso dei morsetti a vite", "Dal modello 3D i fili entrano dal lato del bordo in tutti e dieci"],
  ["Pin, indirizzi I²C e fattori di lettura", "Coincidono con il firmware 0.7.0, scritto per questa scheda e non ancora provato"],
-], (36, 64), "dense")}
-<div class="note" style="margin-top:3mm">Questi controlli dicono che il circuito stampato corrisponde allo schema. Non dimostrano che la scheda funzioni: per quello servono le prove sul prototipo del capitolo 10.</div>""")
+], (36, 64), "dense")}""")
 
     P.append(f"""<h2>10. Costi, limiti e prove sul prototipo</h2>
 <h3 style="margin-top:0">Costi stimati</h3>
 {table(["Voce", "Stima"], [
- ["2 schede montate completamente da JLCPCB, servizio Economic", "circa 110 dollari, al massimo 130"],
+ ["2 schede montate completamente da JLCPCB, servizio Economic", "circa 120-140 dollari"],
 ], (64, 36))}
 <p style="margin-top:2mm">JLCPCB salda tutti i componenti, compresi morsetti, pettini, portafusibile e zoccoli del Nano. A mano si inseriscono solo il Nano, il fusibile e i due ponticelli, senza saldare.</p>
 <p class="small">Sono stime, non preventivi. Restano esclusi spedizione, IVA, i due Arduino Nano ESP32, i fusibili e i ponticelli. JLCPCB produce almeno 5 circuiti stampati, quindi ne avanzano 3 vuoti. Nella stima dettagliata fatta su una versione precedente, la voce maggiore era il supplemento per i tipi di componente fuori dal magazzino base, circa 3 dollari per tipo: con poche schede pesa più dei componenti stessi. Il prezzo vero si vede caricando i file.</p>
 <h3>Limiti noti</h3>
-{ul(["L'alimentazione non è isolata. VIN non va lasciata collegata al contrario. Con apparati ad alta tensione serve un alimentatore isolato.",
+{ul(["L'alimentazione non è isolata. Con apparati ad alta tensione serve un alimentatore isolato.",
  "Gli ingressi READ hanno la massa in comune e leggono solo tensioni positive. L'alta tensione non va mai collegata direttamente: serve un partitore esterno adatto.",
  "Le uscite DAC non raggiungono i 5,00 V e non sono adatte a carichi sotto 10 kΩ.",
  "I 2 A sui 5 V comprendono Nano, relè e tutti i moduli esterni. In continuo si consigliano 1,5 A.",
+ "IN1 e IN2 accettano al massimo 24 V. OUT1 e OUT2 non sopportano tensioni esterne.",
  "I connettori I²C e UART lavorano a 3,3 V. Un modulo I²C con pull-up verso 5 V non va collegato direttamente.",
  "Il pettine delle LM35 ha l'ordine 5V, GND, OUT, diverso dall'LM35 in contenitore TO-92."])}
 <h3>Prima dell'ordine</h3>
 {ul(["Anteprima JLCPCB: rotazione di integrati, relè, transistor e diodi, e un'occhiata al verso dei morsetti.",
- "C9 nell'anteprima: il segno + va verso il bordo alto. Il suo codice è nuovo e il disegno JLCPCB non è ancora stato confrontato.",
- "Prezzo del circuito a 4 strati, e disponibilità dei componenti. Il 25 dicembre 2026 JLCPCB aveva tutti i 44 codici, ma va ricontrollata il giorno dell'ordine.",
+ "Prezzo del circuito a 4 strati, e disponibilità dei componenti. Il 25 dicembre 2026 JLCPCB aveva tutti i 50 codici, ma va ricontrollata il giorno dell'ordine.",
  "Portafusibile C3131 confrontato con il pezzo vero."])}
 <h3>Valori da fissare dopo le prove</h3>
-<p>Con il prototipo in mano restano da fissare la precisione dopo la taratura, la corrente disponibile per i moduli esterni e la temperatura massima di lavoro. Le prove della pagina seguente servono a questo.</p>""")
+<p>I controlli dicono che il circuito stampato corrisponde allo schema, non che la scheda funziona: per quello serve il prototipo. Con il prototipo in mano restano da fissare la precisione dopo la taratura, la corrente disponibile per i moduli esterni e la temperatura massima di lavoro. Le prove della pagina seguente servono a questo.</p>
+<h2>Fonti</h2>
+<p class="small">Progetto KiCad, distinta e simulazioni della NanoHam 2.0, DC-Lab, stato del 25 dicembre 2026. Datasheet: Diodes AP63205; AOS AO4421; Omron G6K; MPS MP2322; Microchip MCP4728 (DS22187E) e MCP6002; Espressif ESP32-S3 (tabella di calibrazione dell'ADC); Texas Instruments LM35. Per AO4421, MCP6002, MP2322, LM35 e diodi i valori vengono dalla documentazione di progetto. Lo schema elettrico completo è nell'ultima pagina.</p>""")
 
     vuoto = ""
     P.append(f"""<h2>Scheda di prova del prototipo</h2>
-<p>Le prove vanno fatte in quest'ordine. Le prime tre senza il Nano negli zoccoli, con alimentatore da banco limitato a 0,3 A. I valori attesi sono calcolati o simulati.</p>
+<p>Le prove vanno fatte in quest'ordine. Le prime quattro senza il Nano negli zoccoli, con alimentatore da banco limitato a 0,3 A. I valori attesi sono calcolati o simulati.</p>
 {table(["N.", "Prova", "Atteso", "Misurato " + M], [
  ["1", "Controllo a vista e resistenza fra VIN, 5 V, 3,3 V e GND a scheda spenta", "Nessun corto", vuoto],
- ["2", "Tensione dei 5 V a 9, 12 e 15 V di ingresso, senza carico", "4,95-5,05 V", vuoto],
- ["3", "Tensione dei 3,3 V", "Circa 3,3 V", vuoto],
- ["4", "Consumo con il Nano e il Wi-Fi a piena potenza, alimentatore a 1,6 A", "Nessun riavvio; consumo da rilevare", vuoto],
- ["5", "5 V con carico di 1 A e poi 1,5 A per 30 minuti, stesso limite", "Stabile; U7 circa +21 e +39 °C", vuoto],
- ["6", "Ondulazione dei 5 V a 1,5 A, con oscilloscopio", "Sotto 10 mV", vuoto],
- ["7", "Reset con 5, 12 e 24 V, senza USB", "Spenta con il comando, poi riparte", vuoto],
- ["8", "READ1-4 a 10, 50 e 100 % del fondo scala, prima della taratura", "Entro gli errori del capitolo 5", vuoto],
- ["9", "READ1-4 dopo la taratura con multimetro, da 3 a 5 punti", "Da stabilire", vuoto],
- ["10", "READ1-4 con disturbo a 50 Hz sovrapposto", "−15, −20, −19, −19 dB", vuoto],
- ["11", "DAC A e B a 0, 1, 2,5 e 4 V e al massimo, a vuoto e con 10 kΩ", "Massimo 4,95 V; −1 % con 10 kΩ", vuoto],
- ["12", "IN1 e IN2 con ponticello e contatto, poi senza e con 3,3 V", "3,2 V aperto, 0 V chiuso; 3,3 V", vuoto],
- ["13", "RL1 e RL2: scatto, LED e 20 accensioni della scheda", "Nessuno scatto all'accensione", vuoto],
- ["14", "RL1 e RL2 con un carico di 1 A a 24 V", "Contatto freddo", vuoto],
- ["15", "Sonde LM35 con il cavo vero, Wi-Fi spento e acceso", "Lettura stabile, uguale nei due casi", vuoto],
- ["16", "Moduli I²C e fibra ottica collegati insieme", "Tutti presenti, nessun errore", vuoto],
- ["17", "Un'ora di funzionamento accanto all'apparato da sorvegliare, acceso", "Nessun riavvio, letture stabili", vuoto],
+ ["2", "VIN invertita a −12 V, poi collegata giusta", "Spenta, meno di 0,2 mA; poi si accende", vuoto],
+ ["3", "Tensione dei 5 V a 9, 12 e 15 V di ingresso, senza carico", "4,95-5,05 V", vuoto],
+ ["4", "Tensione dei 3,3 V", "Circa 3,3 V", vuoto],
+ ["5", "Consumo con il Nano e il Wi-Fi a piena potenza, alimentatore a 1,6 A", "Nessun riavvio; consumo da rilevare", vuoto],
+ ["6", "5 V con carico di 1 A e poi 1,5 A per 30 minuti, stesso limite", "Stabile; U7 circa +21 e +39 °C", vuoto],
+ ["7", "Ondulazione dei 5 V a 1,5 A, con oscilloscopio", "Sotto 10 mV", vuoto],
+ ["8", "Reset con 5, 12 e 24 V, senza USB", "Spenta con il comando, poi riparte", vuoto],
+ ["9", "READ1-4 a 10, 50 e 100 % del fondo scala, prima della taratura", "Entro gli errori del capitolo 5", vuoto],
+ ["10", "READ1-4 dopo la taratura con multimetro, da 3 a 5 punti", "Da stabilire", vuoto],
+ ["11", "READ1-4 con disturbo a 50 Hz sovrapposto", "−15, −20, −19, −19 dB", vuoto],
+ ["12", "DAC A e B a 0, 1, 2,5 e 4 V e al massimo, a vuoto e con 10 kΩ", "Massimo 4,95 V; −1 % con 10 kΩ", vuoto],
+ ["13", "IN1 e IN2 con ponticello e contatto, poi senza e con 3,3, 12 e 24 V", "Aperto 3,1 V, chiuso 0 V; alto con segnale", vuoto],
+ ["14", "OUT1 e OUT2 con 1 e 5 mA, poi in corto verso massa per pochi secondi", "3,06 e 2,1 V; 14 mA in corto", vuoto],
+ ["15", "RL1 e RL2: scatto, LED e 20 accensioni della scheda", "Nessuno scatto all'accensione", vuoto],
+ ["16", "RL1 e RL2 con un carico di 1 A a 24 V", "Contatto freddo", vuoto],
+ ["17", "Sonde LM35 con il cavo vero, Wi-Fi spento e acceso", "Lettura stabile, uguale nei due casi", vuoto],
+ ["18", "Moduli I²C e fibra ottica collegati insieme", "Tutti presenti, nessun errore", vuoto],
+ ["19", "Un'ora di funzionamento accanto all'apparato da sorvegliare, acceso", "Nessun riavvio, letture stabili", vuoto],
 ], (6, 45, 28, 21), "dense prove")}
-<div class="two" style="margin-top:4mm"><div>Scheda n.: ____________________</div><div>Data e firma: ____________________</div></div>
-<h2>Fonti</h2>
-<p class="small">Progetto KiCad, distinta e simulazioni della NanoHam 2.0, DC-Lab, stato del 25 dicembre 2026. Datasheet: Diodes AP63205; Omron G6K; MPS MP2322; Microchip MCP4728 (DS22187E) e MCP6002; Espressif ESP32-S3 (tabella di calibrazione dell'ADC); Texas Instruments LM35. Per MCP6002, MP2322, LM35 e diodi i valori vengono dalla documentazione di progetto. Lo schema elettrico completo è nella pagina seguente.</p>""")
+<div class="two" style="margin-top:4mm"><div>Scheda n.: ____________________</div><div>Data e firma: ____________________</div></div>""")
     return P
 
 
