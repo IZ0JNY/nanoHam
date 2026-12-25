@@ -753,8 +753,8 @@ int16_t  dacCode[2] = { -1, -1 };             // ultimo codice scritto
 uint32_t dacLast = 0, dacTryAt = 0, dacBusyAt = 0, dacRefreshAt = 0;
 bool     dacBusy = false;                     // EEPROM del DAC in scrittura (max 50 ms)
 
-// Scrive l'uscita i (0 = A, 1 = B), Vref interno, guadagno 1, subito attiva.
-bool dacWrite(uint8_t i, uint16_t code) {
+// Scrive l'uscita i (0 = A, 1 = B), Vref interno, guadagno 1, subito attiva. (dacWrite e' gia' del core ESP32.)
+bool mcpWrite(uint8_t i, uint16_t code) {
   I2C_BUS.beginTransmission(ADDR_DAC);
   I2C_BUS.write((uint8_t)(0x40 | (i << 1)));
   I2C_BUS.write((uint8_t)(0x80 | (code >> 8)));
@@ -812,7 +812,7 @@ void dacTask(bool report) {
     int16_t code = 0;                                       // 0 V = sempre codice 0
     if (t > 0.0f) code = constrain((int)lroundf((t * dacCal[i][0] + dacCal[i][1]) / DAC_FULL_V * 4096.0f), 0, 4095);
     if (code != dacCode[i] || refresh) {
-      if (!dacWrite(i, code)) { dacPresent = false; dacTryAt = millis(); wifiSendStatus(); return; }
+      if (!mcpWrite(i, code)) { dacPresent = false; dacTryAt = millis(); wifiSendStatus(); return; }
       dacCode[i] = code;
     }
     if (report) sendMeasure(DAC_CH + i, t);
@@ -844,7 +844,7 @@ void hwSet(uint8_t rev) {
   if (rev == hwRev) return;
   if (hwRev == 20) {                                        // dalla 2.0 alla 1.1: tutto spento, poi pin liberi
     for (uint8_t i = 2; i < 4; i++) { digitalWrite(nanoOut[i].pin, LOW); pinMode(nanoOut[i].pin, INPUT); }
-    if (dacPresent) for (uint8_t i = 0; i < 2; i++) dacWrite(i, 0);
+    if (dacPresent) for (uint8_t i = 0; i < 2; i++) mcpWrite(i, 0);
   }
   hwRev = rev;
   calLoad();
