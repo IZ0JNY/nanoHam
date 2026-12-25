@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.5", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.6", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
@@ -319,7 +319,7 @@ def chapters():
 
     C.append((t("Connecting the PC", "Collegare il PC"), [f"""
 <table class="cmp"><thead><tr><th></th><th>{t("Optical fiber", "Fibra ottica")}</th><th>Wi-Fi</th><th>{t("3.3 V USB-serial cable", "Cavo USB-seriale a 3,3 V")}</th></tr></thead><tbody>
-<tr><td>{t("Good for", "Adatto a")}</td><td>{t("near transmitters and high voltage", "vicino a trasmettitori e alta tensione")}</td><td>{t("PC in another room", "PC in un'altra stanza")}</td><td>{t("bench, first setup", "banco, prima configurazione")}</td></tr>
+<tr><td>{t("Good for", "Adatto a")}</td><td>{t("near electrical noise and high voltage", "vicino a disturbi elettrici e alta tensione")}</td><td>{t("PC in another room", "PC in un'altra stanza")}</td><td>{t("bench, first setup", "banco, prima configurazione")}</td></tr>
 <tr><td>{t("Isolation", "Isolamento")}</td><td>{t("yes, no metal between board and PC", "sì, niente metallo fra scheda e PC")}</td><td>{t("yes", "sì")}</td><td>{t("no, common ground", "no, massa in comune")}</td></tr>
 <tr><td>{t("Needs", "Serve")}</td><td>{t("two TEL0153, fiber, USB-serial cable", "due TEL0153, fibra, cavo USB-seriale")}</td><td>{t("2.4 GHz network", "rete a 2,4 GHz")}</td><td>{t("only the cable", "solo il cavo")}</td></tr></tbody></table>
 <h3>{t("Optical fiber", "Fibra ottica")}</h3>
@@ -352,14 +352,14 @@ def chapters():
 <h3>{t("Wi-Fi, set from the fiber or from the cable", "Wi-Fi, impostato dalla fibra o dal cavo")}</h3>
 {ol([
  t("Under <b>Link</b> click <b>Fiber and Wi-Fi</b>, then <b>Find networks</b>: the list shows what the NanoHam receives. Choose yours, 2.4 GHz only.", "Sotto <b>Collegamento</b> clicca <b>Fibra e Wi-Fi</b>, poi <b>Cerca reti</b>: l'elenco mostra quello che riceve la NanoHam. Scegli la tua, solo a 2,4 GHz."),
- t("Type the <b>Password</b> and a <b>Network name</b>, for example nanoham-10g. Press <b>Save and send to the NanoHam</b>.", "Scrivi la <b>Password</b> e un <b>Nome in rete</b>, per esempio nanoham-10g. Premi <b>Salva e manda alla NanoHam</b>."),
+ t("Type the <b>Password</b> and a <b>Network name</b>, for example nanoham-lab. Press <b>Save and send to the NanoHam</b>.", "Scrivi la <b>Password</b> e un <b>Nome in rete</b>, per esempio nanoham-lab. Premi <b>Salva e manda alla NanoHam</b>."),
  t("After about ten seconds the state is <b>LINK OPTICAL + Wi-Fi</b>. To remain on Wi-Fi only, click <b>Wi-Fi</b>, save again and confirm: the state becomes <b>LINK Wi-Fi</b> and the cable can go.", "Dopo una decina di secondi lo stato è <b>LINK OPTICAL + Wi-Fi</b>. Per restare solo in Wi-Fi clicca <b>Wi-Fi</b>, salva di nuovo e conferma: lo stato diventa <b>LINK Wi-Fi</b> e il cavo si può togliere."),
 ])}""", f"""
 {img("wifi", 150, t("Fiber and Wi-Fi, with the networks found by the NanoHam.", "Fibra e Wi-Fi, con le reti trovate dalla NanoHam."))}
 <h3>{t("Wi-Fi without fiber and without cable: from the Nano USB", "Wi-Fi senza fibra e senza cavo: dalla USB del Nano")}</h3>
 {ol([
  t("Connect the Nano USB and open the serial monitor of the Arduino IDE: 115200 baud, line ending New Line.", "Collega la USB del Nano e apri il monitor seriale dell'IDE Arduino: 115200 baud, fine riga «A capo (NL)»."),
- t("Send these lines one at a time, with your own data:", "Manda queste righe una alla volta, con i tuoi dati:") + "<pre>HW,20\nWIFI SSID " + t("my-network", "mia-rete") + "\nWIFI PASS " + t("my-password", "mia-password") + "\nWIFI NAME nanoham-10g\nWIFI MODE WIFI\nWIFI</pre>" + t("The last one shows the state: after a few seconds it must say OK and the IP address.", "L'ultima mostra lo stato: dopo qualche secondo deve dire OK e l'indirizzo IP."),
+ t("Send these lines one at a time, with your own data:", "Manda queste righe una alla volta, con i tuoi dati:") + "<pre>HW,20\nWIFI SSID " + t("my-network", "mia-rete") + "\nWIFI PASS " + t("my-password", "mia-password") + "\nWIFI NAME nanoham-lab\nWIFI MODE WIFI\nWIFI</pre>" + t("The last one shows the state: after a few seconds it must say OK and the IP address.", "L'ultima mostra lo stato: dopo qualche secondo deve dire OK e l'indirizzo IP."),
  t("Close the monitor and unplug the USB. If the board no longer transmits, press the Nano reset button once.", "Chiudi il monitor e stacca la USB. Se la scheda non trasmette più, premi una volta il tasto reset del Nano."),
  t("In the Console, <b>Settings</b>: choose <b>NanoHam 2.0</b> and <b>Wi-Fi</b>, type the same network and the same network name, leave the password empty, press <b>Save and send to the NanoHam</b>.", "Nella Console, <b>Configurazione</b>: scegli <b>NanoHam 2.0</b> e <b>Wi-Fi</b>, scrivi la stessa rete e lo stesso nome in rete, lascia vuota la password, premi <b>Salva e manda alla NanoHam</b>."),
 ])}
@@ -372,7 +372,7 @@ def chapters():
  [t("ERROR", "ERRORE"), t("COM port in use or missing, or board not reachable on the network", "porta COM occupata o assente, o scheda non raggiungibile in rete")],
  [t("NO PORT", "NO PORTA"), t("no port or address chosen", "nessuna porta o indirizzo scelto")],
 ], (30, 70))}
-<p class="small">{t("If the PC does not find nanoham-10g.local, type the IP address of the board in IP address (optional). With several NanoHams give each one a different network name.", "Se il PC non trova nanoham-10g.local, scrivi l'indirizzo IP della scheda in Indirizzo IP (facoltativo). Con più NanoHam dai a ognuna un nome in rete diverso.")}</p>"""]))
+<p class="small">{t("If the PC does not find nanoham-lab.local, type the IP address of the board in IP address (optional). With several NanoHams give each one a different network name.", "Se il PC non trova nanoham-lab.local, scrivi l'indirizzo IP della scheda in Indirizzo IP (facoltativo). Con più NanoHam dai a ognuna un nome in rete diverso.")}</p>"""]))
 
     C.append((t("Measurements and channels", "Misure e canali"), [f"""
 {img("measures", 176, t("The Measurements page, with example values.", "La pagina Misure, con valori d'esempio."))}
@@ -380,7 +380,7 @@ def chapters():
  ["1", "ADC 1", t("precision ADC module A, AIN1, 0-10 V", "ADC di precisione, modulo A, AIN1, 0-10 V")],
  ["2, 3, 4", "READ2, READ3, READ4", "READ2, READ3, READ4"],
  ["5, 6", "T box, T heatsink", "LM35 T1, LM35 T2"],
- ["7, 8", "PTT (In 1), In 2", "IN1, IN2"],
+ ["7, 8", "In 1, In 2", "IN1, IN2"],
  ["9", "I A0 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
  ["10, 14", "I INA219, V INA219", t("INA219 module: current and voltage", "modulo INA219: corrente e tensione")],
  ["11", "ADC A · AIN2", t("precision ADC module A, AIN2", "ADC di precisione, modulo A, AIN2")],
@@ -471,20 +471,20 @@ def chapters():
 {img("log", 165)}
 {ul([
  t("Page <b>Log</b>: tick <b>Log</b>, choose the folder and how often to write a row, from 0.1 to 3600 s, then <b>Save</b>. It goes on with the window minimised, not with the Console closed.", "Pagina <b>Log</b>: spunta <b>Registra</b>, scegli la cartella e ogni quanto scrivere una riga, da 0,1 a 3600 s, poi <b>Salva</b>. Continua con la finestra ridotta a icona, non a Console chiusa."),
- t("One CSV file per day, in UTC, for example <code>nanoham_10GHz_20261224.csv</code>. If you do not change it, the folder is <code>Documents\\NanoHam log</code>.", "Un file CSV al giorno, in UTC, per esempio <code>nanoham_10GHz_20261224.csv</code>. Se non la cambi, la cartella è <code>Documenti\\NanoHam log</code>."),
+ t("One CSV file per day, in UTC, for example <code>nanoham_Lab_20261224.csv</code>. If you do not change it, the folder is <code>Documents\\NanoHam log</code>.", "Un file CSV al giorno, in UTC, per esempio <code>nanoham_Lab_20261224.csv</code>. Se non la cambi, la cartella è <code>Documenti\\NanoHam log</code>."),
  t("Columns separated by a semicolon: date and time, one for each active channel, and last <b>Allarmi</b> with the alarms of that moment. Decimals have a point; a channel without data leaves the cell empty.", "Colonne separate da punto e virgola: data e ora, una per ogni canale attivo, e per ultima <b>Allarmi</b> con gli allarmi di quel momento. I decimali hanno il punto; un canale senza dati lascia la cella vuota."),
 ])}
 <h3>{t("Analysis of the logs", "Analisi dei log")}</h3>
-{img("analysis", 178, t("The Analysis page: three evenings, zoomed on the last one. Example values.", "La pagina Analisi: tre serate, con lo zoom sull'ultima. Valori d'esempio."))}
+{img("analysis", 178, t("The Analysis page: chart, table and summary of three days, zoomed on the last one. Example values.", "La pagina Analisi: grafico, tabella e riassunto di tre giorni, con lo zoom sull'ultimo. Valori d'esempio."))}
 {ul([
  t("<b>Open CSV files…</b> takes one or more files, also of different days; <b>All logs in a folder</b> takes them all.", "<b>Apri file CSV…</b> prende uno o più file, anche di giorni diversi; <b>Tutti i log della cartella</b> li prende tutti."),
- t("Choose the channel, or click its row in the table. Drag on the chart to zoom, double click to go back. Transmissions are in pink.", "Scegli il canale, o clicca la sua riga nella tabella. Trascina sul grafico per ingrandire, doppio clic per tornare indietro. Le trasmissioni sono in rosa."),
+ t("Choose the channel, or click its row in the table. Drag on the chart to zoom, double click to go back.", "Scegli il canale, o clicca la sua riga nella tabella. Trascina sul grafico per ingrandire, doppio clic per tornare indietro."),
  t("The table gives minimum, maximum, mean, standard deviation, trend per day, sudden jumps and time without data.", "La tabella dà minimo, massimo, media, deviazione standard, tendenza al giorno, salti improvvisi e tempo senza dati."),
  t("The text on the right sums up the period and points out what is unusual. <b>Export summary…</b> saves it to a file. All the work is done on the PC, without internet.", "Il testo a destra riassume il periodo e segnala le cose insolite. <b>Esporta riassunto…</b> lo salva in un file. Tutto il lavoro si fa sul PC, senza internet."),
 ])}
 <h3>{t("Name and serial number", "Nome e numero di serie")}</h3>
-<p>{t("In <b>Settings</b> give the NanoHam a <b>name</b>, for example 10GHz: it is saved in the board, so every PC shows it. The <b>factory code</b>, S/N in the left column, comes from the Nano and is the serial number: it changes only if you replace the Nano.",
- "In <b>Configurazione</b> dai un <b>nome</b> alla NanoHam, per esempio 10GHz: si salva nella scheda, così lo mostra ogni PC. Il <b>codice di fabbrica</b>, S/N nella colonna a sinistra, viene dal Nano ed è il numero di serie: cambia solo se sostituisci il Nano.")}</p>
+<p>{t("In <b>Settings</b> give the NanoHam a <b>name</b>, for example Lab: it is saved in the board, so every PC shows it. The <b>factory code</b>, S/N in the left column, comes from the Nano and is the serial number: it changes only if you replace the Nano.",
+ "In <b>Configurazione</b> dai un <b>nome</b> alla NanoHam, per esempio Lab: si salva nella scheda, così lo mostra ogni PC. Il <b>codice di fabbrica</b>, S/N nella colonna a sinistra, viene dal Nano ed è il numero di serie: cambia solo se sostituisci il Nano.")}</p>
 <h3>{t("Where the data are", "Dove sono i dati")}</h3>
 <p>{t("The settings of the program are in <code>%APPDATA%\\nanoHamConsole</code>, the logs in the folder you chose. Updating or uninstalling the program touches neither. Board type, Wi-Fi, name, DAC modes and calibration are in the board.",
  "Le impostazioni del programma sono in <code>%APPDATA%\\nanoHamConsole</code>, i log nella cartella scelta. Aggiornare o disinstallare il programma non li tocca. Tipo di scheda, Wi-Fi, nome, modi del DAC e calibrazione sono nella scheda.")}</p>"""]))
@@ -497,7 +497,7 @@ def chapters():
  ["<code>DACA,MAN,2.5</code>", t("puts DAC A at 2.5 V; DACB for the other output", "mette DAC A a 2,5 V; DACB per l'altra uscita")],
  ["<code>WIFI</code>, &nbsp;<code>WIFI SCAN</code>", t("shows the Wi-Fi state; looks for networks", "mostra lo stato del Wi-Fi; cerca le reti")],
  ["<code>WIFI MODE BOTH</code>", t("fiber and Wi-Fi; FIBER or WIFI for one only", "fibra e Wi-Fi; FIBER o WIFI per uno solo")],
- ["<code>LABEL 10GHz</code>", t("gives the board a name", "dà un nome alla scheda")],
+ ["<code>LABEL Lab</code>", t("gives the board a name", "dà un nome alla scheda")],
 ], (34, 66), "dense")}
 <h2 id="c13">13. {t("Troubleshooting", "Problemi comuni")}</h2>
 {table([t("What you see", "Cosa vedi"), t("What to do", "Cosa fare")], [
