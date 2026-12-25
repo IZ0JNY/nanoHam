@@ -190,7 +190,10 @@ uint8_t  rawCh      = 0;                 // canale di cui mandare anche il grezz
 uint32_t rawSince   = 0;
 // ACS712-30A su A0, come readCurrent() di nanoHam_09: I = 1.51 * (V - 1.65) / sensibilita'.
 const float ACS_ZERO_V = 1.65f;
-const float ACS_SENS   = 0.056f;  // V/A
+// Sensibilita' in V/A. Il datasheet Allegro da' 66 mV/A (63-69). 56 mV/A viene da nanoHam_09, senza un motivo scritto:
+// legge circa il 18 % in piu'. Sulla 1.1 resta, per non spostare le letture gia' corrette con Rapporto nella Console.
+const float ACS_SENS_11 = 0.056f;
+const float ACS_SENS_20 = 0.066f;
 const float ACS_K      = 1.51f;
 // Partitori nominali (volt all'ingresso = volt al pin x rapporto) di A0..A3. Sulla 1.1 restano quelli di sempre,
 // a cui si riferiscono le calibrazioni gia' salvate. L'errore delle resistenze si toglie con la calibrazione.
@@ -1093,7 +1096,7 @@ void nanoTask() {
     for (uint8_t i = 0; i < NANO_NIN; i++) {
       if (nanoV[i] < 0.0f) continue;
       float v = nanoV[i];
-      if (nanoIn[i].ch == 9) v = a0Volts ? a0Ratio * v : (a0Ratio * v - ACS_K * ACS_ZERO_V) / ACS_SENS;   // volt al morsetto o ampere
+      if (nanoIn[i].ch == 9) v = a0Volts ? a0Ratio * v : (a0Ratio * v - ACS_K * ACS_ZERO_V) / (hwRev == 20 ? ACS_SENS_20 : ACS_SENS_11);   // volt al morsetto o ampere
       sendMeasure(nanoIn[i].ch, v);
     }
     for (uint8_t i = 0; i < 2; i++) sendMeasure(nanoDin[i].ch, (digitalRead(nanoDin[i].pin) == HIGH) == inActiveHigh(i) ? 1.0f : 0.0f);

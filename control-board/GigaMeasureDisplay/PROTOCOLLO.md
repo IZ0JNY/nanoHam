@@ -161,8 +161,8 @@ bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con
 ## Scheda 1.1 o 2.0 (firmware 0.7.0)
 
 Lo stesso firmware va sulle due schede. Il tipo si sceglie dalla nanoHam Console (o con `HW,20`) e resta salvato;
-quello predefinito è 1.1. Con la 2.0 cambiano i partitori di A0-A3 (1,75 · 11 · 5,7 · 5,7), gli LM35 si leggono su D2/D3
-e ci sono questi canali in più:
+quello predefinito è 1.1. Con la 2.0 cambiano i partitori di A0-A3 (1,75 · 11 · 5,7 · 5,7), l'ACS712-30A si converte con
+66 mV/A come da datasheet (sulla 1.1 restano i 56 mV/A di nanoHam_09), gli LM35 si leggono su D2/D3 e ci sono questi canali in più:
 
 | canale | valore |
 |---|---|
