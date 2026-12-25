@@ -377,7 +377,7 @@ for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", 
     s = res(rs, "10k", 258, ys, h=True)
     k = cap(cs, "100n", 248, ys + 3)
     a = res(ra, "100k", 268, ys + 3)
-    z = sym("Device:D_Zener", dz, "ESD3Z5V0", 280, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
+    z = sym("Device:D_Zener", dz, "CESD5V0D3", 280, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C22643", mpn="CESD5V0D3")
     w(A[n], (x, A[n][1]), (x, ys), k["1"], s["1"])
     w(s["2"], a["1"], z["1"], (302, ys), (302, T["1"][1]), T["1"])
     for t in (k["2"], a["2"], z["2"]):
@@ -495,7 +495,7 @@ Ra = res("R36", "1k", 122, 49, h=True, fp=R12, lcsc="C4410", rt=(-3, -2, ""), vt
 Rb = res("R37", "1k", 122, 55, h=True, fp=R12, lcsc="C4410", rt=(-3, 2, ""), vt=(3, 2, ""))
 D8 = sym("Device:D", "D8", "1N4148W", 128, 52, 270, fp="Diode_SMD:D_SOD-123", lcsc="C81598",
          rt=(-2, -1, "right"), vt=(-2, 1, "right"))
-O = sym("Isolator:PC817", "U12", "EL817S(C)", 141, 53, fp="Package_DIP:SMDIP-4_W9.53mm", lcsc="C183800", mpn="EL817S1(C)(TU)",
+O = sym("Isolator:PC817", "U12", "EL817S(C)", 141, 53, fp="Package_DIP:SMDIP-4_W9.53mm", lcsc="C2912100", mpn="EL817S1(C)(TU)-F",
         rt=(0, 5, ""), vt=(0, 7, ""))
 w(Q["2"], Ra["1"]); w(Ra["2"], D8["1"], (O["1"][0], 49), O["1"])
 w(Q["1"], (113, 51), (113, 55), Rb["1"]); w(Rb["2"], D8["2"], O["2"])
@@ -539,7 +539,7 @@ def buf(x, y, unit, rf, rg, rs, d, *path):
     a = res(rf, "15k 0.1%", x, y + 7, h=True, lcsc="C326733", mpn="RT0603BRD0715KL")
     b = res(rg, "10k 0.1%", x - 8, y + 10, lcsc="C95204", mpn="RT0603BRD0710KL", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
     s = res(rs, "100R", x + 13, y, h=True)
-    z = sym("Device:D_Zener", d, "ESD3Z5V0", x + 19, y + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
+    z = sym("Device:D_Zener", d, "CESD5V0D3", x + 19, y + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C22643", mpn="CESD5V0D3")
     w(o[p[1]], (x - 8, y + 2), (x - 8, y + 7), a["1"])
     w(a["2"], (x + 8, y + 7), (x + 8, y), s["1"]); w(o[p[2]], (x + 8, y))
     w(s["2"], z["1"])

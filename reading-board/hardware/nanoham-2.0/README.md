@@ -23,6 +23,19 @@ Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 Nei Gerber v1.1 il lato massa di C3, C4, C5, C6, C7 e C8 non è collegato a nulla: i filtri degli ingressi e dei
 sensori di temperatura non lavorano. Nella 2.0 sono collegati a GND.
 
+## Nano ESP32 a 5 V
+
+Il Nano è alimentato a 5 V sul pin VIN, come nella v1.1 (verificato sullo schema e sui Gerber della v1.1). Arduino consiglia 6-21 V, ma il
+regolatore a bordo del Nano è un MP2322, che lavora da 3 a 22 V e si avvia sotto 2,97 V. Per dare 3,3 V a 0,5 A gli bastano circa 3,7 V:
+a 4,95 V resta oltre 1 V di margine. **Non serve modificare la scheda.** Il margine è calcolato dal datasheet; il Wi-Fi a piena potenza si prova sul prototipo.
+
+## Limiti da conoscere
+
+- **Vin invertita:** D11 conduce e fa intervenire il fusibile. Con un alimentatore che limita a circa 3 A il fusibile da 1,6 A può metterci fino a
+  un minuto o più, e intanto D11 scalda. Protegge da un errore breve, non va lasciata collegata al contrario.
+- **Solo USB collegata:** il Nano alimenta tutta la scheda a circa 4,6 V e su Vin possono comparire circa 4 V attraverso U7.
+- **Moduli I2C:** SDA e SCL devono restare a 3,3 V. Un modulo con pull-up verso 5 V non va collegato direttamente.
+
 ## Ingressi IN1 e IN2
 
 | Ponticello | Cosa si collega fra IN e GND | Attivo | Riposo | LED |
@@ -31,8 +44,8 @@ sensori di temperatura non lavorano. Nella 2.0 sono collegati a GND.
 | Tolto (tensione esterna) | segnale da 0 a 3,3 V, **massimo 3,3 V** | tensione presente = alto (circa 3,3 V) | assente o scollegato = basso | sempre spento |
 
 Nei due modi il livello attivo è opposto: il firmware 2.0 e la Console devono permettere di scegliere il verso per ogni ingresso,
-così "attivo" vale sempre 1. Con il ponticello il contatto porta circa 1,7 mA. Protezione: diodo ESD da 5 V sul morsetto,
-10 kΩ e 100 nF verso il Nano. Valori calcolati.
+così "attivo" vale sempre 1. Con il ponticello il contatto porta circa 1,8 mA (LED compreso). Protezione: diodo ESD da 5 V sul morsetto,
+10 kΩ e 100 nF verso il Nano. Valori simulati.
 
 ## Sonde LM35
 
@@ -81,7 +94,7 @@ Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 |---|---|---|
 | READ1-4 | 0-100 % del fondo scala, 24 V e 48 V, tensione rovesciata, disturbo a 50 Hz, 300 schede con tolleranze fra 25 e 85 °C | corretti i partitori (vedi sopra); sovratensioni senza danno |
 | Sonde LM35 | gradino da 25 a 60 °C | 59,9 °C letti, assestamento 48 ms |
-| DAC | carichi da 1 kΩ a 1 MΩ, capacità fino a 1 µF, tolleranze | massimo 4,95 V; la resistenza da 100 Ω toglie l'1 % con carico da 10 kΩ e il 9 % con 1 kΩ. Errore fino a ±2,5 % prima della taratura |
+| DAC | carichi da 1 kΩ a 1 MΩ, capacità fino a 1 µF, tolleranze | massimo 4,95 V; la resistenza da 100 Ω toglie l'1 % con carico da 10 kΩ e il 9 % con 1 kΩ. Errore fino a circa ±5 % a 4 V prima della taratura, nel caso peggiore (riferimento, guadagno e offset dell'MCP4728) |
 | IN1, IN2 | ponticello inserito e tolto, contatto sporco, rimbalzi, 5 V e 12 V per errore | livelli sempre validi; 5 V per errore non danneggiano il Nano, 12 V scaldano il diodo di protezione e vanno evitati |
 | Relè e LED | da 0 a 85 °C, 5 V e solo USB (4,6 V), disturbo di 60 µs all'accensione | scatto in circa 1 ms, garantito fino a 70 °C a 5 V e fino a 60 °C con la sola USB; nessuno scatto all'accensione |
 | Reset | da 3,3 a 24 V, rovesciato, impulso di 100 ms | spegne già con 3,3 V, riparte da solo; rovesciato non fa nulla |
@@ -99,13 +112,18 @@ stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza acc
 - Tutti i 338 piedini dello schema hanno la stessa rete sul PCB; valori e impronte coincidono.
 - Piazzole, rotazioni, piedini e polarità di ogni pezzo con codice confrontati con la libreria JLCPCB/EasyEDA; relè e AP63205 anche con il datasheet.
 - Correnti: ingresso su pista da 2,5 mm (4,6 A), contatti dei relè 1,2 mm (2,7 A per 1 A nominale), condensatore d'ingresso a 2,8 mm da U7.
-- Distinta, posizioni e scheda elencano gli stessi pezzi. Fori ad almeno 1,6 mm dal bordo, scritte alte almeno 0,8 mm.
+- Distinta, posizioni e scheda elencano gli stessi pezzi. Fori ad almeno 1,6 mm dal bordo, scritte dei connettori alte almeno 1 mm
+  con tratto da 0,15 mm, come chiede JLCPCB; le sigle dei componenti sono alte 0,8 mm.
+- DRC ripetuto con i limiti JLCPCB per 4 strati (piste, via, corone, fori, bordo, serigrafia): nessun errore.
+- Piedini, indirizzi I2C e fattori di lettura confrontati con il firmware 0.7.0 (PR #15): coincidono.
 - Contatti dei relè ad almeno 0,5 mm dalla massa. Il QR code si legge dal Gerber del retro.
 
 ## Da controllare prima dell'ordine e sul prototipo
 
 - [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, RL1, RL2, Q1, Q2 e diodi.
-- [ ] Disponibilità di C13585, C14663, C474952 e C474953; prezzo del 4 strati a queste misure.
+- [x] Disponibilità JLCPCB letta il 25 dicembre 2026: tutti i 43 codici sono disponibili. Due erano esauriti e sono stati sostituiti con pezzi equivalenti
+  sulla stessa impronta: ESD3Z5V0 C727159 con CESD5V0D3 C22643, EL817S1(C)(TU) C183800 con EL817S1(C)(TU)-F C2912100. Va ricontrollata il giorno dell'ordine.
+- [ ] Prezzo del 4 strati a queste misure.
 - [ ] Verso dei morsetti KF128 nell'anteprima 3D: l'ingresso dei fili deve guardare il bordo (dedotto dal disegno EasyEDA). Portafusibile C3131 confrontato con il pezzo vero.
 - [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.
 

@@ -143,7 +143,7 @@ def hide(ref):
 def moveref(ref, x, y, a=0, size=0.8):
     r = board.FindFootprintByReference(ref).Reference()
     r.SetPosition(P(x, y)); r.SetTextAngleDegrees(a - board.FindFootprintByReference(ref).GetOrientationDegrees()); r.SetKeepUpright(True)
-    r.SetTextSize(VECTOR2I(FromMM(size), FromMM(size)))
+    r.SetTextSize(VECTOR2I(FromMM(size), FromMM(size))); r.SetTextThickness(FromMM(max(0.15, size * 0.16)))
 
 
 for r in ("H1", "H2", "H3", "H4"):
@@ -283,9 +283,9 @@ zone(SCHEDA, (F_Cu, In1_Cu, B_Cu), "GND", name="GND")
 zone(SCHEDA, (In2_Cu,), "+5V", name="+5V piano")
 
 
-def label(t, x, y, s=1.0, a=0, just=0, th=None, back=False):
+def label(t, x, y, s=1.0, a=0, just=0, th=None, back=False, w=1.0):
     q = pcbnew.PCB_TEXT(board); q.SetText(t); q.SetPosition(P(x, y)); q.SetLayer(pcbnew.B_SilkS if back else F_SilkS); q.SetMirrored(back)
-    q.SetTextSize(VECTOR2I(FromMM(s), FromMM(s))); q.SetTextThickness(FromMM(th or s * 0.16)); q.SetTextAngleDegrees(a)
+    q.SetTextSize(VECTOR2I(FromMM(s * w), FromMM(s))); q.SetTextThickness(FromMM(th or max(0.15, s * 0.16))); q.SetTextAngleDegrees(a)
     q.SetHorizJustify({-1: pcbnew.GR_TEXT_H_ALIGN_LEFT, 0: pcbnew.GR_TEXT_H_ALIGN_CENTER, 1: pcbnew.GR_TEXT_H_ALIGN_RIGHT}[just])
     board.Add(q)
 

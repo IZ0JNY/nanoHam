@@ -4,7 +4,7 @@ M=""".model led D(Is=1e-17 N=2 Rs=5)
 .model d4148 D(Is=2.5n N=1.75 Rs=.6 Cjo=1p TT=5n BV=100)
 .model ao3400 NMOS(Level=1 VTO={vto} KP=30 Lambda=0.02 Rd=8m Rs=8m)
 """
-def m(vto=1.05,bv=6.2): return M.format(vto=vto,bv=bv)
+def m(vto=1.05,bv=6.5): return M.format(vto=vto,bv=bv)
 INP="""V3 v33 0 {v33}
 Rjp v33 j {rjp}
 R38 j in 2.2k

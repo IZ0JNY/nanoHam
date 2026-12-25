@@ -47,8 +47,9 @@ carico 1000000 ['0.1->0.100', '1.0->1.000', '2.5->2.500', '4.0->4.000', '4.9->4.
 carico 100000 ['0.1->0.100', '1.0->0.999', '2.5->2.498', '4.0->3.996', '4.9->4.895', '5.0->4.945']
 carico 10000 ['0.1->0.099', '1.0->0.990', '2.5->2.475', '4.0->3.960', '4.9->4.851', '5.0->4.858']
 carico 1000 ['0.1->0.091', '1.0->0.909', '2.5->2.273', '4.0->3.636', '4.9->4.131', '5.0->4.131']
-tolleranze: 300 casi, ref MCP4728 2.007-2.089, Vos, 0.1% R; uscita nominale 4 V, carico 1M
-errore senza taratura -2.3% .. 2.5%
+tolleranze: 300 casi, MCP4728 ref 2.007-2.089, guadagno 1.25%, offset 20 mV, INL 13 LSB, Vos, R 0.1%; uscita nominale 4 V, carico 1M
+caso peggiore, tutti gli errori insieme: +-5.3%
+errore senza taratura -3.8% .. 4.3%
 == stabilita' e gradino con cavi/carichi capacitivi
 100p finale 3.960 sovraelongazione 0.1% assestamento 1 us
 1n finale 3.960 sovraelongazione 0.1% assestamento 1 us
@@ -67,7 +68,7 @@ JP off ext 3.3               pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 
 JP off ext 2.8 (GPIO)        pin 2.797 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 2.80 V
 JP off ext 0                 pin 0.000 BASSO  LED 0.00 mA  I3v3 0.00 mA  IN 0.00 V
 JP off errore 5V             pin 3.898 ALTO  LED 0.00 mA  I3v3 -0.11 mA  IN 5.00 V
-JP off errore 12V 100ohm     pin 3.918 ALTO  LED 0.00 mA  I3v3 -0.24 mA  IN 6.32 V
+JP off errore 12V 100ohm     pin 3.921 ALTO  LED 0.00 mA  I3v3 -0.27 mA  IN 6.61 V
 JP on + ext 3.3 (errore)     pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 V
 JP on + ext 0V               pin 0.172 BASSO  LED 0.30 mA  I3v3 1.72 mA  IN 0.17 V
 rimbalzi 1.2 ms: basso dopo 2.07 ms, rilascio alto dopo 1.77 ms, max dopo discesa 0.82 V
