@@ -47,15 +47,19 @@ with open(f"{OUT}/NanoHam-2.0-BOM.csv", "w", newline="") as f:
     w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
     for (_, fpn, code), refs in sorted(groups.items(), key=lambda g: g[1]):
         w.writerow([refs[0][1], ",".join(sorted(r for r, _ in refs)), fpn, code])
-# Pezzi che JLCPCB non monta: si ordinano a parte su LCSC (i Nano e i fusibili dove si vuole)
+# Pezzi che JLCPCB non monta: si ordinano a parte su LCSC (Nano, sonde e fusibili dove si vuole)
+SCHEDE = 2                                                  # prototipo
 A_PARTE = [("Spina estraibile 5,08 mm 2 poli (KF2EDGK-5.08-2P)", "C440880", 7, "READ1-4, reset, relè 1 e 2"),
-           ("Spina estraibile 5,08 mm 3 poli (KF2EDGK-5.08-3P)", "C440881", 1, "uscite DAC"),
+           ("Spina estraibile 5,08 mm 3 poli (KF2EDGK-5.08-3P)", "C440881", 2, "UART, uscite digitali"),
            ("Spina estraibile 5,08 mm 4 poli (KF2EDGK-5.08-4P)", "C440882", 1, "Vin"),
-           ("Spina estraibile 5,08 mm 5 poli (KF2EDGK-5.08-5P)", "C440883", 1, "ingressi IN1 e IN2"),
+           ("Spina estraibile 5,08 mm 5 poli (KF2EDGK-5.08-5P)", "C440883", 3, "ingressi, test A0-A3, uscite DAC"),
+           ("Spina estraibile 5,08 mm 6 poli (KF2EDGK-5.08-6P)", "C440884", 1, "sonde T1 e T2"),
+           ("Spina estraibile 5,08 mm 8 poli (KF2EDGK-5.08-8P)", "C440886", 1, "I2C, 5 V e 3,3 V"),
            ("Zoccolo femmina 1x15 passo 2,54 mm", "C25503121", 2, "Arduino Nano ESP32, da saldare a mano"),
+           ("Arduino Nano ESP32 con pin", "", 1, "A1"),
            ("Fusibile 5x20 mm 1,6 A ritardato", "", 1, "F1"),
            ("Ponticello passo 2,54 mm", "", 2, "JP1 e JP2")]
 with open(f"{OUT}/NanoHam-2.0-da-comprare-a-parte.csv", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["Pezzo", "Codice LCSC", "Quantità per scheda", "Uso"])
-    w.writerows(A_PARTE)
+    w.writerow(["Pezzo", "Codice LCSC", "Per scheda", f"Per {SCHEDE} schede", "Uso"])
+    w.writerows((n, c, q, q * SCHEDE, u) for n, c, q, u in A_PARTE)
