@@ -321,7 +321,7 @@
       },
       {
         "netclass": "Potenza",
-        "pattern": "Net-(J10-Pin_3)"
+        "pattern": "Net-(J10-Pin_2)"
       },
       {
         "netclass": "Potenza",

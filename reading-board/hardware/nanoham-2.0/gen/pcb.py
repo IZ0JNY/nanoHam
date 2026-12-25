@@ -13,59 +13,57 @@ from pcbnew import F_Cu, B_Cu, In1_Cu, In2_Cu, F_SilkS, Edge_Cuts, VECTOR2I, Fro
 
 netfile, out = sys.argv[1:3]
 ROUTER = "--per-router" in sys.argv
-W, H = 100.0, 100.0
+W, H = 100.0, 80.0
 OX, OY = 100.0, 60.0                       # origine della scheda sul foglio
 FPDIR = "/usr/share/kicad/footprints"
 LOCAL = __file__.rsplit("/", 2)[0] + "/lib"
-VIN_RAW, VIN = "Net-(J10-Pin_3)", "Net-(D11-K)"             # prima e dopo il fusibile
+VIN_RAW, VIN = "Net-(J10-Pin_2)", "Net-(D11-K)"             # prima e dopo il fusibile
 SW, BST = "Net-(U7-SW)", "Net-(U7-BST)"
 RELE = ("Net-(D14-A1)", "Net-(D14-A2)", "Net-(D15-A1)", "Net-(D15-A2)")      # contatti puliti dei rele', fino a 30 V
 RESET = {"Net-(J18-Pin_1)", "Net-(J18-Pin_2)", "Net-(D8-K)", "Net-(D8-A)"}   # isolato dal resto della scheda
 
 
-# rif: (x, y, angolo). Connettori tutti sui bordi: morsetti con l'imbocco verso l'esterno, gli altri verticali.
-# Fra J1-J4 il passo e' continuo. I componenti di IN1 e IN2 stanno sotto il Nano, che e' su zoccoli
+# rif: (x, y, angolo). Connettori tutti sui bordi: morsetti a vite con l'ingresso dei fili verso l'esterno, gli altri pettini verticali.
+# I componenti di IN1 e IN2 stanno sotto il Nano, che e' su zoccoli
 POS = {
-    "H1": (3.65, 3.65, 0), "H2": (96.35, 3.65, 0), "H3": (3.65, 96.35, 0), "H4": (96.35, 96.35, 0),
-    # bordo sinistro: letture e prova A0-A3. Bordo alto: sonde, uscite digitali, USB del Nano
-    "J1": (5, 13, 90), "J2": (5, 23.8, 90), "J3": (5, 34.6, 90), "J4": (5, 45.4, 90), "J13": (5, 64.1, 90),
-    "A1": (84, 41.6, 180), 
+    "H1": (3.65, 3.65, 0), "H2": (96.35, 3.65, 0), "H3": (3.65, 76.35, 0), "H4": (96.35, 76.35, 0),
+    # bordo alto: letture, uscite delle letture, USB del Nano. Bordo sinistro: sonde di temperatura, lontane da cio' che scalda
+    "J1": (13.6, 5.7, 0), "J2": (25.05, 5.7, 0), "J3": (36.5, 5.7, 0), "J4": (47.95, 5.7, 0), "J13": (57.8, 2.3, 0),
+    "A1": (84, 41.6, 180), "U2": (2.5, 12.1, 0), "U3": (2.5, 20.8, 0),
     # bordo destro
-    "J19": (95, 20.9, 270), "J7": (95, 54.6, 270), 
-    "J15": (95, 83.3, 270), "J20": (27.5, 5, 0), "J5": (53, 5, 0),
+    "J19": (97.5, 16.7, 0), "J7": (92.4, 38.6, 0), "J11": (97.5, 38.6, 0),
+    "J8": (92.4, 52.4, 0), "J14": (97.5, 52.4, 0), "J15": (97.5, 58.6, 0), "J17": (92.4, 58.6, 0), "J5": (94.96, 67.7, 0),
     # bordo basso: alimentazione, reset, DAC, contatti dei rele'
-    "J10": (20.1, 95, 180), "J18": (36.1, 95, 180), "J16": (54.5, 95, 180), "J21": (73, 95, 180), "J22": (84, 95, 180),
-    "K1": (70.3, 81.5, 90), "K2": (81.3, 81.5, 90), "D14": (73, 88, 0), "D15": (84, 88, 0),
+    "J10": (18.2, 74.3, 180), "J18": (35.47, 77.2, 270), "J16": (48, 74.3, 180), "J21": (62.9, 74.4, 180), "J22": (74.4, 74.4, 180),
+    "K1": (60.2, 61.2, 90), "K2": (71.7, 61.2, 90), "D14": (62.9, 67.2, 0), "D15": (74.4, 67.2, 0),
     # comando dei rele', sotto il Nano vicino a D8 e D9
     "R45": (80.4, 11.1, 180), "R47": (76.3, 11.1, 0), "Q1": (79.9, 8.6, 180), "D12": (75.2, 8.6, 0),
     "R46": (80.4, 6.1, 180), "R48": (76.3, 6.1, 0), "Q2": (79.9, 3.6, 180), "D13": (75.2, 3.6, 0),
     # ingresso e switching (disposizione del datasheet AP63205)
-    "F1": (18, 85, 90), "D11": (25.7, 61.4, 90), "C9": (26.6, 70.4, 270), "U7": (32.5, 61.8, 0), "C28": (32.5, 64.6, 0), "C10": (32.5, 66.8, 0),
-    "C26": (35.35, 58.8, 90), "L1": (38.9, 61.6, 0), "C13": (39.1, 66.1, 180), "C11": (39.1, 68.5, 180), "R44": (31.1, 59.2, 0),
-    "U8": (52.8, 61.5, 0), "C12": (53.3, 54, 180), "R4": (50, 14, 0), "D0": (53.8, 14, 0),
+    "F1": (5.3, 59.5, 90), "D11": (13, 35.9, 90), "C9": (13.9, 44.9, 270), "U7": (19.8, 36.3, 0), "C28": (19.8, 39.1, 0), "C10": (19.8, 41.3, 0),
+    "C26": (22.65, 33.3, 90), "L1": (26.2, 36.1, 0), "C13": (26.4, 40.6, 180), "C11": (26.4, 43, 180), "R44": (18.4, 33.7, 0),
+    "U8": (41.8, 36, 0), "C12": (41.5, 28.5, 180), "R4": (40, 19, 0), "D0": (43.8, 19, 0),
     # reset remoto isolato
-    "U12": (36.1, 77.4, 90), "C23": (31.2, 73.5, 90), "R36": (33.25, 86.7, 90), "R37": (38.95, 86.7, 90), "D8": (36.1, 85.9, 270),
+    "U12": (34.2, 57.4, 90), "C23": (25.1, 46.2, 90), "R49": (35.5, 45.0, 0), "R50": (35.5, 46.7, 0), "R36": (31.35, 66.7, 90), "R37": (37.05, 66.7, 90), "D8": (34.2, 65.9, 270),
     # letture
-    "U4": (24.1, 27.2, 0), "U1": (24.1, 35.6, 0), "C21": (24.1, 23.4, 0), "C22": (24.1, 31.8, 0),
+    "U4": (18.6, 18.2, 0), "U1": (18.6, 26.6, 0), "C21": (18.6, 14.4, 0), "C22": (18.6, 22.8, 0),
     # DAC
-    "U10": (61.6, 58, 0), "C14": (63, 54.6, 0), "C15": (63, 52.2, 0), "R29": (61.6, 61.4, 0),
-    "U11": (69.9, 60, 0), "C16": (70.2, 56.4, 0), "FB1": (67.4, 54.2, 0), "R30": (66.6, 64.2, 0), "R31": (66.6, 65.9, 0),
-    "R33": (73.4, 64.2, 0), "R34": (73.4, 65.9, 0), "R32": (63.75, 68, 0), "R35": (69.95, 68, 0), "D6": (63.75, 70.1, 0), "D7": (69.95, 70.1, 0),
+    "U10": (41.6, 47, 0), "C14": (43, 43.6, 0), "C15": (43, 41.2, 0), "R29": (41.6, 50.4, 0),
+    "U11": (49.9, 49, 0), "C16": (50.2, 45.4, 0), "FB1": (47.4, 43.2, 0), "R30": (46.6, 53.2, 0), "R31": (46.6, 54.9, 0),
+    "R33": (53.4, 53.2, 0), "R34": (53.4, 54.9, 0), "R32": (43.75, 57, 0), "R35": (49.95, 57, 0), "D6": (43.75, 59.1, 0), "D7": (49.95, 59.1, 0),
     # sotto il Nano: filtri delle sonde, protezioni di IN1 e IN2
     "R18": (73.5, 28.4, 0), "C8": (73.5, 30.1, 0), "R17": (73.5, 31.9, 0), "C7": (73.5, 33.6, 0),
     "D9": (80.4, 14.6, 0), "R39": (80.4, 16.6, 0), "R41": (76.3, 14.6, 0), "C24": (76.3, 16.6, 0),
     "D10": (80.4, 22.6, 0), "R40": (80.4, 24.6, 0), "R42": (76.3, 22.6, 0), "C25": (76.3, 24.6, 0),
-    # pull-up del bus I2C, protezione di OUT1 e OUT2
-    "R49": (52, 28.4, 0), "R50": (52, 30.1, 0), "R51": (62, 12.4, 90), "R52": (63.7, 12.4, 90),
     # ponticelli dei 3,3 V agli ingressi
     "R38": (72.3, 14.6, 0), "R43": (72.3, 22.6, 0), "JP1": (69.5, 48.2, 0), "JP2": (73.5, 48.2, 0),
 }
 for i, (a, b, c, s, k) in enumerate((("R15", "R16", "C17", "R19", "C5"), ("R20", "R21", "C18", "R22", "C6"),
                                      ("R7", "R8", "C19", "R9", "C3"), ("R10", "R11", "C20", "R12", "C4"))):
-    x, y = (18.1 if i % 2 == 0 else 30.1), 25.4 + 8.4 * (i // 2)
+    x, y = (12.6 if i % 2 == 0 else 24.6), 16.4 + 8.4 * (i // 2)
     for j, r in enumerate((a, b, c)):
         POS[r] = (x, y + 1.7 * j, 0)
-    POS[s], POS[k] = (36.5, 23.6 + 3.6 * i, 0), (36.5, 25.3 + 3.6 * i, 0)
+    POS[s], POS[k] = (31.0, 14.6 + 3.6 * i, 0), (31.0, 16.3 + 3.6 * i, 0)
 for i in range(4):
     POS[f"D{i + 1}"], POS[f"R{23 + i}"] = (78.6 + 2.6 * i, 48.4, 90), (78.6 + 2.6 * i, 51.6, 270)
 
@@ -192,7 +190,7 @@ def box(x1, y1, x2, y2):
 
 # Il reset remoto e' isolato: intorno al suo rame c'e' una barriera di almeno 2,8 mm
 E = 0.5
-RS = (32.0, 81.1, 40.2)                                        # rame del reset: x1, y1, x2 (fino al bordo basso)
+RS = (30.1, 61.1, 38.3)                                        # rame del reset: x1, y1, x2 (fino al bordo basso)
 G = 2.9
 SCHEDA = [(E, E), (W - E, E), (W - E, H - E), (RS[2] + G, H - E), (RS[2] + G, RS[1] - G), (RS[0] - G, RS[1] - G), (RS[0] - G, H - E), (E, H - E)]
 
@@ -217,56 +215,63 @@ zone(box(69.9, 40.3, 82.9, 45.6), RAME, keep="tvc", name="ANTENNA")
 for h in ("H3", "H4"):                                         # le teste delle viti non devono toccare il rame
     x, y = POS[h][:2]
     zone([(x + 3.6 * math.cos(math.pi * i / 12), y + 3.6 * math.sin(math.pi * i / 12)) for i in range(24)], RAME, keep="tvc", name=f"VITE {h}")
-QR = (28.0, 50.0)                                              # QR code sul retro: 16,5 mm senza via ne' piazzole passanti
+QR = (16.5, 60.0)                                              # QR code sul retro: 16,5 mm senza via ne' piazzole passanti
 zone(box(QR[0] - 8.4, QR[1] - 8.4, QR[0] + 8.4, QR[1] + 8.4), RAME if not ROUTER else (B_Cu,), keep="v", name="QR")
 if ROUTER:                                                     # e senza piste: dietro al QR il fondo deve essere uniforme
     zone(box(QR[0] - 8.4, QR[1] - 8.4, QR[0] + 8.4, QR[1] + 8.4), (B_Cu,), keep="tv", name="QR piste")
-for T in (POS["J21"][0], POS["J22"][0]):                       # niente masse e piste della scheda vicino ai contatti
-    zone([(T - 2.5, 83.3), (T + 2.9, 83.3), (T + 2.9, 86.6), (T + 5.2, 86.6), (T + 5.2, H), (T - 5.2, H), (T - 5.2, 86.6), (T - 2.5, 86.6)],
+for T in (POS["D14"][0], POS["D15"][0]):                       # niente masse e piste della scheda vicino ai contatti
+    zone([(T - 2.5, 63.0), (T + 2.9, 63.0), (T + 2.9, 66.3), (T + 5.2, 66.3), (T + 5.2, H), (T - 5.2, H), (T - 5.2, 66.3), (T - 2.5, 66.3)],
          RAME, keep="tvc" if ROUTER else "c", name="CONTATTI RELE")
 if ROUTER:
+    zone(box(99.3, 3, 100, 77), RAME, keep="v", name="BORDO")
     zone([(RS[0] - G, H), (RS[0] - G, RS[1] - G), (RS[2] + G, RS[1] - G), (RS[2] + G, H)], RAME, keep="tvc", name="RESET")
     k = dict(lock=True)
     # ingresso e nodo di commutazione: corti e larghi, tutti sul lato F
-    track(VIN_RAW, F_Cu, 2.5, pad("F1", "1"), (18, 89.5), (17.56, 89.94), pad("J10", "4"), pad("J10", "3"), **k)
+    track(VIN_RAW, F_Cu, 2.5, pad("F1", "1"), (5.3, 64.0), pad("J10", "2"), **k)
     x, y = pad("U7", "3")
-    track(VIN, F_Cu, 3, pad("F1", "2"), (25.7, 63.9), (25.7, 66.1), (29.3, 66.1), **k)
-    track(VIN, F_Cu, 1.6, (25.7, 64.5), (30.1, 64.5), (30.1, 66.8), **k)
-    track(VIN, F_Cu, 0.6, (x, y), (x, 64.6), (31.05, 66.8), **k)
-    track(SW, F_Cu, 0.6, pad("U7", "5"), (35.1, 61.8), pad("L1", "1"), **k)
-    track(SW, F_Cu, 1.6, (35.7, 61.8), pad("L1", "1"), **k)
-    track(SW, F_Cu, 0.4, pad("C26", "1"), (35.1, 61.8), **k)
-    track(BST, F_Cu, 0.4, pad("U7", "6"), (34, 60.5), (34, 58.325), pad("C26", "2"), **k)
+    track(VIN, F_Cu, 3, pad("F1", "2"), (13.0, 38.4), (13.0, 40.6), (16.6, 40.6), **k)
+    track(VIN, F_Cu, 1.6, (13.0, 39.0), (17.4, 39.0), (17.4, 41.3), **k)
+    track(VIN, F_Cu, 0.6, (x, y), (x, 39.1), (18.35, 41.3), **k)
+    track(SW, F_Cu, 0.6, pad("U7", "5"), (22.4, 36.3), pad("L1", "1"), **k)
+    track(SW, F_Cu, 1.6, (23.0, 36.3), pad("L1", "1"), **k)
+    track(SW, F_Cu, 0.4, pad("C26", "1"), (22.4, 36.3), **k)
+    track(BST, F_Cu, 0.4, pad("U7", "6"), (21.3, 35.0), (21.3, 32.825), pad("C26", "2"), **k)
     # +5 V: da L1 e dai condensatori d'uscita al regolatore, poi dal piano In2 al resto della scheda
-    track("+5V", F_Cu, 2.2, (40.9, 60.3), (40.9, 68.5), **k)
-    track("+5V", F_Cu, 1.8, (40.9, 63.8), pad("U8", "3"), **k)
-    for x, y in ((42.9, 60.1), (44.1, 60.1), (42.9, 61.3), (44.1, 61.3)):
+    track("+5V", F_Cu, 2.2, (28.2, 34.8), (28.2, 43.0), **k)
+    track("+5V", F_Cu, 1.8, (28.2, 38.3), pad("U8", "3"), **k)
+    for x, y in ((30.2, 34.6), (31.4, 34.6), (30.2, 35.8), (31.4, 35.8)):
         via("+5V", x, y, **k)
-    track("+5V", F_Cu, 2.2, (40.9, 60.7), (43.7, 60.7), **k)
-    track("+5V", F_Cu, 0.6, pad("K2", "1"), (77.5, 82.7), (66.5, 82.7), pad("K1", "1"), **k)        
+    track("+5V", F_Cu, 2.2, (28.2, 35.2), (31.0, 35.2), **k)
+    track("+5V", F_Cu, 0.6, pad("K2", "1"), (pad("K2", "1")[0] - 1.0, 62.4), (56.4, 62.4), pad("K1", "1"), **k)          # bobina di K2: niente via dietro al QR
+    for n, p in (("+3.3V", "2"), ("Net-(A1-SCL{slash}A5)", "4"), ("Net-(A1-SDA{slash}A4)", "5")):       # i due connettori I2C sono in parallelo
+        track(n, B_Cu, 0.4 if n == "+3.3V" else 0.25, pad("J7", p), pad("J11", p), **k)
+    x, y = pad("R20", "1")                                     # READ2: passa sul retro sotto le altre letture
+    track("Net-(J2-Pin_1)", B_Cu, 0.25, pad("J2", "1"), (pad("J2", "1")[0], y - 2.7), (x - 0.6, y - 1.26), **k)
+    via("Net-(J2-Pin_1)", x - 0.6, y - 1.26, 0.7, 0.35, **k)
+    track("Net-(J2-Pin_1)", F_Cu, 0.25, (x - 0.6, y - 1.26), (x, y), **k)
+    track("Net-(D3-A)", F_Cu, 0.25, pad("J19", "2"), (88.0, pad("J19", "2")[1]), (88.0, pad("D3", "2")[1] - 6.1), (pad("D3", "2")[0], pad("D3", "2")[1] - 1.9), pad("D3", "2"), **k)     # IN1: dal pettine al suo LED
     for i in range(4):                                         # LED e resistenza, uno sotto l'altra
         track(f"Net-(D{i + 1}-K)", F_Cu, 0.25, pad(f"D{i + 1}", "1"), pad(f"R{23 + i}", "1"), **k)
     # massa dello switching: tante via vicino a U7 e ai condensatori (calore e correnti impulsive)
-    for x, y in ((35.6, 65.2), (35.6, 66.5), (35.6, 67.8), (33.3, 69.4), (34.6, 69.4)):
+    for x, y in ((22.9, 39.7), (22.9, 41.0), (22.9, 42.3), (20.6, 43.9), (21.9, 43.9)):
         via("GND", x, y, 0.6, 0.3, **k)
-    track("GND", F_Cu, 0.6, pad("C10", "2"), (35.6, 66.8), pad("C13", "2"), **k)
-    track("+3.3V", F_Cu, 2, pad("U8", "2"), (55.95, 61.5), (55.95, 54.0), **k)
-    track("+3.3V", F_Cu, 1.6, (55.95, 54.0), pad("C12", "1"), **k)
+    track("GND", F_Cu, 0.6, pad("C10", "2"), (22.9, 41.3), pad("C13", "2"), **k)
+    track("+3.3V", F_Cu, 2, pad("U8", "2"), (44.95, 36.0), (44.95, 28.5), pad("C12", "1"), **k)
 else:
     zone([(RS[0] - G, H), (RS[0] - G, RS[1] - G), (RS[2] + G, RS[1] - G), (RS[2] + G, H), (RS[2], H), (RS[2], RS[1]), (RS[0], RS[1]), (RS[0], H)],
          RAME, keep="tvc", name="BARRIERA")
     track("Net-(J18-Pin_2)", F_Cu, 0.4, pad("J18", "2"), pad("R36", "1"))
     track("Net-(J18-Pin_1)", F_Cu, 0.4, pad("J18", "1"), pad("R37", "1"))
-    track("Net-(D8-K)", F_Cu, 0.4, pad("R36", "2"), (33.25, 83.75), pad("U12", "1"))
+    track("Net-(D8-K)", F_Cu, 0.4, pad("R36", "2"), (31.35, 63.75), pad("U12", "1"))
     track("Net-(D8-K)", F_Cu, 0.4, pad("D8", "1"), pad("U12", "1"))
-    track("Net-(D8-A)", F_Cu, 0.4, pad("R37", "2"), (38.95, 83.75), pad("U12", "2"))
+    track("Net-(D8-A)", F_Cu, 0.4, pad("R37", "2"), (37.05, 63.75), pad("U12", "2"))
     track("Net-(D8-A)", F_Cu, 0.4, pad("D8", "2"), pad("R37", "2"))
     for i, n in enumerate("12"):                               # comune e aperto: rele', TVS, morsetto
         for net, p, q, t in ((RELE[2 * i], "3", "1", "2"), (RELE[2 * i + 1], "4", "2", "1")):
             track(net, F_Cu, 1.2, pad("K" + n, p), pad(f"D{14 + i}", q), pad("J2" + n, t))
-    zone(box(50.6, 58.1, 58.0, 64.9), (F_Cu,), "+3.3V", 1, 0.3, name="+3V3 U8")     # rame per il calore di U8
-    zone(box(39.7, 59.1, 44.9, 69.9), (F_Cu,), "+5V", 2, 0.3, name="+5V uscita", solid=True)
-    zone([(16.5, 61.5), (27.7, 61.5), (27.7, 62.5), (31.8, 62.5), (31.8, 67.8), (16.5, 67.8)], (F_Cu,), VIN, 3, 0.2, name="VIN", solid=True)
+    zone(box(39.6, 32.6, 47.0, 39.4), (F_Cu,), "+3.3V", 1, 0.3, name="+3V3 U8")     # rame per il calore di U8
+    zone(box(27.0, 33.6, 32.2, 44.4), (F_Cu,), "+5V", 2, 0.3, name="+5V uscita", solid=True)
+    zone([(3.8, 36.0), (15.0, 36.0), (15.0, 37.0), (19.1, 37.0), (19.1, 42.3), (3.8, 42.3)], (F_Cu,), VIN, 3, 0.2, name="VIN", solid=True)
 if ROUTER:                                 # ogni piazzola SMD di massa e di +5 V scende subito al suo piano interno
     import tracks
     tracks.fanout(board, P, netobj, {"GND": 0.3, "+5V": 0.4}, skip={("U8", "3"), ("L1", "2"), ("C11", "1"), ("C13", "1"), ("K2", "1")})
@@ -284,7 +289,7 @@ def label(t, x, y, s=1.0, a=0, just=0, th=None, back=False):
 if not ROUTER:
     import silk
     silk.draw(label, seg, moveref, hide, F_SilkS)
-    for n, x, y in (("Logo_DC-Lab_retro", 38.0, 28.0), ("Simbolo_DC-Lab_fronte", 83.0, 63.0), ("QR_sito_retro", *QR)):
+    for n, x, y in (("Logo_DC-Lab_retro", 32.0, 26.0), ("Simbolo_DC-Lab_fronte", 83.0, 64.5), ("QR_sito_retro", *QR)):
         fp = pcbnew.FootprintLoad(f"{LOCAL}/NanoHam.pretty", n)
         fp.SetFPID(pcbnew.LIB_ID("NanoHam", n)); fp.SetPosition(P(x, y)); board.Add(fp)
     if len(sys.argv) > 3 and sys.argv[3].endswith(".json"):

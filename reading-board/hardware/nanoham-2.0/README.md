@@ -1,22 +1,19 @@
 # NanoHam 2.0: progetto KiCad
 
-![Fronte e retro](docs/scheda-100x100.png)
+![Fronte e retro](docs/scheda-100x80.png)
 
-Scheda 100 × 100 mm, 4 strati: segnali sul fronte e sul retro, massa e +5 V interi sui due strati interni.
+Scheda 100 × 80 mm, 4 strati: segnali sul fronte e sul retro, massa e +5 V interi sui due strati interni.
 Si apre con KiCad 7 o successivo: `NanoHam-2.0.kicad_pro`. Schema: `docs/NanoHam-2.0-schema.pdf`.
 Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 
 - **Alimentazione** 9-15 V su J10, fusibile 5 × 20 mm da 1,6 A ritardato, switching AP63205 a 5 V 2 A (non isolato), poi AMS1117 a 3,3 V.
-- **Morsetti estraibili a vite** passo 5,08 mm (Kefa KF2EDGV), verticali e sui bordi, per tutti i collegamenti esterni.
-  Vin (4 poli), sonde (6) e I2C con 5 V e 3,3 V (8) hanno un numero di poli unico: le loro spine non si scambiano.
-  Fra gli altri uno scambio non fa danni con i collegamenti previsti: 5 poli (ingressi, test A0-A3, DAC) e 3 poli (UART, uscite) hanno
-  resistenze in serie sui segnali, i 2 poli sopportano 30 V. Una tensione esterna oltre 3,3 V sul morsetto test A0-A3 danneggia il Nano.
+- **Morsetti a vite fissi** passo 5,08 mm (Kefa KF128) per READ1-4, Vin, uscite DAC e contatti dei due relè.
+- **Pettini** da 2,54 mm per reset, IN1/IN2, sonde, I2C, 5 V, 3,3 V, UART, VC/VD, OUT e test.
 - **Due relè** Omron G6K-2F-Y (D8 e D9): contatto pulito normalmente aperto, 1 A a 30 V, con TVS sul contatto.
 - **Due ingressi digitali** (D6 e D7): contatto pulito con ponticello JP1/JP2 inserito, 3,3 V esterni con ponticello tolto. Chiuso = 1.
-- **Due uscite digitali** (D4 e D5) con LED a bordo e 100 Ω in serie verso il morsetto.
+- **Due uscite digitali** (D4 e D5) con LED a bordo.
 - **Due uscite DAC** 0-5 V: con l'alimentazione a 5,0 V l'operazionale arriva a circa 4,95 V.
-- **Uscite VC e VD** del DAC: 0-2,048 V, senza protezione, di riserva.
-- **Pull-up I2C** da 4,7 kΩ a 3,3 V a bordo: il DAC risponde anche senza moduli collegati.
+- **I2C** con pull-up da 4,7 kΩ a bordo: il DAC funziona anche senza moduli collegati.
 - **Sonde LM35** su A6/A7 come nella v1.1 e anche su D2/D3, leggibili con il Wi-Fi acceso (ADC1). Serve il firmware nuovo.
 - Schema disegnato con i fili, senza etichette di rete. Valori comuni con la v1.1 presi dalla BOM montata.
 
@@ -48,26 +45,21 @@ Valori calcolati, non misurati. Primo polo: 100 nF sul partitore (C17-C20). Seco
 dell'ADC; il condensatore fornisce la carica del campionamento. Le sonde LM35 hanno solo il secondo polo (C7, C8).
 Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 
-## Prototipo: 2 schede
-
-JLCPCB: 5 circuiti, 2 montati. Stima circa 115 $ più spedizione, IVA e Nano, da confermare con il preventivo.
-Le spine e gli altri pezzi sono in `produzione/NanoHam-2.0-da-comprare-a-parte.csv`.
-
 ## Verificato
 
 - ERC e DRC con KiCad 9.0.9: nessun errore elettrico, tutto collegato, PCB e schema coincidono. Restano avvisi di serigrafia e di libreria.
-- Gerber e fori riletti e confrontati con le reti: 92 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
+- Gerber e fori riletti e confrontati con le reti: 90 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
 - Piazzole e rotazioni di ogni pezzo con codice confrontate con la libreria JLCPCB/EasyEDA.
 - Contatti dei relè ad almeno 0,6 mm dalla massa. Il QR code si legge dal Gerber del retro.
 
 ## Da controllare prima dell'ordine e sul prototipo
 
 - [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, K1, K2, Q1, Q2 e diodi.
-- [ ] Disponibilità di C13585, C14663 e delle basi C441355-C441358 e C441360; prezzo del 4 strati a queste misure.
-- [ ] Portafusibile C3131 e verso dei morsetti confrontati con i pezzi veri.
+- [ ] Disponibilità di C13585, C14663, C474952 e C474953; prezzo del 4 strati a queste misure.
+- [ ] Verso dei morsetti KF128 nell'anteprima 3D: l'ingresso dei fili deve guardare il bordo (dedotto dal disegno EasyEDA). Portafusibile C3131 confrontato con il pezzo vero.
 - [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.
 
-`produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte (spine, zoccoli del Nano, fusibile, ponticelli).
+`produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte per 2 schede (zoccoli del Nano, Nano, fusibile, ponticelli).
 
 ## Rigenerare
 
