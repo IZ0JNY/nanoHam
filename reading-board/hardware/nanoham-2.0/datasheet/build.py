@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""NanoHam 2.0 datasheet, English and Italian, from one source.
+
+Usage: python3 build.py [output_dir]
+Needs Chrome or Chromium (CHROME sets another path) and the Inter font. Edit the values here, then rebuild both PDFs.
+"""
+import base64
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
+REV, DATE = "0.1", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+LOGO = (HERE / "logo.svg").read_text()
+BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
+LANG = "en"
+
+
+def t(en, it):
+    return en if LANG == "en" else it
+
+
+def table(head, rows, widths=None, cls=""):
+    cols = "".join(f'<col style="width:{w}%">' for w in widths) if widths else ""
+    h = "".join(f"<th>{c}</th>" for c in head)
+    b = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<table class="{cls}"><colgroup>{cols}</colgroup><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>'
+
+
+def ul(items):
+    return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+# ---------------------------------------------------------------- drawings
+def svg(w, h, body):
+    return (f'<svg class="dwg" viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg"><defs>'
+            '<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+            '<path d="M0 0L8 4L0 8z" fill="#33475b"/></marker></defs>' + body + "</svg>")
+
+
+def box(x, y, w, h, title, sub=(), cls="b"):
+    n = 1 + len(sub)
+    y0 = y + h / 2 - (n - 1) * 6 + 3.5
+    s = f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="3"/>'
+    s += f'<text class="t {cls}t" x="{x + w / 2}" y="{y0}">{title}</text>'
+    for i, u in enumerate(sub):
+        s += f'<text class="s {cls}t" x="{x + w / 2}" y="{y0 + 12 * (i + 1)}">{u}</text>'
+    return s
+
+
+def line(*p, start=False, end=False, cls="w"):
+    d = "M" + "L".join(f"{x} {y}" for x, y in p)
+    return f'<path class="{cls}" d="{d}"' + (' marker-start="url(#a)"' if start else "") + (' marker-end="url(#a)"' if end else "") + "/>"
+
+
+def txt(x, y, s, a="middle", cls="s"):
+    return f'<text class="{cls}" x="{x}" y="{y}" style="text-anchor:{a}">{s}</text>'
+
+
+def block_diagram():
+    b = ""
+    left = [("READ1", t("0-5 V", "0-5 V"), "A0"), ("READ2", "0-30 V", "A1"), ("READ3", "0-15 V", "A2"), ("READ4", "0-15 V", "A3")]
+    for i, (n, r, p) in enumerate(left):
+        y = 14 + 34 * i
+        b += box(6, y, 82, 26, n, (r,)) + line((88, y + 13), (112, y + 13), end=True)
+        b += line((214, y + 13), (258, y + 13), end=True) + txt(236, y + 9, p)
+    b += box(112, 14, 102, 128, t("Divider", "Partitore"), (t("+ buffer MCP6002", "+ buffer MCP6002"), t("+ two-pole filter", "+ filtro a due poli")))
+    b += box(6, 156, 82, 30, "T1, T2", (t("LM35 probes", "sonde LM35"),)) + line((88, 171), (112, 171), end=True)
+    b += box(112, 156, 102, 30, t("10 kΩ, 1 µF filter", "Filtro 10 kΩ, 1 µF")) + line((214, 171), (258, 171), end=True) + txt(236, 167, "A6 A7")
+    b += box(6, 200, 82, 30, "IN1, IN2", (t("jumper JP1, JP2", "ponticelli JP1, JP2"),)) + line((88, 215), (112, 215), end=True)
+    b += box(112, 200, 102, 30, t("ESD, filter, LED", "ESD, filtro, LED")) + line((214, 215), (258, 215), end=True) + txt(236, 211, "D6 D7")
+    b += box(258, 14, 104, 216, "Arduino", ("Nano ESP32", "", "Wi-Fi", "Bluetooth LE", "USB-C"), "n")
+    right = [(14, "MCP4728 + MCP6002", (t("12-bit DAC, gain 2.5", "DAC a 12 bit, guad. 2,5"),), "DAC A, DAC B", "0-5 V", "I²C", 34),
+             (62, t("MOSFET + relay", "MOSFET + relè"), ("G6K-2F-Y",), "RL1, RL2", "30 V 1 A", "D8 D9", 34),
+             (110, t("Status LEDs", "LED di stato"), (), "OUT1, OUT2", "3,3 V" if LANG == "it" else "3.3 V", "D4 D5", 34)]
+    for y, a, s, c, d, p, h in right:
+        m = y + h / 2
+        b += line((362, m), (406, m), end=True) + txt(384, m - 4, p)
+        b += box(406, y, 116, h, a, s) + line((522, m), (546, m), end=True) + box(546, y, 84, h, c, (d,))
+    b += line((362, 175), (546, 175), start=True, end=True) + txt(454, 171, t("I²C bus, 4.7 kΩ pull-ups on board", "bus I²C, pull-up da 4,7 kΩ a bordo"))
+    b += box(546, 156, 84, 34, "I2C 1, I2C 2", (t("optional modules", "moduli opzionali"),), "o")
+    b += line((362, 215), (546, 215), start=True, end=True) + txt(454, 211, "UART D0 D1, 3,3 V" if LANG == "it" else "UART D0 D1, 3.3 V")
+    b += box(546, 198, 84, 34, "UART", (t("optional fiber", "fibra opzionale"),), "o")
+    y = 262
+    b += box(6, y, 82, 34, "VIN", ("9-15 V DC",)) + line((88, y + 17), (112, y + 17), end=True)
+    b += box(112, y, 102, 34, t("Fuse 1.6 A + TVS", "Fusibile 1,6 A + TVS")) + line((214, y + 17), (258, y + 17), end=True)
+    b += box(258, y, 104, 34, "AP63205", (t("switching, 5 V", "switching, 5 V"),)) + line((362, y + 17), (406, y + 17), end=True) + txt(384, y + 13, "5 V")
+    b += box(406, y, 116, 34, "AMS1117-3.3", (t("linear, 3.3 V", "lineare, 3,3 V"),)) + line((522, y + 17), (546, y + 17), end=True)
+    b += box(546, y, 84, 34, "POWER", (t("5 V and 3.3 V pins", "pin 5 V e 3,3 V"),))
+    b += box(112, 312, 102, 30, "RESET", (t("5-24 V, isolated", "5-24 V, isolato"),)) + line((214, 327), (310, 327), (310, 296), end=True)
+    b += txt(318, 324, t("optocoupler: command present = board off", "fotoaccoppiatore: comando presente = scheda spenta"), "start")
+    return svg(636, 348, b)
+
+
+def mech():
+    s, ox, oy = 3.4, 46, 26
+    X, Y = (lambda x: ox + x * s), (lambda y: oy + y * s)
+    b = f'<rect class="pcb" x="{X(0)}" y="{Y(0)}" width="{100 * s}" height="{80 * s}"/>'
+
+    def r(cx, cy, w, h, n, cls="k"):
+        return (f'<rect class="{cls}" x="{X(cx - w / 2)}" y="{Y(cy - h / 2)}" width="{w * s}" height="{h * s}"/>'
+                + (txt(X(cx), Y(cy) + 3, n) if n else ""))
+    for i in range(4):
+        b += r(13.6 + 11.45 * i, 5.7, 10.6, 10.4, f"READ{i + 1}")
+    b += r(94.3, 14.4, 10.4, 10.6, "IN1") + r(94.3, 26.2, 10.4, 10.6, "IN2")
+    b += r(18.2, 74.3, 10.6, 10.4, "VIN") + r(48, 74.3, 15.7, 10.4, "DAC") + r(62.9, 74.4, 10.6, 10.4, "RL1") + r(74.4, 74.4, 10.6, 10.4, "RL2")
+    b += r(76.5, 23.2, 17.4, 44.6, "Nano ESP32", "k2")
+    b += r(5.3, 48.5, 9.6, 28.6, "F1", "k2")
+    b += r(2.5, 14.64, 2.6, 7.7, "") + txt(X(4.6), Y(15.6), "T1", "start") + r(2.5, 24.94, 2.6, 7.7, "") + txt(X(4.6), Y(25.9), "T2", "start")
+    b += r(59.07, 6.11, 5.1, 10.2, "") + txt(X(59.07), Y(14), "TEST")
+    b += r(91.2, 44.48, 2.6, 12.7, "") + r(97.9, 44.48, 2.6, 12.7, "") + txt(X(94.55), Y(45.2), "I2C", cls="xs")
+    b += r(91.2, 56.27, 2.6, 5.1, "") + r(97.9, 56.27, 2.6, 5.1, "") + txt(X(94.55), Y(56.9), "PWR", cls="xs")
+    b += r(97.9, 64.27, 2.6, 5.1, "") + txt(X(96), Y(65.2), "UART", "end")
+    b += r(87.77, 75.77, 5.1, 5.1, "") + txt(X(87.77), Y(72.4), "OUT") + r(34.2, 77.2, 5.1, 2.6, "") + txt(X(34.2), Y(75), "RESET")
+    for x, y in ((3.65, 3.65), (96.35, 3.65), (3.65, 76.35), (96.35, 76.35)):
+        b += f'<circle class="hole" cx="{X(x)}" cy="{Y(y)}" r="{1.6 * s}"/>'
+
+    def dim(x1, y1, x2, y2, label, vert=False):
+        o = line((x1, y1), (x2, y2), start=True, end=True, cls="d")
+        if vert:
+            return o + f'<text class="s" transform="translate({x1 - 4} {(y1 + y2) / 2}) rotate(-90)" style="text-anchor:middle">{label}</text>'
+        return o + txt((x1 + x2) / 2, y1 - 4, label)
+    c = (lambda v: v.replace(".", ",")) if LANG == "it" else (lambda v: v)
+    b += dim(X(3.65), 14, X(96.35), 14, c("92.70"))
+    b += dim(X(0), Y(80) + 18, X(100), Y(80) + 18, c("100.00"))
+    b += dim(16, Y(0), 16, Y(80), c("80.00"), True)
+    b += dim(34, Y(3.65), 34, Y(76.35), c("72.70"), True)
+    for x in (3.65, 96.35):
+        b += line((X(x), 10), (X(x), Y(3.65)), cls="d")
+    for y in (3.65, 76.35):
+        b += line((30, Y(y)), (X(3.65), Y(y)), cls="d")
+    for x in (0, 100):
+        b += line((X(x), Y(80)), (X(x), Y(80) + 22), cls="d")
+    for y in (0, 80):
+        b += line((12, Y(y)), (X(0), Y(y)), cls="d")
+    return svg(400, 324, b)
+
+
+def pins(x, y, title, names, w=52):
+    """Connector block with pins on its right edge."""
+    h = 16 * len(names) + 8
+    b = box(x, y, w, h, title, (), "n")
+    return b + "".join(f'<rect class="p" x="{x + w}" y="{y + 7 + 16 * i}" width="26" height="12"/>' + txt(x + w + 13, y + 16 + 16 * i, n) for i, n in enumerate(names))
+
+
+def modpins(x, y, w, title, names, sub=()):
+    """Module block with pins on its left edge."""
+    h = 16 * len(names) + 8
+    b = box(x, y, w, h, title, sub, "o")
+    return b + "".join(f'<rect class="p" x="{x - 34}" y="{y + 7 + 16 * i}" width="34" height="12"/>' + txt(x - 17, y + 16 + 16 * i, n) for i, n in enumerate(names))
+
+
+def app_supply():
+    b = pins(4, 14, "VIN", ("+", "-")) + line((82, 27), (190, 27)) + line((82, 43), (190, 43))
+    b += box(190, 14, 100, 42, t("Power supply", "Alimentatore"), ("9-15 V DC",))
+    b += pins(4, 76, "READ2", ("+", "-")) + line((82, 89), (190, 89)) + line((82, 105), (190, 105))
+    b += box(190, 76, 100, 42, t("Voltage to read", "Tensione da leggere"), (t("max 30 V", "max 30 V"),))
+    return svg(296, 124, b)
+
+
+def app_in():
+    b = pins(4, 14, "IN1", ("IN", "GND")) + line((82, 27), (190, 27)) + line((82, 43), (190, 43))
+    b += box(190, 14, 100, 42, t("Dry contact", "Contatto pulito"), (t("JP1 fitted", "JP1 inserito"),))
+    b += pins(4, 76, "IN2", ("IN", "GND")) + line((82, 89), (190, 89), start=True) + line((82, 105), (190, 105))
+    b += box(190, 76, 100, 42, t("0-3.3 V signal", "Segnale 0-3,3 V"), (t("JP2 removed", "JP2 tolto"),))
+    return svg(296, 124, b)
+
+
+def app_relay():
+    b = pins(4, 34, "RL1", ("1", "2"))
+    b += line((82, 47), (112, 47), (112, 24), (190, 24)) + line((82, 63), (112, 63), (112, 98), (190, 98))
+    b += box(190, 10, 100, 28, t("+ supply, max 30 V", "+ alim., max 30 V")) + box(190, 84, 100, 28, t("Load, max 1 A", "Carico, max 1 A"))
+    b += line((290, 98), (294, 98), (294, 118), (230, 118)) + txt(226, 121, t("to supply -", "al - dell'alim."), "end")
+    return svg(296, 124, b)
+
+
+def app_lm35():
+    b = pins(4, 14, "LM35 T1", ("5V", "GND", "OUT"))
+    b += modpins(200, 14, 90, "LM35", ("+Vs", "GND", "Vout"), ("TO-92",))
+    b += "".join(line((82, 27 + 16 * i), (166, 27 + 16 * i)) for i in range(3))
+    b += txt(148, 92, t("Follow the names: the TO-92 body has OUT in the", "Segui i nomi: il contenitore TO-92 ha OUT al")) + txt(148, 104, t("middle and does not match the header order.", "centro e non segue l'ordine del pettine."))
+    return svg(296, 124, b)
+
+
+def opt_adc():
+    n = ("3V3", "GND", "SCL", "SDA")
+    b = pins(4, 14, "I2C 1", ("5V",) + n) + pins(4, 114, "I2C 2", ("5V",) + n)
+    for k, (y, a) in enumerate(((22, "0x48"), (122, "0x49"))):
+        b += modpins(200, y + 8, 90, "DFR1184", ("VCC", "GND", "C/R", "D/T"), (a,))
+        b += "".join(line((82, y + 21 + 16 * i), (166, y + 21 + 16 * i)) for i in range(4))
+    return svg(296, 208, b)
+
+
+def opt_fiber():
+    b = pins(4, 10, "POWER", ("3V3", "GND"), 46) + pins(4, 58, "UART", ("TX", "RX"), 46)
+    b += modpins(176, 16, 80, "TEL0153", ("VCC", "GND", "RX", "TX"), (t("at the board", "lato scheda"),))
+    b += line((76, 23), (142, 29)) + line((76, 39), (142, 45)) + line((76, 71), (142, 61), end=True) + line((76, 87), (142, 77), start=True)
+    b += line((256, 38), (396, 38), end=True, cls="f") + line((256, 62), (396, 62), start=True, cls="f")
+    b += txt(326, 32, t("SC duplex, single mode", "SC duplex, monomodale")) + txt(326, 76, t("TX to RX, crossed", "TX su RX, incrociate"))
+    b += box(396, 16, 80, 72, "TEL0153", (t("at the station", "lato stazione"),), "o")
+    b += line((476, 52), (512, 52), start=True, end=True)
+    b += box(512, 16, 118, 72, t("USB-serial, 3.3 V", "USB-seriale, 3,3 V"), (t("then PC", "poi PC"),))
+    return svg(636, 100, b)
+
+
+# ---------------------------------------------------------------- pages
+def pages():
+    v = (lambda s: s.replace(".", ",")) if LANG == "it" else (lambda s: s)
+    P = []
+    P.append(f"""
+<div class="hero"><div><h1>NanoHam 2.0</h1>
+<p class="lead">{t("Monitoring and control board for RF amplifiers, power supplies and station equipment",
+                   "Scheda di monitoraggio e controllo per amplificatori RF, alimentatori e apparati di stazione")}</p></div>
+<div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
+<div class="note">{t("<b>Preliminary document.</b> The board has not been built yet. All electrical values come from the design and from component datasheets: they are calculated, not measured, and may change after the prototype.",
+ "<b>Documento preliminare.</b> La scheda non è ancora stata costruita. Tutti i valori elettrici vengono dal progetto e dai datasheet dei componenti: sono calcolati, non misurati, e possono cambiare dopo il prototipo.")}</div>
+<h2>{t("Description", "Descrizione")}</h2>
+<p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or an optional fiber link. It carries an Arduino Nano ESP32 on sockets, so the processor can be replaced without soldering.",
+ "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento opzionale in fibra ottica. Monta un Arduino Nano ESP32 su zoccoli, quindi il processore si sostituisce senza saldare.")}</p>
+<div class="two"><div><h2>{t("Features", "Caratteristiche")}</h2>{ul([
+ t("4 filtered analog inputs: 5, 30, 15 and 15 V", "4 ingressi analogici filtrati: 5, 30, 15 e 15 V"),
+ t("2 analog outputs, 0-5 V, 12 bit", "2 uscite analogiche 0-5 V a 12 bit"),
+ t("2 relays with dry contact, 30 V 1 A", "2 relè con contatto pulito, 30 V 1 A"),
+ t("2 digital inputs, dry contact or 3.3 V", "2 ingressi digitali, contatto pulito o 3,3 V"),
+ t("2 digital outputs, 3.3 V logic", "2 uscite digitali, logica 3,3 V"),
+ t("2 inputs for LM35 temperature probes", "2 ingressi per sonde di temperatura LM35"),
+ t("2 I²C connectors and 1 UART for expansion", "2 connettori I²C e 1 UART per espansioni"),
+ t("Isolated remote reset, 5-24 V", "Reset remoto isolato, 5-24 V"),
+ t("9-15 V supply, replaceable fuse", "Alimentazione 9-15 V, fusibile sostituibile"),
+ t("Screw terminals, labels on every pin", "Morsetti a vite, scritta su ogni pin"),
+])}</div><div><h2>{t("Options, not included", "Opzioni, non incluse")}</h2>{ul([
+ t("Precision ADC, 15 bit, 0-10 V, 2 channels per module, up to 4 channels", "ADC di precisione a 15 bit, 0-10 V, 2 canali per modulo, fino a 4 canali"),
+ t("Optical fiber link up to 10 km (module rating), no metal connection to the PC", "Collegamento in fibra ottica fino a 10 km (dato del modulo), senza conduttori verso il PC"),
+ t("INA219 current and voltage module", "Modulo INA219 per corrente e tensione"),
+ t("ACS712 current sensor, 30 A", "Sensore di corrente ACS712 da 30 A"),
+])}<h2>{t("Applications", "Applicazioni")}</h2>{ul([
+ t("Microwave amplifiers and TWT power supplies", "Amplificatori a microonde e alimentatori per TWT"),
+ t("Remote station monitoring", "Monitoraggio di stazioni remote"),
+ t("Bench supplies and test equipment", "Alimentatori da banco e strumenti di prova"),
+])}</div></div>
+<figure><img src="{BOARD}" style="width:118mm"><figcaption>{t("Front side, design view. Labels match the printing on the board.", "Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.")}</figcaption></figure>""")
+
+    P.append(f"""<h2>{t("Block diagram", "Schema a blocchi")}</h2><figure>{block_diagram()}<figcaption>{t("Orange blocks are connectors for optional external modules.", "In arancione i connettori per moduli esterni opzionali.")}</figcaption></figure>
+<h2>{t("How it works", "Funzionamento")}</h2>
+<h3>{t("Analog inputs", "Ingressi analogici")}</h3><p>{t("Each input has a high-value divider, an MCP6002 buffer and a two-pole low-pass filter, so it loads the measured circuit very little and attenuates mains ripple. The 12-bit converter is the one inside the Nano ESP32.",
+ "Ogni ingresso ha un partitore ad alta resistenza, un buffer MCP6002 e un filtro passa basso a due poli: carica pochissimo il circuito misurato e attenua il ronzio di rete. Il convertitore a 12 bit è quello interno al Nano ESP32.")}</p>
+<h3>{t("Analog outputs", "Uscite analogiche")}</h3><p>{t("An MCP4728 converter with its internal 2.048 V reference drives two MCP6002 amplifiers with a gain of 2.5. Each output has a 100 Ω series resistor and an ESD diode.",
+ "Un convertitore MCP4728 con riferimento interno da 2,048 V pilota due amplificatori MCP6002 con guadagno 2,5. Ogni uscita ha 100 Ω in serie e un diodo ESD.")}</p>
+<h3>{t("Relays and digital I/O", "Relè e ingressi/uscite digitali")}</h3><p>{t("The two relays offer one normally open contact each. The digital inputs have ESD protection and a filter, and a jumper selects a dry contact or an external 3.3 V signal. OUT1 and OUT2 come straight from the processor and suit an LED or a logic input, not a load.",
+ "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali hanno protezione ESD e filtro; un ponticello sceglie fra contatto pulito e segnale esterno a 3,3 V. OUT1 e OUT2 escono direttamente dal processore: vanno bene per un LED o un ingresso logico, non per un carico.")}</p>
+<h3>{t("Remote reset", "Reset remoto")}</h3><p>{t("A 5-24 V command on RESET switches off the 5 V regulator through an optocoupler. The board stays off while the command is present and restarts when it is removed. If the Nano is also connected to USB, it stays powered.",
+ "Un comando da 5-24 V su RESET spegne il regolatore a 5 V attraverso un fotoaccoppiatore. La scheda resta spenta finché il comando è presente e riparte quando si toglie. Se il Nano è collegato anche via USB, resta alimentato.")}</p>
+<h3>{t("Processor", "Processore")}</h3><p>{t("Arduino Nano ESP32 (ABX00083): u-blox NORA-W106 module with ESP32-S3, up to 240 MHz, 16 MB flash, 8 MB PSRAM, Wi-Fi 4 (802.11 b/g/n, 2.4 GHz), Bluetooth LE 5.0, USB-C.",
+ "Arduino Nano ESP32 (ABX00083): modulo u-blox NORA-W106 con ESP32-S3, fino a 240 MHz, 16 MB di flash, 8 MB di PSRAM, Wi-Fi 4 (802.11 b/g/n, 2,4 GHz), Bluetooth LE 5.0, USB-C.")}</p>""")
+
+    calc = t("Calculated values, 5.0 V and 3.3 V rails, unless noted.", "Valori calcolati con 5,0 V e 3,3 V interni, salvo dove indicato.")
+    H = [t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")]
+    P.append(f"""<h2>{t("Electrical characteristics", "Caratteristiche elettriche")}</h2><p class="small">{calc}</p>
+<h3>{t("Power supply", "Alimentazione")}</h3>{table(H, [
+ [t("Input voltage, VIN", "Tensione di ingresso, VIN"), "9-15 V DC", t("Not isolated. Check polarity before connecting", "Non isolata. Controlla la polarità prima di collegare")],
+ [t("Input fuse, F1", "Fusibile di ingresso, F1"), v("1.6 A T"), t("5 × 20 mm, slow, in holder", "5 × 20 mm, ritardato, in portafusibile")],
+ [t("5 V rail", "Linea a 5 V"), t("2 A max", "2 A max"), t("AP63205 rating, for the board and all external modules together", "Limite dell'AP63205, per la scheda e tutti i moduli esterni insieme")],
+ [t("3.3 V rail", "Linea a 3,3 V"), "AMS1117-3.3", t("Taken from the 5 V rail. For small modules; external limit to be set on the prototype", "Ricavata dai 5 V. Per piccoli moduli; limite esterno da definire sul prototipo")],
+], (30, 20, 50))}
+<h3>{t("Analog inputs", "Ingressi analogici")}</h3>{table(
+ [t("Input", "Ingresso"), t("Range", "Campo"), t("Divider", "Partitore"), t("Load on source", "Carico sulla sorgente"), t("Filter poles", "Poli del filtro"), "50 Hz", "100 Hz", t("Settling, 1%", "Assestam., 1%")], [
+ ["READ1", "0-5 V ¹", "51k / 100k", "151 kΩ", "47, 16 Hz", "-14 dB", "-24 dB", "50 ms"],
+ ["READ2", "0-30 V", "887k / 100k", "987 kΩ", "18, 16 Hz", "-20 dB", "-31 dB", "63 ms"],
+ ["READ3", "0-15 V", "402k / 100k", "502 kΩ", "20, 16 Hz", "-19 dB", "-30 dB", "60 ms"],
+ ["READ4", "0-15 V", "402k / 100k", "502 kΩ", "20, 16 Hz", "-19 dB", "-30 dB", "60 ms"]], (10, 11, 15, 15, 14, 10, 11, 14))}
+<p class="small">{t("¹ The converter range is about 3.1 V at its pin (Espressif, ESP32-S3), which corresponds to about 4.7 V on READ1. Between 4.7 and 5 V the reading may saturate. Resolution is 12 bit; accuracy depends on calibration and is not specified yet. Inputs share the board ground and accept positive voltages only.",
+ "¹ Il convertitore arriva a circa 3,1 V sul suo piedino (Espressif, ESP32-S3), che corrispondono a circa 4,7 V su READ1. Tra 4,7 e 5 V la lettura può saturare. Risoluzione 12 bit; la precisione dipende dalla calibrazione e non è ancora specificata. Gli ingressi hanno la massa in comune con la scheda e accettano solo tensioni positive.")}</p>
+<h3>{t("Analog outputs, DAC A and DAC B", "Uscite analogiche, DAC A e DAC B")}</h3>{table(H, [
+ [t("Output range", "Campo di uscita"), v("0-4.95 V"), t("About; nominal 0-5 V. The top follows the 5 V rail", "Circa; nominale 0-5 V. Il massimo segue la linea a 5 V")],
+ [t("Resolution", "Risoluzione"), t("12 bit, 1.25 mV", "12 bit, 1,25 mV"), t("2.048 V reference × 2.5 / 4096", "Riferimento 2,048 V × 2,5 / 4096")],
+ [t("Series resistance", "Resistenza in serie"), "100 Ω", t("For high-impedance inputs; a load lowers the voltage", "Per ingressi ad alta impedenza; un carico abbassa la tensione")],
+], (30, 20, 50))}
+<h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
+ [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.7 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
+ [t("IN1, IN2, jumper removed", "IN1, IN2, ponticello tolto"), v("0-3.3 V"), t("<b>3.3 V maximum</b>", "<b>Massimo 3,3 V</b>")],
+ ["OUT1, OUT2", v("3.3 V"), t("A few mA each, straight from the processor", "Pochi mA ciascuna, direttamente dal processore")],
+ [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load. TVS diode across the contact. <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo. Diodo TVS sul contatto. <b>Mai tensione di rete</b>")],
+ ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Ingresso su fotoaccoppiatore")],
+ [t("LM35 inputs", "Ingressi LM35"), "10 mV/°C", t("Probe supplied at 5 V. 10 kΩ, 1 µF filter", "Sonda alimentata a 5 V. Filtro 10 kΩ, 1 µF")],
+ [t("I²C and UART levels", "Livelli I²C e UART"), v("3.3 V"), t("<b>Not 5 V tolerant.</b> I²C pull-ups 4.7 kΩ on board", "<b>Non tollerano 5 V.</b> Pull-up I²C da 4,7 kΩ a bordo")],
+], (30, 20, 50))}
+<p class="small">{t("Operating temperature, current consumption and accuracy will be added after the prototype tests.", "Temperatura di esercizio, consumo e precisione saranno aggiunti dopo le prove sul prototipo.")}</p>""")
+
+    term, head = t("Screw", "Morsetto"), t("Header", "Pettine")
+    P.append(f"""<h2>{t("Connectors and pinout", "Connettori e piedinatura")}</h2>
+<p class="small">{t("Screw terminals have 5.08 mm pitch, headers 2.54 mm. Pins are listed in board order: left to right, or top to bottom, with the USB connector at the top.",
+ "Morsetti a vite a passo 5,08 mm, pettini a passo 2,54 mm. I pin sono nell'ordine in cui si vedono sulla scheda: da sinistra a destra, o dall'alto in basso, con il connettore USB in alto.")}</p>
+{table([t("Label", "Scritta"), "Ref.", t("Type", "Tipo"), t("Pins", "Pin"), t("Function", "Funzione")], [
+ ["VIN 9-15V", "J10", term, "+, -", t("Main supply", "Alimentazione principale")],
+ ["READ1", "J1", term, "+, -", t("Analog input, max 5 V", "Ingresso analogico, max 5 V")],
+ ["READ2", "J2", term, "+, -", t("Analog input, max 30 V", "Ingresso analogico, max 30 V")],
+ ["READ3", "J3", term, "+, -", t("Analog input, max 15 V", "Ingresso analogico, max 15 V")],
+ ["READ4", "J4", term, "+, -", t("Analog input, max 15 V", "Ingresso analogico, max 15 V")],
+ ["IN1", "J19", term, "IN1, GND", t("Digital input 1", "Ingresso digitale 1")],
+ ["IN2", "J20", term, "IN2, GND", t("Digital input 2", "Ingresso digitale 2")],
+ ["DAC 0-5V", "J16", term, "DAC A, DAC B, GND", t("Analog outputs", "Uscite analogiche")],
+ ["RL1", "J21", term, t("contact, contact", "contatto, contatto"), t("Relay 1, normally open, no polarity", "Relè 1, normalmente aperto, senza polarità")],
+ ["RL2", "J22", term, t("contact, contact", "contatto, contatto"), t("Relay 2, normally open, no polarity", "Relè 2, normalmente aperto, senza polarità")],
+ ["RESET 5-24V", "J18", head, "+, -", t("Isolated remote reset", "Reset remoto isolato")],
+ ["LM35 T1", "U2", head, "5V, GND, OUT", t("Temperature probe 1", "Sonda di temperatura 1")],
+ ["LM35 T2", "U3", head, "5V, GND, OUT", t("Temperature probe 2", "Sonda di temperatura 2")],
+ ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("I²C expansion", "Espansione I²C")],
+ ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("I²C expansion, same bus", "Espansione I²C, stesso bus")],
+ ["POWER 5V", "J8", head, "5V, GND", t("5 V output", "Uscita 5 V")],
+ ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V output", "Uscita 3,3 V")],
+ ["UART", "J15", head, "TX, RX", t("Serial port. TX is the board output", "Porta seriale. TX è l'uscita della scheda")],
+ ["DIGI OUT 3.3V", "J5", head, "OUT1, GND / OUT2, GND", t("Logic outputs, 2 × 2 pins", "Uscite logiche, 2 × 2 pin")],
+ ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2 × 4 pin")],
+], (15, 7, 11, 27, 40), "dense")}
+<div class="warn">{t("The LM35 header order is 5V, GND, OUT. An LM35 in the TO-92 package has OUT in the middle: wire it by name, do not plug it in directly.",
+ "Il pettine LM35 ha l'ordine 5V, GND, OUT. L'LM35 in contenitore TO-92 ha OUT al centro: collegalo seguendo i nomi, non infilarlo direttamente.")}</div>
+<h2>{t("Processor pin use", "Uso dei pin del processore")}</h2>
+{table([t("Pin", "Pin"), t("Function", "Funzione"), t("Pin", "Pin"), t("Function", "Funzione")], [
+ ["A0, A1, A2, A3", "READ1, READ2, READ3, READ4", "D4, D5", "OUT1, OUT2"],
+ ["A4, A5", "I²C SDA, SCL", "D6, D7", "IN1, IN2"],
+ ["A6, D2", t("LM35 T1, same signal on both pins", "LM35 T1, stesso segnale sui due pin"), "D8, D9", "RL1, RL2"],
+ ["A7, D3", t("LM35 T2, same signal on both pins", "LM35 T2, stesso segnale sui due pin"), "D0, D1", "UART RX, TX"],
+], (17, 41, 13, 29))}
+<p class="small">{t("D2 and D3 let new firmware read the probes with Wi-Fi on; on A6 and A7 the converter is shared with Wi-Fi. D10-D13, B0 and B1 are not used.",
+ "D2 e D3 permettono al firmware nuovo di leggere le sonde con il Wi-Fi acceso; su A6 e A7 il convertitore è condiviso con il Wi-Fi. D10-D13, B0 e B1 non sono usati.")}</p>""")
+
+    P.append(f"""<h2>{t("Jumpers", "Ponticelli")}</h2>
+{table([t("JP1 (IN1), JP2 (IN2)", "JP1 (IN1), JP2 (IN2)"), t("Connect between IN and GND", "Da collegare fra IN e GND"), t("Active level", "Livello attivo"), t("Idle level", "Livello a riposo"), "LED"], [
+ [t("Fitted: internal 3.3 V", "Inserito: 3,3 V interni"), t("Dry contact, no polarity", "Contatto pulito, senza polarità"), t("Closed = low (0 V)", "Chiuso = basso (0 V)"), t("Open = high (about 3.2 V)", "Aperto = alto (circa 3,2 V)"), t("On when closed", "Acceso se chiuso")],
+ [t("Removed: external", "Tolto: esterno"), t("0-3.3 V signal, <b>3.3 V max</b>", "Segnale 0-3,3 V, <b>max 3,3 V</b>"), t("Voltage present = high", "Tensione presente = alto"), t("Absent = low", "Assente = basso"), t("Always off", "Sempre spento")],
+], (22, 25, 20, 19, 14))}
+<p class="small">{t("The active level is opposite in the two modes: the software must take it into account for each input.", "Il livello attivo è opposto nei due modi: il software deve tenerne conto per ogni ingresso.")}</p>
+<h2>{t("LEDs", "LED")}</h2>{table(["LED", t("On when", "Acceso quando")], [
+ ["5V ON", t("the 5 V rail is present", "è presente la linea a 5 V")],
+ ["IN1, IN2", t("the contact is closed (jumper fitted only)", "il contatto è chiuso (solo con ponticello inserito)")],
+ ["OUT1, OUT2", t("the logic output is high", "l'uscita logica è alta")],
+ ["RL1, RL2", t("the relay coil is powered, contact closed", "la bobina del relè è alimentata, contatto chiuso")],
+], (25, 75))}
+<h2>{t("I²C addresses", "Indirizzi I²C")}</h2>{table([t("Address", "Indirizzo"), t("Device", "Dispositivo"), ""], [
+ ["0x60", "MCP4728", t("On board", "A bordo")],
+ ["0x40", "INA219", t("Optional, external", "Opzionale, esterno")],
+ ["0x48, 0x49", "DFR1184", t("Optional, external, one or two modules", "Opzionale, esterno, uno o due moduli")],
+], (25, 25, 50))}
+<h2>{t("Mechanical data", "Dati meccanici")}</h2><div class="mech"><figure>{mech()}</figure><div>{ul([
+ t("Board 100 × 80 mm, 4 layers, inner ground and 5 V planes", "Scheda 100 × 80 mm, 4 strati, piani interni di massa e 5 V"),
+ t("4 holes, 3.2 mm, for M3 screws, centers 3.65 mm from the edges", "4 fori da 3,2 mm per viti M3, centri a 3,65 mm dai bordi"),
+ t("The two top holes are connected to GND, the two bottom ones are not", "I due fori in alto sono collegati a GND, i due in basso no"),
+ t("The Nano USB connector faces the top edge", "Il connettore USB del Nano guarda il bordo in alto"),
+])}<p class="small">{t("Dimensions in mm. Connector outlines are indicative.", "Quote in mm. Gli ingombri dei connettori sono indicativi.")}</p></div></div>""")
+
+    P.append(f"""<h2>{t("Typical connections", "Collegamenti tipici")}</h2>
+<div class="grid"><figure>{app_supply()}<figcaption>{t("Supply and voltage reading", "Alimentazione e lettura di una tensione")}</figcaption></figure>
+<figure>{app_in()}<figcaption>{t("Digital inputs in the two modes", "Ingressi digitali nei due modi")}</figcaption></figure>
+<figure>{app_relay()}<figcaption>{t("Load switched by a relay", "Carico comandato da un relè")}</figcaption></figure>
+<figure>{app_lm35()}<figcaption>{t("LM35 temperature probe", "Sonda di temperatura LM35")}</figcaption></figure></div>
+<h2>{t("Installation notes", "Note di installazione")}</h2>{ul([
+ t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
+ t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
+ t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
+ t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
+ t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
+])}
+<h2>{t("Software", "Software")}</h2>
+<p>{t("nanoHam Console, for Windows, shows the measurements with thresholds and alarms, draws charts, saves CSV files and switches OUT1 and OUT2. It connects by Wi-Fi, by optical fiber or by both.",
+ "nanoHam Console, per Windows, mostra le misure con soglie e allarmi, disegna i grafici, salva file CSV e comanda OUT1 e OUT2. Si collega in Wi-Fi, in fibra ottica o con entrambi.")}</p>
+{table([t("Function", "Funzione"), t("Firmware and Console support", "Supporto di firmware e Console")], [
+ [t("READ inputs, IN1, IN2, OUT1, OUT2, LM35, INA219, ACS712 on READ1, DFR1184, Wi-Fi, fiber", "Ingressi READ, IN1, IN2, OUT1, OUT2, LM35, INA219, ACS712 su READ1, DFR1184, Wi-Fi, fibra"), t("In the current version, written for board 1.1 with the same pins. To be tested on board 2.0", "Nella versione attuale, scritta per la scheda 1.1 con gli stessi pin. Da provare sulla scheda 2.0")],
+ [t("Relays, analog outputs, input polarity, LM35 with Wi-Fi on", "Relè, uscite analogiche, verso degli ingressi, LM35 con Wi-Fi acceso"), t("In development for version 2.0", "In sviluppo per la versione 2.0")],
+], (50, 50))}""")
+
+    P.append(f"""<h2>{t("Optional modules", "Moduli opzionali")}</h2>
+<div class="note">{t("The modules on this page are <b>not part of the board and are not included</b>. They are made by third parties; their data comes from the manufacturers.",
+ "I moduli di questa pagina <b>non fanno parte della scheda e non sono inclusi</b>. Sono prodotti da terzi; i loro dati vengono dai costruttori.")}</div>
+<h3>{t("Precision ADC, 15 bit: DFRobot DFR1184", "ADC di precisione a 15 bit: DFRobot DFR1184")}</h3>
+<div class="opt"><div>{table([t("Parameter", "Parametro"), t("Value", "Valore")], [
+ [t("Inputs", "Ingressi"), t("2 per module, 0-10 V", "2 per modulo, 0-10 V")],
+ [t("Resolution", "Risoluzione"), t("15 bit, 0.3125 mV", "15 bit, 0,3125 mV")],
+ [t("Measurement error", "Errore di misura"), "±2 mV"],
+ [t("Converter", "Convertitore"), "ADS1115"],
+ [t("Supply", "Alimentazione"), t("3.3-5 V; <b>use 3.3 V here</b>", "3,3-5 V; <b>qui usa 3,3 V</b>")],
+ [t("Supported modules", "Moduli supportati"), t("2, for 4 channels", "2, per 4 canali")],
+], (45, 55))}<p class="small">{t("Set the module selector to I²C, and the addresses to 0x48 and 0x49, with the power off: the module reads them only at power-on.",
+ "Metti il selettore del modulo su I²C e gli indirizzi su 0x48 e 0x49 a scheda spenta: il modulo li legge solo all'accensione.")}</p></div><figure>{opt_adc()}</figure></div>
+<h3>{t("Optical fiber link: DFRobot TEL0153, one per side", "Collegamento in fibra ottica: DFRobot TEL0153, uno per lato")}</h3>
+<figure>{opt_fiber()}</figure>
+{table([t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")], [
+ [t("Fiber", "Fibra"), t("Single mode, 1310 nm, SC", "Monomodale, 1310 nm, SC"), t("Duplex patch cord SC/UPC, 9/125 µm (OS2)", "Bretella duplex SC/UPC, 9/125 µm (OS2)")],
+ [t("Distance", "Distanza"), "10 km", t("Module rating", "Dato del modulo")],
+ [t("Speed", "Velocità"), "2 Mbaud max", t("NanoHam uses 115200 baud, 8N1", "La NanoHam usa 115200 baud, 8N1")],
+ [t("Supply and signals", "Alimentazione e segnali"), v("3.3-5 V"), t("<b>Use 3.3 V here</b>", "<b>Qui usa 3,3 V</b>")],
+ [t("Operating temperature", "Temperatura di esercizio"), "0-70 °C", t("Module rating", "Dato del modulo")],
+], (28, 32, 40))}
+<p class="small">{t("The fiber carries no current, so it leaves no electrical path between the board and the PC. The PC side needs a second module and a USB-serial adapter with 3.3 V levels.",
+ "La fibra non conduce corrente, quindi non c'è alcun percorso elettrico fra la scheda e il PC. Dal lato PC servono un secondo modulo e un adattatore USB-seriale con livelli a 3,3 V.")}</p>
+<h3>{t("Current sensors", "Sensori di corrente")}</h3>{table([t("Module", "Modulo"), t("Connection", "Collegamento"), t("Measures", "Misura")], [
+ ["INA219", t("I²C, address 0x40, 3.3 V supply", "I²C, indirizzo 0x40, alimentato a 3,3 V"), t("Up to 3.2 A with a 0.1 Ω shunt, bus up to 26 V", "Fino a 3,2 A con shunt da 0,1 Ω, tensione fino a 26 V")],
+ ["ACS712-30A", t("Output to READ1, supply from POWER 5V", "Uscita su READ1, alimentato da POWER 5V"), t("Up to 30 A", "Fino a 30 A")],
+], (18, 42, 40))}""")
+    return P
+
+
+CSS = """
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:9.9pt/1.45 Inter,sans-serif;color:#1d2733}
+.page{width:210mm;height:297mm;padding:27mm 16mm 17mm;position:relative;overflow:hidden;break-after:page}
+.page:last-child{break-after:auto}
+.top{position:absolute;left:0;right:0;top:0;height:18mm;background:#262c38;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16mm}
+.logo{height:9.5mm;width:auto}.top span{font-size:8.5pt;color:#d5dbe3}
+.foot{position:absolute;left:16mm;right:16mm;bottom:7mm;border-top:.3mm solid #c5ced8;padding-top:1.8mm;display:flex;justify-content:space-between;font-size:7.4pt;color:#51606f}
+h1{font-size:27pt;line-height:1.1;margin:0;letter-spacing:-.4pt}.lead{font-size:11.5pt;color:#44525f;margin:1.5mm 0 0;max-width:125mm}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4mm}
+.pill{background:#d9822b;color:#fff;font-weight:700;font-size:9pt;padding:1.6mm 3.5mm;border-radius:1mm}
+h2{font-size:12.5pt;margin:4.6mm 0 1.6mm;color:#1f6b3a;line-height:1.2}h3{font-size:9.8pt;margin:3.2mm 0 1mm}
+.page>h2:first-of-type{margin-top:0}.hero~h2:first-of-type{margin-top:4mm}
+p{margin:0 0 1.6mm}ul{margin:0;padding-left:4.2mm}li{margin:0 0 .75mm}.small{font-size:8.5pt;color:#44525f;margin-top:1.2mm}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9mm}
+table{width:100%;border-collapse:collapse;font-size:8.9pt;line-height:1.35;table-layout:fixed}
+th{text-align:left;background:#e8edf2;font-weight:650;padding:1.1mm 1.7mm;vertical-align:bottom}
+td{padding:1.15mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:first-child{font-weight:600}
+.dense td{padding:.95mm 1.7mm}
+.note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.2pt}.warn{background:#fdf0e0;margin-top:2.6mm}
+figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
+.dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 9mm}
+.mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
+.opt{display:grid;grid-template-columns:1fr 74mm;gap:6mm;align-items:start}.opt figure{margin:0}
+svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
+.b{fill:#eef2f6;stroke:#51606f;stroke-width:.8}.n{fill:#1f4e79;stroke:#1f4e79}svg text.nt{fill:#fff}
+.o{fill:#fde8cf;stroke:#c8761f;stroke-width:.9}.w{fill:none;stroke:#33475b;stroke-width:1}.f{fill:none;stroke:#d9a400;stroke-width:1.5}.xs{font-size:6.3px}
+.p{fill:#fff;stroke:#51606f;stroke-width:.7}.pcb{fill:#f7f9fb;stroke:#1d2733;stroke-width:1.2}
+.k{fill:#cfe6d5;stroke:#2f7d47;stroke-width:.7}.k2{fill:#dde6ef;stroke:#51606f;stroke-width:.7}
+.hole{fill:#fff;stroke:#1d2733;stroke-width:1}.d{fill:none;stroke:#7a8896;stroke-width:.6}
+"""
+
+
+def html():
+    ps = pages()
+    out = ""
+    for i, p in enumerate(ps, 1):
+        out += (f'<section class="page"><div class="top">{LOGO}<span>NanoHam 2.0 &nbsp;·&nbsp; {t("Preliminary datasheet", "Datasheet preliminare")}</span></div>{p}'
+                f'<div class="foot"><span>DC-Lab &nbsp;·&nbsp; dc-lab.it</span><span>{t("Preliminary, revision", "Preliminare, revisione")} {REV} &nbsp;·&nbsp; {DATE[LANG]}</span>'
+                f'<span>{i} / {len(ps)}</span></div></section>')
+    return (f'<!doctype html><html lang="{LANG}"><meta charset="utf-8"><title>NanoHam 2.0 {t("preliminary datasheet", "datasheet preliminare")}</title>'
+            f"<style>{CSS}</style>{out}</html>")
+
+
+CHECK = """<script>document.documentElement.dataset.room=[...document.querySelectorAll('.page')].map(p=>{
+const f=p.querySelector('.foot').getBoundingClientRect().top,b=Math.max(...[...p.children].filter(e=>e.className!='foot').map(e=>e.getBoundingClientRect().bottom));
+return Math.round((f-b)/3.78)}).join(' ')</script>"""
+CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+
+
+def chrome(*args):
+    return subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu", *args], check=True, capture_output=True, text=True).stdout
+
+
+for LANG in ("en", "it"):
+    pdf = OUT.resolve() / f"NanoHam-2.0-Datasheet-{LANG.upper()}.pdf"
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "datasheet.html"
+        src.write_text(html() + CHECK)
+        room = [int(n) for n in re.search(r'data-room="([^"]*)"', chrome("--dump-dom", src.as_uri())).group(1).split()]
+        print(pdf.name, "free mm above the footer, per page:", room)
+        chrome("--no-pdf-header-footer", f"--print-to-pdf={pdf}", src.as_uri())
+    if min(room) < 0:
+        sys.exit("A page overflows its footer: shorten it.")
