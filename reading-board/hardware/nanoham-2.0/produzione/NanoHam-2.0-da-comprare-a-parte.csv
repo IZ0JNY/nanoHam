@@ -1,0 +1,4 @@
+Pezzo,Codice LCSC,Per scheda,Per 2 schede,Uso
+Arduino Nano ESP32 con pin,,1,2,A1
+"Fusibile 5x20 mm 1,6 A ritardato",,1,2,F1
+"Ponticello passo 2,54 mm",,2,4,JP1 e JP2

@@ -1,0 +1,4 @@
+(version 1)
+(rule "Isolamento reset remoto"
+  (constraint clearance (min 2mm))
+  (condition "A.NetClass == 'Reset' && B.NetClass != 'Reset'"))

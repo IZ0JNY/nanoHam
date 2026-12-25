@@ -1,0 +1,186 @@
+##### 1_ingressi.py
+== DC e sovratensione
+READ1 75k  Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ1 75k  Vin   0.10  ADC  0.0571  ideale  0.0571  err -0.0000  nodo  0.057  Iin      0.6 uA
+READ1 75k  Vin   2.50  ADC  1.4284  ideale  1.4286  err -0.0002  nodo  1.429  Iin     14.3 uA
+READ1 75k  Vin   4.50  ADC  2.5710  ideale  2.5714  err -0.0004  nodo  2.571  Iin     25.7 uA
+READ1 75k  Vin   5.00  ADC  2.8567  ideale  2.8571  err -0.0004  nodo  2.857  Iin     28.6 uA
+READ1 75k  Vin  24.00  ADC  3.2745  ideale 13.7143  err -10.4398  nodo  3.928  Iin    267.6 uA
+READ1 75k  Vin  -5.00  ADC  0.0250  ideale -2.8571  err +2.8821  nodo -0.582  Iin    -58.9 uA
+READ2 1M   Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ2 1M   Vin   0.60  ADC  0.0545  ideale  0.0545  err -0.0000  nodo  0.055  Iin      0.5 uA
+READ2 1M   Vin  15.00  ADC  1.3634  ideale  1.3636  err -0.0002  nodo  1.364  Iin     13.6 uA
+READ2 1M   Vin  27.00  ADC  2.4542  ideale  2.4545  err -0.0004  nodo  2.455  Iin     24.5 uA
+READ2 1M   Vin  30.00  ADC  2.7269  ideale  2.7273  err -0.0004  nodo  2.727  Iin     27.3 uA
+READ2 1M   Vin  48.00  ADC  3.2745  ideale  4.3636  err -1.0891  nodo  3.823  Iin     44.2 uA
+READ2 1M   Vin -30.00  ADC  0.0250  ideale -2.7273  err +2.7523  nodo -0.560  Iin    -29.4 uA
+READ3/4 470k Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ3/4 470k Vin   0.30  ADC  0.0526  ideale  0.0526  err -0.0000  nodo  0.053  Iin      0.5 uA
+READ3/4 470k Vin   7.50  ADC  1.3156  ideale  1.3158  err -0.0002  nodo  1.316  Iin     13.2 uA
+READ3/4 470k Vin  13.50  ADC  2.3681  ideale  2.3684  err -0.0004  nodo  2.368  Iin     23.7 uA
+READ3/4 470k Vin  15.00  ADC  2.6312  ideale  2.6316  err -0.0004  nodo  2.632  Iin     26.3 uA
+READ3/4 470k Vin  24.00  ADC  3.2745  ideale  4.2105  err -0.9360  nodo  3.817  Iin     42.9 uA
+READ3/4 470k Vin -15.00  ADC  0.0250  ideale -2.6316  err +2.6566  nodo -0.561  Iin    -30.7 uA
+== AC attenuazione dB rispetto alla continua
+READ1 75k {'g50': -14.9, 'g100': -25.2, 'g1k': -64.6, 'g20k': -116.6} f3dB 13.84054
+READ2 1M {'g50': -20.0, 'g100': -31.3, 'g1k': -71.1, 'g20k': -123.1} f3dB 10.72668
+READ3/4 470k {'g50': -19.2, 'g100': -30.5, 'g1k': -70.3, 'g20k': -122.3} f3dB 11.20733
+== transitorio: gradino 0-60%, ripple 50/100 Hz 10% del fondo scala
+READ1 75k assestamento 1% 52 ms ripple 50Hz residuo 1.808% del fondo scala (ingresso 10%) media ok 0.5999
+READ2 1M assestamento 1% 63 ms ripple 50Hz residuo 1.002% del fondo scala (ingresso 10%) media ok 0.5999
+READ3/4 470k assestamento 1% 61 ms ripple 50Hz residuo 1.092% del fondo scala (ingresso 10%) media ok 0.5999
+== Monte Carlo 300 schede a 80% fs: R 1%, Vos 4.5mV, a 25 e 60 C (100ppm)
+READ1 75k 25 C errore prima della taratura: min -0.93% max +0.94%
+READ1 75k 60 C errore prima della taratura: min -0.91% max +0.99%
+READ1 75k 85 C errore prima della taratura: min -1.02% max +1.02%
+READ2 1M 25 C errore prima della taratura: min -1.87% max +1.82%
+READ2 1M 60 C errore prima della taratura: min -1.94% max +1.95%
+READ2 1M 85 C errore prima della taratura: min -2.32% max +2.07%
+READ3/4 470k 25 C errore prima della taratura: min -1.45% max +1.54%
+READ3/4 470k 60 C errore prima della taratura: min -1.85% max +1.51%
+READ3/4 470k 85 C errore prima della taratura: min -1.67% max +1.97%
+== LM35: 10k/1u
+LM35 60C -> letto 59.93 C, assestamento 1% 48 ms
+##### 2_dac.py
+== DAC: codice->uscita con carichi, op-amp a 5,0 V
+carico 1000000 ['0.1->0.100', '1.0->1.000', '2.5->2.500', '4.0->4.000', '4.9->4.900', '5.0->4.954']
+carico 100000 ['0.1->0.100', '1.0->0.999', '2.5->2.498', '4.0->3.996', '4.9->4.895', '5.0->4.945']
+carico 10000 ['0.1->0.099', '1.0->0.990', '2.5->2.475', '4.0->3.960', '4.9->4.851', '5.0->4.858']
+carico 1000 ['0.1->0.091', '1.0->0.909', '2.5->2.273', '4.0->3.636', '4.9->4.131', '5.0->4.131']
+tolleranze: 300 casi, MCP4728 ref 2.007-2.089, guadagno 1.25%, offset 20 mV, INL 13 LSB, Vos, R 0.1%; uscita nominale 4 V, carico 1M
+caso peggiore, tutti gli errori insieme: +-5.3%
+errore senza taratura -3.8% .. 4.3%
+== stabilita' e gradino con cavi/carichi capacitivi
+100p finale 3.960 sovraelongazione 0.1% assestamento 1 us
+1n finale 3.960 sovraelongazione 0.1% assestamento 1 us
+10n finale 3.960 sovraelongazione 0.0% assestamento 5 us
+100n finale 3.960 sovraelongazione 0.0% assestamento 46 us
+1u finale 3.960 sovraelongazione 0.0% assestamento 460 us
+##### 3_in_rele_led.py
+== IN1/IN2: alto da 2.475 V, basso fino a 0.825 V (limiti ESP32-S3)
+JP on aperto                        25 C pin  3.085 ALTO  nodo diodi  3.086 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso 0 ohm                  25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.29 mA  contatto/pull-up  1.23 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP on contatto 100 ohm              25 C pin  0.117 BASSO  nodo diodi  0.117 V  LED  0.27 mA  contatto/pull-up  1.17 mA  R41  0.00 mA  R38     3 mW  3V3 3.280 V
+JP on contatto umido 100k           25 C pin  2.973 ALTO  nodo diodi  2.974 V  LED  0.00 mA  contatto/pull-up  0.06 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on, 3.235 V, aperto              25 C pin  3.023 ALTO  nodo diodi  3.023 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.215 V
+JP off scollegato                   25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 0                        25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 0.7                      25 C pin  0.699 BASSO  nodo diodi  0.699 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 2.8 (GPIO)               25 C pin  2.795 ALTO  nodo diodi  2.795 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 3.3                      25 C pin  3.294 ALTO  nodo diodi  3.294 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 5                        25 C pin  3.705 ALTO  nodo diodi  3.706 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.03 mA  R38     0 mW  3V3 3.280 V
+JP off ext 12                       25 C pin  3.773 ALTO  nodo diodi  3.789 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.17 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       25 C pin  3.794 ALTO  nodo diodi  3.830 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP off ext 30                       25 C pin  3.799 ALTO  nodo diodi  3.842 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.56 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24 rovesciata            25 C pin -0.517 BASSO  nodo diodi -0.557 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.50 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24, scheda spenta        25 C pin  0.680 BASSO  nodo diodi  0.720 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.50 mA  R38     0 mW  3V3 0.163 V
+ERRORE JP on + ext 24               25 C pin  3.794 ALTO  nodo diodi  3.830 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + 24, scheda spenta    25 C pin  0.680 BASSO  nodo diodi  0.720 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.50 mA  R38     0 mW  3V3 0.164 V
+ERRORE JP on + ext 24 rovesciata    25 C pin -0.517 BASSO  nodo diodi -0.556 V  LED  4.92 mA  contatto/pull-up 13.07 mA  R41 -0.50 mA  R38   219 mW  3V3 3.279 V
+JP on + ext 3.3                     25 C pin  3.294 ALTO  nodo diodi  3.294 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on + ext 0                       25 C pin  0.117 BASSO  nodo diodi  0.117 V  LED  0.27 mA  contatto/pull-up  1.17 mA  R41  0.00 mA  R38     3 mW  3V3 3.280 V
+JP on aperto                       -20 C pin  2.928 ALTO  nodo diodi  2.928 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                       -20 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.28 mA  contatto/pull-up  1.17 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                  -20 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                      -20 C pin  3.893 ALTO  nodo diodi  3.925 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24              -20 C pin  3.893 ALTO  nodo diodi  3.925 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP on aperto                        70 C pin  3.169 ALTO  nodo diodi  3.169 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                        70 C pin  0.003 BASSO  nodo diodi  0.003 V  LED  0.31 mA  contatto/pull-up  1.29 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                   70 C pin  0.007 BASSO  nodo diodi  0.007 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       70 C pin  3.694 ALTO  nodo diodi  3.733 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24               70 C pin  3.694 ALTO  nodo diodi  3.733 V  LED  0.00 mA  contatto/pull-up -0.37 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP on aperto                        85 C pin  3.165 ALTO  nodo diodi  3.166 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                        85 C pin  0.007 BASSO  nodo diodi  0.007 V  LED  0.31 mA  contatto/pull-up  1.30 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                   85 C pin  0.011 BASSO  nodo diodi  0.011 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       85 C pin  3.660 ALTO  nodo diodi  3.701 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24               85 C pin  3.661 ALTO  nodo diodi  3.701 V  LED  0.00 mA  contatto/pull-up -1.86 mA  R41  0.43 mA  R38    11 mW  3V3 3.281 V
+rimbalzi 1.2 ms: basso dopo 6.8 ms, rilascio alto dopo 8.2 ms, massimo dopo la discesa 0.82 V
+segnale esterno 24 V: alto dopo 0.51 ms, basso dopo 7.1 ms
+== OUT1/OUT2 con 220 ohm (uscita del Nano: 3.3 V, circa 25 ohm interni)
+a vuoto        uscita 3.29 V, dal pin 0.3 mA
+carico 1 mA    uscita 3.06 V, dal pin 1.3 mA
+carico 5 mA    uscita 2.10 V, dal pin 5.2 mA
+LED 1k         uscita 2.64 V, dal pin 3.0 mA
+CORTO a massa  uscita 0.00 V, dal pin 13.7 mA
+== rele': tensione bobina (scatto max 4.0 V a 23C, scala col rame)
+0C 5V=4.95: bobina 4.949 V, serve 3.64 V -> ok
+0C 5V=4.6: bobina 4.599 V, serve 3.64 V -> ok
+25C 5V=4.95: bobina 4.949 V, serve 4.03 V -> ok
+25C 5V=4.6: bobina 4.599 V, serve 4.03 V -> ok
+50C 5V=4.95: bobina 4.949 V, serve 4.42 V -> ok
+50C 5V=4.6: bobina 4.599 V, serve 4.42 V -> ok
+60C 5V=4.95: bobina 4.949 V, serve 4.58 V -> ok
+60C 5V=4.6: bobina 4.599 V, serve 4.58 V -> ok
+70C 5V=4.95: bobina 4.949 V, serve 4.73 V -> ok
+70C 5V=4.6: bobina 4.599 V, serve 4.73 V -> NON GARANTITO
+85C 5V=4.95: bobina 4.949 V, serve 4.97 V -> NON GARANTITO
+85C 5V=4.6: bobina 4.599 V, serve 4.97 V -> NON GARANTITO
+scatto: corrente 80% dopo 1.01 ms, rilascio 10% dopo 1.00 ms, picco drain 5.75 V (max 30)
+disturbo di 60 us all'accensione: bobina 1.96 mA su 21.1 (scatta da circa 16.9)
+##### 4_reset.py
+== reset: EN deve scendere sotto 1.05 V, risalire sopra 1.23 V
+J18     0 V  Vin 9: LED   0.00 mA  EN  9.540 V  accesa  P per resistenza 0 mW
+J18     0 V  Vin 15: LED   0.00 mA  EN 15.540 V  accesa  P per resistenza 0 mW
+J18   3.3 V  Vin 9: LED   1.08 mA  EN  0.017 V  SPENTA  P per resistenza 1 mW
+J18   3.3 V  Vin 15: LED   1.08 mA  EN  0.027 V  SPENTA  P per resistenza 1 mW
+J18   4.5 V  Vin 9: LED   1.67 mA  EN  0.011 V  SPENTA  P per resistenza 3 mW
+J18   4.5 V  Vin 15: LED   1.67 mA  EN  0.018 V  SPENTA  P per resistenza 3 mW
+J18     5 V  Vin 9: LED   1.91 mA  EN  0.009 V  SPENTA  P per resistenza 4 mW
+J18     5 V  Vin 15: LED   1.91 mA  EN  0.015 V  SPENTA  P per resistenza 4 mW
+J18    12 V  Vin 9: LED   5.39 mA  EN  0.003 V  SPENTA  P per resistenza 29 mW
+J18    12 V  Vin 15: LED   5.39 mA  EN  0.005 V  SPENTA  P per resistenza 29 mW
+J18    24 V  Vin 9: LED  11.37 mA  EN  0.002 V  SPENTA  P per resistenza 129 mW
+J18    24 V  Vin 15: LED  11.37 mA  EN  0.003 V  SPENTA  P per resistenza 129 mW
+J18   -24 V  Vin 9: LED -11.65 mA  EN  9.540 V  accesa  P per resistenza 136 mW
+J18   -24 V  Vin 15: LED -11.65 mA  EN 15.540 V  accesa  P per resistenza 136 mW
+impulso 100 ms: spenta dopo 0.035 ms, riabilitata 0.12 ms dopo la fine
+opto caldo con 20 uA di perdita: EN 7.0
+##### 5_alimentazione.py
+== 5a avvio e gradini di carico (modello medio)
+Vin 9 carico 0.3 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.19 A
+Vin 9 carico 1.0 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.64 A
+Vin 9 carico 2.0 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 1.29 A
+Vin 12 carico 0.3 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.14 A
+Vin 12 carico 1.0 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.48 A
+Vin 12 carico 2.0 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 0.96 A
+Vin 15 carico 0.3 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.11 A
+Vin 15 carico 1.0 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.38 A
+Vin 15 carico 2.0 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 0.76 A
+== 5b commutazione 1.1 MHz: ripple, 4.7uH, duty fisso
+Vin 9 L 4.7u: ripple 4.4 mV, corrente bobina 1.79-2.21 A (limite 2.5 min), media 5.00 V
+Vin 9 L 3.3u: ripple 3.1 mV, corrente bobina 1.70-2.30 A (limite 2.5 min), media 5.00 V
+Vin 12 L 4.7u: ripple 7.0 mV, corrente bobina 1.71-2.29 A (limite 2.5 min), media 5.00 V
+Vin 12 L 3.3u: ripple 4.6 mV, corrente bobina 1.60-2.40 A (limite 2.5 min), media 5.00 V
+Vin 15 L 4.7u: ripple 9.1 mV, corrente bobina 1.66-2.34 A (limite 2.5 min), media 5.00 V
+Vin 15 L 3.3u: ripple 5.8 mV, corrente bobina 1.53-2.47 A (limite 2.5 min), media 5.00 V
+== 5c 3,3 V: AMS1117 medio con 100u tantalio (ESR 1.7) e gradino
+gradino 50->500 mA: min 3.13 max 3.46 regime 3.300 V
+== termica (calcolo)
+Vin 9 1.0 A: AP63205 0.22 W -> +20 C (89 C/W) bobina 0.04 W
+Vin 9 1.5 A: AP63205 0.42 W -> +37 C (89 C/W) bobina 0.09 W
+Vin 9 2.0 A: AP63205 0.68 W -> +61 C (89 C/W) bobina 0.15 W
+Vin 12 1.0 A: AP63205 0.24 W -> +21 C (89 C/W) bobina 0.04 W
+Vin 12 1.5 A: AP63205 0.43 W -> +39 C (89 C/W) bobina 0.09 W
+Vin 12 2.0 A: AP63205 0.69 W -> +61 C (89 C/W) bobina 0.15 W
+Vin 15 1.0 A: AP63205 0.26 W -> +23 C (89 C/W) bobina 0.04 W
+Vin 15 1.5 A: AP63205 0.46 W -> +41 C (89 C/W) bobina 0.09 W
+Vin 15 2.0 A: AP63205 0.71 W -> +63 C (89 C/W) bobina 0.15 W
+3V3 a 0.1 A: 0.17 W -> +10..15 C
+3V3 a 0.3 A: 0.51 W -> +31..46 C
+3V3 a 0.5 A: 0.85 W -> +51..76 C
+##### 6_polarita.py
+== a regime (Q3 fra morsetto e fusibile)
+Vin 9 V, carico 1.3 A                        Vin    8.90 V  dopo Q3   8.84 V  VGS  -4.42 V  caduta     63 mV  Q3   79.4 mW  corrente  1266.38 mA
+Vin 9 V, carico 2.0 A                        Vin    8.85 V  dopo Q3   8.75 V  VGS  -4.38 V  caduta     95 mV  Q3  181.9 mW  corrente  1911.38 mA
+Vin 12 V, carico 1.2 A                       Vin   11.91 V  dopo Q3  11.86 V  VGS  -5.93 V  caduta     47 mV  Q3   55.2 mW  corrente  1177.14 mA
+Vin 15 V, carico 1.0 A                       Vin   14.92 V  dopo Q3  14.89 V  VGS  -7.44 V  caduta     35 mV  Q3   34.6 mW  corrente   987.95 mA
+Vin 9 V, 1.3 A, soglie peggiori              Vin    8.90 V  dopo Q3   8.81 V  VGS  -4.41 V  caduta     85 mV  Q3  107.2 mW  corrente  1263.25 mA
+Vin 20 V per errore, a vuoto                 Vin   20.00 V  dopo Q3  20.00 V  VGS -10.00 V  caduta      0 mV  Q3    0.0 mW  corrente     2.09 mA
+INVERTITA -9 V, scheda spenta                Vin   -9.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    0.4 mW  corrente    -0.05 mA
+INVERTITA -15 V, scheda spenta               Vin  -15.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    1.1 mW  corrente    -0.08 mA
+INVERTITA -24 V, scheda spenta               Vin  -24.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    2.9 mW  corrente    -0.12 mA
+INVERTITA -15 V con USB collegata            Vin  -15.00 V  dopo Q3   4.04 V  VGS   0.00 V  caduta    nan mV  Q3    1.4 mW  corrente    -0.08 mA
+solo USB, Vin aperta                         Vin    0.00 V  dopo Q3   4.04 V  VGS   0.00 V  caduta    nan mV  Q3    0.0 mW  corrente    -0.00 mA
+== transitori
+inversione di colpo da +15 a -15 V, condensatori carichi: picco 43 A, energia in Q3 2.0 mJ, V su Q3 max 23 V (limite 60), nodo interno min -2.41 V, dopo 29 ms 0.075 mA, VGS max 7.5 V (limite 20)
+accensione a 15 V: spunto 20 A, picco interno 14.9 V, VGS max 7.5 V
