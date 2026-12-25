@@ -239,8 +239,8 @@ HV = dict(rt=(0, -3, ""), vt=(0, 3, ""))          # testo per resistenze orizzon
 
 
 # 2.0 compatta: passivi 0603 (1206 solo le resistenze del reset remoto)
-LC = {"10k": "C25804", "5.1k": "C23186", "2.2k": "C4190", "1k": "C21190", "100R": "C22775", "100k": "C25803", "51k": "C23196",
-      "887k": "C23259", "402k": "C23048", "100n": "C14663", "1u": "C15849", "4.7k": "C23162"}
+LC = {"10k": "C25804", "5.1k": "C23186", "2.2k": "C4190", "1k": "C21190", "100R": "C22775", "100k": "C25803", "75k": "C23242",
+      "1M": "C22935", "470k": "C23178", "100n": "C14663", "1u": "C15849", "4.7k": "C23162"}
 HDR = {2: "C492401", 3: "C2937625", 5: "C492404", (2, 2): "C492419", (2, 4): "C492421"}
 
 
@@ -286,7 +286,8 @@ TB2, TB3 = (f"NanoHam:KF128-5.08-{n}P" for n in TBS)
 TBC = {f"NanoHam:KF128-5.08-{n}P": c for n, c in TBS.items()}
 
 
-# ---- ingressi analogici: stessi rapporti della v1.1, partitori 10 volte piu' alti per non caricare la sorgente.
+# ---- ingressi analogici: partitori da 175 kohm a 1,1 Mohm per non caricare la sorgente. Al fondo scala
+# l'ADC del Nano riceve meno di 2,9 V, il limite entro cui l'ESP32-S3 misura bene (nella v1.1 READ1 si fermava a 4,4 V).
 # Primo polo sul partitore (prima dell'operazionale), secondo polo 10k/1u sul pin dell'ADC: 1u fa da serbatoio per
 # il campionamento. MCP6002 (ingresso ~1 pA) al posto di LM358, a 3,3 V: l'uscita non supera il limite del Nano.
 OPA = dict(fp="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", lcsc="C7377", mpn="MCP6002T-I/SN")
@@ -314,11 +315,11 @@ def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, cf, *path):
     text(note, x - 6, y + 20)
 
 
-text("ANALOG INPUTS (same ratios as v1.1, high impedance)", 12, 12, 2, True)
-channel(20, 22, "J1", "A0 Vin", "5V input, 3.3V output (ACS-712)", "R15", "51k", "R16", "U4", 1, "R19", "C5", "C17", (104, 31), (104, 92), (108, 92))
-channel(20, 50, "J2", "A1 Vin", "30V input, 1:10", "R20", "887k", "R21", "U4", 2, "R22", "C6", "C18", (101, 59), (101, 94), (108, 94))
-channel(20, 78, "J3", "A2 Vin", "15V input, 1:5", "R7", "402k", "R8", "U1", 1, "R9", "C3", "C19", (98, 87), (98, 96), (108, 96))
-channel(20, 106, "J4", "A3 Vin", "15V input, 1:5", "R10", "402k", "R11", "U1", 2, "R12", "C4", "C20", (95, 115), (95, 98), (108, 98))
+text("ANALOG INPUTS (high impedance, full scale below 2.9 V at the ADC)", 12, 12, 2, True)
+channel(20, 22, "J1", "A0 Vin", "5 V input, factor 1.75", "R15", "75k", "R16", "U4", 1, "R19", "C5", "C17", (104, 31), (104, 92), (108, 92))
+channel(20, 50, "J2", "A1 Vin", "30 V input, factor 11", "R20", "1M", "R21", "U4", 2, "R22", "C6", "C18", (101, 59), (101, 94), (108, 94))
+channel(20, 78, "J3", "A2 Vin", "15 V input, factor 5.7", "R7", "470k", "R8", "U1", 1, "R9", "C3", "C19", (98, 87), (98, 96), (108, 96))
+channel(20, 106, "J4", "A3 Vin", "15 V input, factor 5.7", "R10", "470k", "R11", "U1", 2, "R12", "C4", "C20", (95, 115), (95, 98), (108, 98))
 
 text("OP-AMP SUPPLY", 12, 184, 1.6, True)
 for i, (u, c) in enumerate((("U4", "C21"), ("U1", "C22"))):       # C21 accanto a U4, C22 accanto a U1

@@ -44,29 +44,62 @@ seguendo le scritte, non infilato direttamente.
 5-24 V su J18 accendono il fotoaccoppiatore U12, che spegne lo switching: la NanoHam resta spenta finché c'è tensione e
 riparte quando si toglie. R36 e R37 limitano la corrente a circa 1,9 mA con 5 V e 11,4 mA con 24 V; D8 protegge
 dall'inversione. Il comando è isolato dalla scheda (almeno 2,9 mm fra i due lati). Se il Nano è collegato via USB resta acceso.
-Valori calcolati, da provare sul prototipo.
+Valori simulati, da provare sul prototipo.
 
 ## Ingressi e filtri (nuovi nella 2.0)
 
-Stessi rapporti dei partitori v1.1, quindi il firmware non cambia; resistenze 10 volte più alte per non caricare la
-sorgente. Al posto dell'LM358 c'è l'MCP6002 (SOIC-8, stessa piedinatura): il suo ingresso assorbe circa 1 pA,
-l'LM358 fino a centinaia di nA. È alimentato a 3,3 V, così l'uscita non può superare il limite del Nano.
+**I rapporti dei partitori non sono quelli della v1.1: il firmware 2.0 deve usare i fattori qui sotto.** L'ADC dell'ESP32-S3
+misura bene fino a 2,9 V. Con i valori della v1.1 arrivavano 3,31 V a fondo scala su READ1 (oltre circa 4,4 V la lettura non era
+affidabile), 3,04 V su READ2 e 2,99 V su READ3 e READ4.
 
-| Ingresso | Partitore | Carico sulla sorgente (v1.1) | Tagli dei due poli | 50 Hz | 100 Hz | Assestamento all'1 % |
-|---|---|---|---|---|---|---|
-| A0 | 51k / 100k | 151 kΩ (15,1 kΩ) | 47 e 16 Hz | -14 dB | -24 dB | 50 ms |
-| A1 | 887k / 100k | 987 kΩ (98,7 kΩ) | 18 e 16 Hz | -20 dB | -31 dB | 63 ms |
-| A2, A3 | 402k / 100k | 502 kΩ (50,2 kΩ) | 20 e 16 Hz | -19 dB | -30 dB | 60 ms |
+| Ingresso | Fondo scala | Partitore | Fattore firmware (Vin = V ADC ×) | V all'ADC a fondo scala | Fattore v1.1 |
+|---|---|---|---|---|---|
+| READ1 (A0) | 5 V | 75k / 100k | **1,75** | 2,86 V | 1,51 |
+| READ2 (A1) | 30 V | 1M / 100k | **11** | 2,73 V | 9,87 |
+| READ3 (A2), READ4 (A3) | 15 V | 470k / 100k | **5,7** | 2,63 V | 5,02 |
 
-Valori calcolati, non misurati. Primo polo: 100 nF sul partitore (C17-C20). Secondo polo: 10 kΩ e 1 µF (C3-C6) sul pin
+Con resistenze all'1 % l'errore prima della taratura è entro ±2,3 % (±1 % su READ1); la taratura con lo strumento lo toglie. L'uscita
+dell'operazionale non scende sotto circa 25 mV: sotto 0,05 V su READ1, 0,3 V su READ2 e 0,15 V su READ3/4 la lettura non è attendibile.
+
+Le resistenze sono circa 10 volte più alte della v1.1 per non caricare la sorgente. Al posto dell'LM358 c'è l'MCP6002 (SOIC-8, stessa
+piedinatura): il suo ingresso assorbe circa 1 pA, l'LM358 fino a centinaia di nA. È alimentato a 3,3 V, così l'uscita non può superare
+il limite del Nano. Una tensione oltre il fondo scala (24 V, 48 V su READ2) o rovesciata fa scorrere meno di 0,3 mA: nessun danno.
+
+| Ingresso | Carico sulla sorgente (v1.1) | Tagli dei due poli | 50 Hz | 100 Hz | Assestamento all'1 % |
+|---|---|---|---|---|---|
+| A0 | 175 kΩ (15,1 kΩ) | 37 e 16 Hz | -15 dB | -25 dB | 52 ms |
+| A1 | 1,1 MΩ (98,7 kΩ) | 18 e 16 Hz | -20 dB | -31 dB | 63 ms |
+| A2, A3 | 570 kΩ (50,2 kΩ) | 19 e 16 Hz | -19 dB | -30 dB | 61 ms |
+
+Valori simulati, non misurati. Primo polo: 100 nF sul partitore (C17-C20). Secondo polo: 10 kΩ e 1 µF (C3-C6) sul pin
 dell'ADC; il condensatore fornisce la carica del campionamento. Le sonde LM35 hanno solo il secondo polo (C7, C8).
 Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
+
+## Simulazioni (ngspice, 25 dicembre 2026)
+
+| Blocco | Condizioni provate | Risultato |
+|---|---|---|
+| READ1-4 | 0-100 % del fondo scala, 24 V e 48 V, tensione rovesciata, disturbo a 50 Hz, 300 schede con tolleranze fra 25 e 85 °C | corretti i partitori (vedi sopra); sovratensioni senza danno |
+| Sonde LM35 | gradino da 25 a 60 °C | 59,9 °C letti, assestamento 48 ms |
+| DAC | carichi da 1 kΩ a 1 MΩ, capacità fino a 1 µF, tolleranze | massimo 4,95 V; la resistenza da 100 Ω toglie l'1 % con carico da 10 kΩ e il 9 % con 1 kΩ. Errore fino a ±2,5 % prima della taratura |
+| IN1, IN2 | ponticello inserito e tolto, contatto sporco, rimbalzi, 5 V e 12 V per errore | livelli sempre validi; 5 V per errore non danneggiano il Nano, 12 V scaldano il diodo di protezione e vanno evitati |
+| Relè e LED | da 0 a 85 °C, 5 V e solo USB (4,6 V), disturbo di 60 µs all'accensione | scatto in circa 1 ms, garantito fino a 70 °C a 5 V e fino a 60 °C con la sola USB; nessuno scatto all'accensione |
+| Reset | da 3,3 a 24 V, rovesciato, impulso di 100 ms | spegne già con 3,3 V, riparte da solo; rovesciato non fa nulla |
+| Alimentazione | 9, 12 e 15 V, da 0,3 a 2 A, avvio e gradino di carico | 5 V pronti in circa 4 ms, ondulazione sotto 10 mV; con 2 A assorbe 1,3 A a 9 V e 0,8 A a 15 V |
+
+Resistenze, condensatori, filtri e partitori sono simulati con i valori veri. Operazionali, diodi, transistor, fotoaccoppiatore, bobina dei
+relè e switching hanno modelli semplificati costruiti sui dati dei datasheet: la compensazione interna dell'AP63205 e l'induttanza della bobina
+sono stime. Temperatura di U7 calcolata: circa +40 °C a 1,5 A e +60 °C a 2 A continui. Non simulati: Nano e Wi-Fi, disturbi irradiati,
+stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza accorgimenti), calore reale.
 
 ## Verificato
 
 - ERC e DRC con KiCad 9.0.9: nessun errore elettrico, tutto collegato, PCB e schema coincidono. Restano avvisi di serigrafia e di libreria.
 - Gerber e fori riletti e confrontati con le reti: 90 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
-- Piazzole e rotazioni di ogni pezzo con codice confrontate con la libreria JLCPCB/EasyEDA.
+- Tutti i 338 piedini dello schema hanno la stessa rete sul PCB; valori e impronte coincidono.
+- Piazzole, rotazioni, piedini e polarità di ogni pezzo con codice confrontati con la libreria JLCPCB/EasyEDA; relè e AP63205 anche con il datasheet.
+- Correnti: ingresso su pista da 2,5 mm (4,6 A), contatti dei relè 1,2 mm (2,7 A per 1 A nominale), condensatore d'ingresso a 2,8 mm da U7.
+- Distinta, posizioni e scheda elencano gli stessi pezzi. Fori ad almeno 1,6 mm dal bordo, scritte alte almeno 0,8 mm.
 - Contatti dei relè ad almeno 0,5 mm dalla massa. Il QR code si legge dal Gerber del retro.
 
 ## Da controllare prima dell'ordine e sul prototipo
