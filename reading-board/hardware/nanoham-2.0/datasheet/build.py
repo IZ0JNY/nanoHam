@@ -217,8 +217,8 @@ def pages():
 <p class="lead">{t("Monitoring and control board for RF amplifiers, power supplies and station equipment",
                    "Scheda di monitoraggio e controllo per amplificatori RF, alimentatori e apparati di stazione")}</p></div>
 <div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
-<div class="note">{t("<b>Preliminary document.</b> The board has not been built yet. All electrical values come from the design and from component datasheets: they are calculated, not measured, and may change after the prototype.",
- "<b>Documento preliminare.</b> La scheda non è ancora stata costruita. Tutti i valori elettrici vengono dal progetto e dai datasheet dei componenti: sono calcolati, non misurati, e possono cambiare dopo il prototipo.")}</div>
+<div class="note">{t("<b>Preliminary document.</b> The board has not been built yet. All electrical values come from the design and from component datasheets: they are simulated or calculated, not measured, and may change after the prototype.",
+ "<b>Documento preliminare.</b> La scheda non è ancora stata costruita. Tutti i valori elettrici vengono dal progetto e dai datasheet dei componenti: sono simulati o calcolati, non misurati, e possono cambiare dopo il prototipo.")}</div>
 <h2>{t("Description", "Descrizione")}</h2>
 <p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or an optional fiber link. It carries an Arduino Nano ESP32 on sockets, so the processor can be replaced without soldering.",
  "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento opzionale in fibra ottica. Monta un Arduino Nano ESP32 su zoccoli, quindi il processore si sostituisce senza saldare.")}</p>
@@ -258,38 +258,40 @@ def pages():
 <h3>{t("Processor", "Processore")}</h3><p>{t("Arduino Nano ESP32 (ABX00083): u-blox NORA-W106 module with ESP32-S3, up to 240 MHz, 16 MB flash, 8 MB PSRAM, Wi-Fi 4 (802.11 b/g/n, 2.4 GHz), Bluetooth LE 5.0, USB-C.",
  "Arduino Nano ESP32 (ABX00083): modulo u-blox NORA-W106 con ESP32-S3, fino a 240 MHz, 16 MB di flash, 8 MB di PSRAM, Wi-Fi 4 (802.11 b/g/n, 2,4 GHz), Bluetooth LE 5.0, USB-C.")}</p>""")
 
-    calc = t("Calculated values, 5.0 V and 3.3 V rails, unless noted.", "Valori calcolati con 5,0 V e 3,3 V interni, salvo dove indicato.")
+    calc = t("Simulated or calculated values, not measured, with 5.0 V and 3.3 V rails.", "Valori simulati o calcolati, non misurati, con 5,0 V e 3,3 V interni.")
     H = [t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")]
     P.append(f"""<h2>{t("Electrical characteristics", "Caratteristiche elettriche")}</h2><p class="small">{calc}</p>
 <h3>{t("Power supply", "Alimentazione")}</h3>{table(H, [
  [t("Input voltage, VIN", "Tensione di ingresso, VIN"), "9-15 V DC", t("Not isolated. Check polarity before connecting", "Non isolata. Controlla la polarità prima di collegare")],
+ [t("Input current, full load", "Corrente di ingresso, max"), t("1.3 A at 9 V", "1,3 A a 9 V"), t("0.8 A at 15 V. With 2 A on the 5 V rail", "0,8 A a 15 V. Con 2 A sulla linea a 5 V")],
  [t("Input fuse, F1", "Fusibile di ingresso, F1"), v("1.6 A T"), t("5 × 20 mm, slow, in holder", "5 × 20 mm, ritardato, in portafusibile")],
- [t("5 V rail", "Linea a 5 V"), t("2 A max", "2 A max"), t("AP63205 rating, for the board and all external modules together", "Limite dell'AP63205, per la scheda e tutti i moduli esterni insieme")],
- [t("3.3 V rail", "Linea a 3,3 V"), "AMS1117-3.3", t("Taken from the 5 V rail. For small modules; external limit to be set on the prototype", "Ricavata dai 5 V. Per piccoli moduli; limite esterno da definire sul prototipo")],
+ [t("5 V rail", "Linea a 5 V"), t("1.5 A continuous", "1,5 A in continuo"), t("Recommended, board and modules together. 2 A max", "Consigliati, scheda e moduli insieme. Massimo 2 A")],
+ [t("3.3 V rail", "Linea a 3,3 V"), "AMS1117-3.3", t("From 5 V, for small modules. Limit to be set on the prototype", "Dai 5 V, per piccoli moduli. Limite da definire sul prototipo")],
 ], (30, 20, 50))}
 <h3>{t("Analog inputs", "Ingressi analogici")}</h3>{table(
- [t("Input", "Ingresso"), t("Range", "Campo"), t("Divider", "Partitore"), t("Load on source", "Carico sulla sorgente"), t("Filter poles", "Poli del filtro"), "50 Hz", "100 Hz", t("Settling, 1%", "Assestam., 1%")], [
- ["READ1", "0-5 V ¹", "51k / 100k", "151 kΩ", "47, 16 Hz", "-14 dB", "-24 dB", "50 ms"],
- ["READ2", "0-30 V", "887k / 100k", "987 kΩ", "18, 16 Hz", "-20 dB", "-31 dB", "63 ms"],
- ["READ3", "0-15 V", "402k / 100k", "502 kΩ", "20, 16 Hz", "-19 dB", "-30 dB", "60 ms"],
- ["READ4", "0-15 V", "402k / 100k", "502 kΩ", "20, 16 Hz", "-19 dB", "-30 dB", "60 ms"]], (10, 11, 15, 15, 14, 10, 11, 14))}
-<p class="small">{t("¹ The converter range is about 3.1 V at its pin (Espressif, ESP32-S3), which corresponds to about 4.7 V on READ1. Between 4.7 and 5 V the reading may saturate. Resolution is 12 bit; accuracy depends on calibration and is not specified yet. Inputs share the board ground and accept positive voltages only.",
- "¹ Il convertitore arriva a circa 3,1 V sul suo piedino (Espressif, ESP32-S3), che corrispondono a circa 4,7 V su READ1. Tra 4,7 e 5 V la lettura può saturare. Risoluzione 12 bit; la precisione dipende dalla calibrazione e non è ancora specificata. Gli ingressi hanno la massa in comune con la scheda e accettano solo tensioni positive.")}</p>
+ [t("Input", "Ingresso"), t("Range", "Campo"), t("Divider", "Partitore"), t("Scale factor", "Fattore di scala"), t("Load on source", "Carico su sorgente"), t("Filter poles", "Poli del filtro"), "50 Hz", "100 Hz", t("Settling, 1%", "Assestam., 1%")], [
+ ["READ1", "0-5 V", "75k / 100k", v("× 1.75"), "175 kΩ", "37, 16 Hz", "-15 dB", "-25 dB", "52 ms"],
+ ["READ2", "0-30 V", "1M / 100k", "× 11", v("1.1 MΩ"), "18, 16 Hz", "-20 dB", "-31 dB", "63 ms"],
+ ["READ3", "0-15 V", "470k / 100k", v("× 5.7"), "570 kΩ", "19, 16 Hz", "-19 dB", "-30 dB", "61 ms"],
+ ["READ4", "0-15 V", "470k / 100k", v("× 5.7"), "570 kΩ", "19, 16 Hz", "-19 dB", "-30 dB", "61 ms"]], (10, 9.5, 13.5, 10.5, 12, 12.5, 9, 10, 13))}
+<p class="small">{t("Input voltage = converter voltage × scale factor. Resolution 12 bit. Error before calibration, from the 1% resistors: ±1% on READ1, ±2.3% on the others. Readings are not reliable below 0.05 V on READ1, 0.3 V on READ2, 0.15 V on READ3 and READ4. Inputs share the board ground and read positive voltages only.",
+ "Tensione di ingresso = tensione al convertitore × fattore di scala. Risoluzione 12 bit. Errore prima della taratura, dovuto alle resistenze all'1%: ±1% su READ1, ±2,3% sugli altri. Letture non attendibili sotto 0,05 V su READ1, 0,3 V su READ2, 0,15 V su READ3 e READ4. Gli ingressi hanno la massa in comune con la scheda e leggono solo tensioni positive.")}</p>
 <h3>{t("Analog outputs, DAC A and DAC B", "Uscite analogiche, DAC A e DAC B")}</h3>{table(H, [
  [t("Output range", "Campo di uscita"), v("0-4.95 V"), t("About; nominal 0-5 V. The top follows the 5 V rail", "Circa; nominale 0-5 V. Il massimo segue la linea a 5 V")],
  [t("Resolution", "Risoluzione"), t("12 bit, 1.25 mV", "12 bit, 1,25 mV"), t("2.048 V reference × 2.5 / 4096", "Riferimento 2,048 V × 2,5 / 4096")],
- [t("Series resistance", "Resistenza in serie"), "100 Ω", t("For high-impedance inputs; a load lowers the voltage", "Per ingressi ad alta impedenza; un carico abbassa la tensione")],
+ [t("Series resistance", "Resistenza in serie"), "100 Ω", t("Voltage drops by 1% with a 10 kΩ load, 9% with 1 kΩ", "Cala dell'1% con carico da 10 kΩ, del 9% con 1 kΩ")],
+ [t("Error before calibration", "Errore prima della taratura"), v("±2.5%"), t("Worst case, light load", "Caso peggiore, carico leggero")],
 ], (30, 20, 50))}
 <h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
  [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.7 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
  [t("IN1, IN2, jumper removed", "IN1, IN2, ponticello tolto"), v("0-3.3 V"), t("<b>3.3 V maximum</b>", "<b>Massimo 3,3 V</b>")],
  ["OUT1, OUT2", v("3.3 V"), t("A few mA each, straight from the processor", "Pochi mA ciascuna, direttamente dal processore")],
- [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load. TVS diode across the contact. <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo. Diodo TVS sul contatto. <b>Mai tensione di rete</b>")],
- ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Ingresso su fotoaccoppiatore")],
+ [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load, TVS across contact. Up to 70 °C (60 °C on USB only). <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo, TVS sul contatto. Fino a 70 °C (60 °C con solo USB). <b>Mai tensione di rete</b>")],
+ ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Fotoaccoppiatore")],
  [t("LM35 inputs", "Ingressi LM35"), "10 mV/°C", t("Probe supplied at 5 V. 10 kΩ, 1 µF filter", "Sonda alimentata a 5 V. Filtro 10 kΩ, 1 µF")],
  [t("I²C and UART levels", "Livelli I²C e UART"), v("3.3 V"), t("<b>Not 5 V tolerant.</b> I²C pull-ups 4.7 kΩ on board", "<b>Non tollerano 5 V.</b> Pull-up I²C da 4,7 kΩ a bordo")],
 ], (30, 20, 50))}
-<p class="small">{t("Operating temperature, current consumption and accuracy will be added after the prototype tests.", "Temperatura di esercizio, consumo e precisione saranno aggiunti dopo le prove sul prototipo.")}</p>""")
+<p class="small">{t("Board operating temperature, typical consumption and accuracy after calibration will be added after the prototype tests.", "Temperatura di esercizio, consumo tipico e precisione dopo la taratura: dopo le prove sul prototipo.")}</p>""")
 
     term, head = t("Screw", "Morsetto"), t("Header", "Pettine")
     P.append(f"""<h2>{t("Connectors and pinout", "Connettori e piedinatura")}</h2>
@@ -315,7 +317,7 @@ def pages():
  ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V output", "Uscita 3,3 V")],
  ["UART", "J15", head, "TX, RX", t("Serial port. TX is the board output", "Porta seriale. TX è l'uscita della scheda")],
  ["DIGI OUT 3.3V", "J5", head, "OUT1, GND / OUT2, GND", t("Logic outputs, 2 × 2 pins", "Uscite logiche, 2 × 2 pin")],
- ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2 × 4 pin")],
+ ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2&nbsp;×&nbsp;4&nbsp;pin")],
 ], (15, 7, 11, 27, 40), "dense")}
 <div class="warn">{t("The LM35 header order is 5V, GND, OUT. An LM35 in the TO-92 package has OUT in the middle: wire it by name, do not plug it in directly.",
  "Il pettine LM35 ha l'ordine 5V, GND, OUT. L'LM35 in contenitore TO-92 ha OUT al centro: collegalo seguendo i nomi, non infilarlo direttamente.")}</div>
@@ -369,8 +371,8 @@ def pages():
 <p>{t("nanoHam Console, for Windows, shows the measurements with thresholds and alarms, draws charts, saves CSV files and switches OUT1 and OUT2. It connects by Wi-Fi, by optical fiber or by both.",
  "nanoHam Console, per Windows, mostra le misure con soglie e allarmi, disegna i grafici, salva file CSV e comanda OUT1 e OUT2. Si collega in Wi-Fi, in fibra ottica o con entrambi.")}</p>
 {table([t("Function", "Funzione"), t("Firmware and Console support", "Supporto di firmware e Console")], [
- [t("READ inputs, IN1, IN2, OUT1, OUT2, LM35, INA219, ACS712 on READ1, DFR1184, Wi-Fi, fiber", "Ingressi READ, IN1, IN2, OUT1, OUT2, LM35, INA219, ACS712 su READ1, DFR1184, Wi-Fi, fibra"), t("In the current version, written for board 1.1 with the same pins. To be tested on board 2.0", "Nella versione attuale, scritta per la scheda 1.1 con gli stessi pin. Da provare sulla scheda 2.0")],
- [t("Relays, analog outputs, input polarity, LM35 with Wi-Fi on", "Relè, uscite analogiche, verso degli ingressi, LM35 con Wi-Fi acceso"), t("In development for version 2.0", "In sviluppo per la versione 2.0")],
+ [t("IN1, IN2, OUT1, OUT2, LM35, INA219, DFR1184, Wi-Fi, fiber", "IN1, IN2, OUT1, OUT2, LM35, INA219, DFR1184, Wi-Fi, fibra"), t("In the current version, written for board 1.1 with the same pins. To be tested on board 2.0", "Nella versione attuale, scritta per la scheda 1.1 con gli stessi pin. Da provare sulla scheda 2.0")],
+ [t("READ inputs and ACS712 with the 2.0 scale factors, relays, analog outputs, input polarity, LM35 with Wi-Fi on", "Ingressi READ e ACS712 con i fattori di scala della 2.0, relè, uscite analogiche, verso degli ingressi, LM35 con Wi-Fi acceso"), t("In development for version 2.0. Version 1.1 firmware reads the READ inputs with the wrong scale", "In sviluppo per la versione 2.0. Il firmware della 1.1 legge gli ingressi READ con la scala sbagliata")],
 ], (50, 50))}""")
 
     P.append(f"""<h2>{t("Optional modules", "Moduli opzionali")}</h2>
@@ -420,7 +422,7 @@ p{margin:0 0 1.6mm}ul{margin:0;padding-left:4.2mm}li{margin:0 0 .75mm}.small{fon
 .two{display:grid;grid-template-columns:1fr 1fr;gap:9mm}
 table{width:100%;border-collapse:collapse;font-size:8.9pt;line-height:1.35;table-layout:fixed}
 th{text-align:left;background:#e8edf2;font-weight:650;padding:1.1mm 1.7mm;vertical-align:bottom}
-td{padding:1.15mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:first-child{font-weight:600}
+td{padding:1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:first-child{font-weight:600}
 .dense td{padding:.95mm 1.7mm}
 .note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.2pt}.warn{background:#fdf0e0;margin-top:2.6mm}
 figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
