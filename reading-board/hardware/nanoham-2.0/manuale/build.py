@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""NanoHam 2.0 user manual, English and Italian, from one source.
+
+Usage: python3 build.py [output_dir]
+Needs Chrome or Chromium (CHROME sets another path) and the Inter font. Edit the text here, then rebuild both PDFs.
+Values must match the board README and the datasheet. img/: board front view and nanoHam Console 0.7.0 windows
+(screenshots.py makes them again).
+"""
+import base64
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
+REV, DATE = "0.1", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+LOGO = (HERE / "logo.svg").read_text()
+RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
+SKETCH = "https://github.com/IZ0JNY/nanoHam/tree/HEAD/reading-board/ReadingBoardADC"
+LANG = "en"
+
+
+def t(en, it):
+    return en if LANG == "en" else it
+
+
+def n(s):
+    """Decimal comma in Italian."""
+    return re.sub(r"(?<=\d)\.(?=\d)", ",", s) if LANG == "it" else s
+
+
+def table(head, rows, widths, cls=""):
+    cols = "".join(f'<col style="width:{w}%">' for w in widths)
+    h = "".join(f"<th>{c}</th>" for c in head)
+    b = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<table class="{cls}"><colgroup>{cols}</colgroup><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>'
+
+
+def ul(items):
+    return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+def ol(items, start=1):
+    return f'<ol start="{start}">' + "".join(f"<li>{i}</li>" for i in items) + "</ol>"
+
+
+def warn(s):
+    return f'<div class="warn">{s}</div>'
+
+
+def note(s):
+    return f'<div class="note">{s}</div>'
+
+
+def img(name, width, caption="", lang=True):
+    f = HERE / "img" / (f"{name}-{LANG}.png" if lang else f"{name}.png")
+    data = base64.b64encode(f.read_bytes()).decode()
+    cap = f"<figcaption>{caption}</figcaption>" if caption else ""
+    return f'<figure class="shot"><img src="data:image/png;base64,{data}" style="width:{width}mm" alt="{name}">{cap}</figure>'
+
+
+# ---------------------------------------------------------------- drawings
+def svg(w, h, body, width=None):
+    st = f' style="width:{width}mm;margin:0 auto"' if width else ""
+    return (f'<svg class="dwg"{st} viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg"><defs>'
+            '<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+            '<path d="M0 0L8 4L0 8z" fill="#33475b"/></marker></defs>' + body + "</svg>")
+
+
+def box(x, y, w, h, title, sub=(), cls="b"):
+    y0 = y + h / 2 - len(sub) * 6 + 3.5
+    s = f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="3"/>'
+    s += f'<text class="t {cls}t" x="{x + w / 2}" y="{y0}">{title}</text>'
+    return s + "".join(f'<text class="s {cls}t" x="{x + w / 2}" y="{y0 + 12 * (i + 1)}">{u}</text>' for i, u in enumerate(sub))
+
+
+def line(*p, start=False, end=False, cls="w"):
+    d = "M" + "L".join(f"{x} {y}" for x, y in p)
+    return f'<path class="{cls}" d="{d}"' + (' marker-start="url(#a)"' if start else "") + (' marker-end="url(#a)"' if end else "") + "/>"
+
+
+def txt(x, y, s, a="middle", cls="s"):
+    return f'<text class="{cls}" x="{x}" y="{y}" style="text-anchor:{a}">{s}</text>'
+
+
+def pin(x, y, w, s):
+    return f'<rect class="p" x="{x}" y="{y}" width="{w}" height="12"/>' + txt(x + w / 2, y + 9, s)
+
+
+def pins(x, y, title, names, w=52, sub=(), pw=26):
+    """Board connector, pins on its right edge. Pin i is at height y + 13 + 16 i."""
+    return box(x, y, w, 16 * len(names) + 8, title, sub, "n") + "".join(pin(x + w, y + 7 + 16 * i, pw, s) for i, s in enumerate(names))
+
+
+def mod(x, y, w, title, names, sub=(), cls="b", pw=34):
+    """External device, pins on its left edge."""
+    return box(x, y, w, 16 * len(names) + 8, title, sub, cls) + "".join(pin(x - pw, y + 7 + 16 * i, pw, s) for i, s in enumerate(names))
+
+
+def wires(x1, x2, y, k):
+    return "".join(line((x1, y + 13 + 16 * i), (x2, y + 13 + 16 * i)) for i in range(k))
+
+
+def d_reads():
+    b = ""
+    rows = [("READ1", t("max 5 V, or ACS712 sensor", "max 5 V, o sensore ACS712"), "CH9"), ("READ2", "max 30 V", "CH2"),
+            ("READ3", "max 15 V", "CH3"), ("READ4", "max 15 V", "CH4")]
+    for i, (r, m, ch) in enumerate(rows):
+        x, y = 4 + 322 * (i % 2), 6 + 52 * (i // 2)
+        b += pins(x, y, r, ("+", "-"), 56, (ch,)) + wires(x + 82, x + 164, y, 2)
+        b += mod(x + 190, y, 116, t(f"Voltage {i + 1}", f"Tensione {i + 1}"), ("+", "-"), (m,), pw=26)
+    return svg(636, 104, b)
+
+
+def d_adc():
+    b = ""
+    for i, (a, sw, chs) in enumerate((("0x48", "A1 = 0, A0 = 0", ("CH1", "CH11")), ("0x49", "A1 = 0, A0 = 1", ("CH12", "CH13")))):
+        y = 6 + 104 * i
+        b += pins(4, y, f"I2C {i + 1}", ("5V", "3V3", "GND", "SCL", "SDA"), 52)
+        b += box(216, y, 130, 88, f"DFR1184 {'AB'[i]}", (t(f"address {a}", f"indirizzo {a}"), sw), "o")
+        for k, s in enumerate(("VCC", "GND", "C/R", "D/T")):
+            b += pin(182, y + 23 + 16 * k, 34, s) + line((82, y + 29 + 16 * k), (182, y + 29 + 16 * k))
+        for k, s in enumerate(("AIN1", "GND", "AIN2", "GND")):
+            b += pin(346, y + 7 + 20 * k, 34, s) + line((380, y + 13 + 20 * k), (470, y + 13 + 20 * k))
+        for k in range(2):
+            b += box(470, y + 3 + 42 * k, 162, 34, t(f"Voltage 0-10 V, channel {chs[k]}", f"Tensione 0-10 V, canale {chs[k]}"),
+                     (t("+ on AIN, - on GND", "+ su AIN, - su GND"),))
+    return svg(636, 202, b)
+
+
+def d_lm35():
+    b = ""
+    for i, ch in enumerate(("CH5", "CH6")):
+        x = 4 + 322 * i
+        b += pins(x, 6, f"LM35 T{i + 1}", ("5V", "GND", "OUT"), 60, (ch,)) + wires(x + 86, x + 176, 6, 3)
+        b += mod(x + 210, 6, 96, "LM35", ("+Vs", "GND", "Vout"), (t("probe ", "sonda ") + str(i + 1),))
+    return svg(636, 66, b)
+
+
+def d_inputs():
+    b = pins(4, 6, "IN1", ("IN", "GND"), 52, ("CH7",)) + wires(82, 176, 6, 2)
+    b += box(176, 6, 126, 40, t("Dry contact", "Contatto pulito"), (t("JP1 fitted", "JP1 inserito"),))
+    b += pins(326, 6, "IN2", ("IN", "GND"), 52, ("CH8",)) + wires(404, 498, 6, 2)
+    b += box(498, 6, 134, 40, t("Signal 0-3.3 V", "Segnale 0-3,3 V"), (t("JP2 removed", "JP2 tolto"),))
+    return svg(636, 52, b)
+
+
+def d_relays():
+    b = ""
+    for i in range(2):
+        x = 4 + 322 * i
+        b += pins(x, 24, f"RL{i + 1}", ("1", "2"), 52)
+        b += line((x + 78, 37), (x + 106, 37), (x + 106, 20), (x + 176, 20)) + line((x + 78, 53), (x + 106, 53), (x + 106, 84), (x + 176, 84))
+        b += box(x + 176, 6, 130, 28, t("+ of the DC supply, max 30 V", "+ dell'alim. DC, max 30 V"))
+        b += box(x + 176, 70, 130, 28, t(f"Load {i + 1}, max 1 A", f"Carico {i + 1}, max 1 A"))
+        b += line((x + 241, 98), (x + 241, 110), (x + 160, 110), end=True) + txt(x + 156, 113, t("to the - of the supply", "al - dell'alimentatore"), "end")
+    return svg(636, 118, b)
+
+
+def d_dac():
+    b = pins(4, 6, "DAC 0-5V", ("DAC A", "DAC B", "GND"), 66, (), 40)
+    b += line((110, 19), (250, 19), end=True) + line((110, 35), (222, 35), (222, 61), (250, 61), end=True)
+    b += box(250, 6, 150, 28, t("Input of device A", "Ingresso apparato A")) + box(250, 48, 150, 28, t("Input of device B", "Ingresso apparato B"))
+    b += line((110, 51), (180, 51), (180, 92), (424, 92), (424, 20), (400, 20)) + line((424, 62), (400, 62)) + txt(300, 88, t("common GND", "GND in comune"))
+    return svg(636, 98, b)
+
+
+def d_fiber():
+    b = pins(4, 10, "POWER", ("3V3", "GND"), 50) + pins(4, 58, "UART", ("TX", "RX"), 50)
+    b += mod(182, 16, 80, "TEL0153", ("VCC", "GND", "RX", "TX"), (t("at the board", "lato scheda"),), "o")
+    b += line((80, 23), (148, 29)) + line((80, 39), (148, 45)) + line((80, 71), (148, 61), end=True) + line((80, 87), (148, 77), start=True)
+    b += line((262, 38), (398, 38), end=True, cls="f") + line((262, 62), (398, 62), start=True, cls="f")
+    b += txt(330, 32, t("SC duplex, single mode", "SC duplex, monomodale")) + txt(330, 76, t("TX to RX, crossed", "TX su RX, incrociate"))
+    b += box(398, 16, 78, 72, "TEL0153", (t("at the PC", "lato PC"),), "o") + line((476, 52), (510, 52), start=True, end=True)
+    b += box(510, 16, 122, 72, t("USB-serial cable", "Cavo USB-seriale"), (t("3.3 V, then PC", "3,3 V, poi PC"),), "o")
+    return svg(636, 102, b)
+
+
+# number: position in mm on the board image (0,0 = top left corner of the board)
+BADGES = {1: (18.2, 84.5), 2: (-4.5, 48.5), 3: (30.8, -4.5), 4: (-4.5, 19.8), 5: (59, -4.5), 6: (76.5, -4.5), 7: (104.5, 20), 8: (104.5, 44.5),
+          9: (104.5, 56.3), 10: (104.5, 64.3), 11: (88, 84.5), 12: (68.6, 84.5), 13: (48, 84.5), 14: (34.2, 84.5), 15: (52.3, 49.7),
+          16: (77.3, 43.8), 17: (54.5, 19)}
+
+
+def board_map():
+    data = base64.b64encode((HERE / "img" / "board.png").read_bytes()).decode()
+    b = f'<image href="data:image/png;base64,{data}" x="0" y="-0.4" width="100" height="80.33"/>'
+    for k, (x, y) in BADGES.items():
+        b += f'<circle cx="{x}" cy="{y}" r="2.9" fill="#d9822b" stroke="#fff" stroke-width=".5"/><text class="bd" x="{x}" y="{y + 1.2}">{k}</text>'
+    return f'<svg class="dwg" style="width:136mm;margin:0 auto" viewBox="-9 -8.5 118 97.5" xmlns="http://www.w3.org/2000/svg">{b}</svg>'
+
+
+# ---------------------------------------------------------------- pages
+def chapters():
+    """[(title, [page html, …])]"""
+    C = []
+    C.append((t("Before you start", "Prima di cominciare"), [f"""
+<p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, switches two relays, drives two 0-5 V outputs and sends everything to a PC over optical fiber or Wi-Fi. On the PC, nanoHam Console shows the measurements, raises alarms, records them and controls the outputs.",
+ "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda due relè, pilota due uscite 0-5 V e manda tutto al PC in fibra ottica o in Wi-Fi. Sul PC, nanoHam Console mostra le misure, dà gli allarmi, le registra e comanda le uscite.")}</p>
+<h3>{t("Safety", "Sicurezza")}</h3>
+<div class="warn"><ul>
+<li>{t("<b>Never connect high voltage</b> to the READ inputs or to an ADC module. Use a divider rated for that voltage, with a protected output.", "<b>Non collegare mai l'alta tensione</b> agli ingressi READ o a un modulo ADC. Usa un partitore adatto a quella tensione, con l'uscita protetta.")}</li>
+<li>{t("<b>Never put mains voltage</b> on the relay contacts: 30 V DC and 1 A at most.", "<b>Mai la tensione di rete</b> sui contatti dei relè: al massimo 30 V in continua e 1 A.")}</li>
+<li>{t("The supply is not isolated: the minus of VIN, the minus of the READ inputs and GND are the same point. Near high-voltage equipment use an isolated supply for the board, and the fiber.", "L'alimentazione non è isolata: il meno di VIN, il meno dei READ e GND sono lo stesso punto. Vicino ad apparati ad alta tensione usa un alimentatore isolato per la scheda, e la fibra.")}</li>
+<li>{t("Power off before wiring, moving jumpers or connecting modules.", "Togli l'alimentazione prima di cablare, spostare i ponticelli o collegare moduli.")}</li>
+<li>{t("Do not use relays, DAC or alarms as the only protection of an amplifier or of people: if the PC link drops, relays and outputs stay as they are.", "Non usare relè, DAC o allarmi come unica protezione di un amplificatore o delle persone: se cade il collegamento con il PC, relè e uscite restano come sono.")}</li>
+</ul></div>
+<h3>{t("What you need", "Cosa serve")}</h3>
+{table([t("Item", "Pezzo"), t("Notes", "Note")], [
+ [t("NanoHam 2.0 board", "Scheda NanoHam 2.0"), t("With the two 15-pin sockets for the Nano soldered", "Con i due zoccoli a 15 poli per il Nano saldati")],
+ ["Arduino Nano ESP32", t("The version with pins", "La versione con i pin")],
+ [t("Fuse 5 × 20 mm, 1.6 A slow (T)", "Fusibile 5 × 20 mm, 1,6 A ritardato (T)"), t("Goes in holder F1", "Va nel portafusibile F1")],
+ [t("2 jumpers, 2.54 mm pitch", "2 ponticelli a passo 2,54 mm"), t("For JP1 and JP2", "Per JP1 e JP2")],
+ [t("DC supply, 9-15 V", "Alimentatore in continua, 9-15 V"), t("The board draws up to 1.3 A at 9 V with 2 A on the 5 V line; much less without modules", "La scheda assorbe fino a 1,3 A a 9 V con 2 A sulla linea a 5 V; molto meno senza moduli")],
+ [t("PC with Windows 10 or 11, 64 bit", "PC con Windows 10 o 11 a 64 bit"), t("For nanoHam Console 0.7.0 or later", "Per nanoHam Console 0.7.0 o successiva")],
+ [t("Multimeter", "Multimetro"), t("For the first power-up and for calibration (for example a Fluke)", "Per la prima accensione e per la calibrazione (per esempio un Fluke)")],
+ [t("For the fiber (option)", "Per la fibra (opzione)"), t("Two DFRobot TEL0153 modules, one SC duplex single-mode patch cord, one 3.3 V USB-serial cable", "Due moduli DFRobot TEL0153, una bretella SC duplex monomodale, un cavo USB-seriale a 3,3 V")],
+ [t("Other options", "Altre opzioni"), t("LM35 probes, one or two DFR1184 precision ADC modules, INA219, ACS712-30A", "Sonde LM35, uno o due moduli ADC di precisione DFR1184, INA219, ACS712-30A")],
+], (36, 64))}"""]))
+
+    C.append((t("Parts of the board", "Le parti della scheda"), [f"""
+<figure>{board_map()}</figure>
+{table(["N.", t("Label", "Scritta"), t("What it is", "Cos'è"), "N.", t("Label", "Scritta"), t("What it is", "Cos'è")], [
+ ["1", "VIN 9-15V", t("supply", "alimentazione"), "10", "UART", t("serial port, for the fiber", "porta seriale, per la fibra")],
+ ["2", "F1 FUSE", t("fuse", "fusibile"), "11", "DIGI OUT 3.3V", t("OUT1, OUT2, 3.3 V logic", "OUT1, OUT2, logica 3,3 V")],
+ ["3", "READ1 … READ4", t("voltage inputs", "ingressi di tensione"), "12", "RL1, RL2", t("relay contacts", "contatti dei relè")],
+ ["4", "LM35 T1, T2", t("temperature probes", "sonde di temperatura"), "13", "DAC 0-5V", t("analog outputs A and B", "uscite analogiche A e B")],
+ ["5", "TEST ADC", t("test points, do not feed", "punti di prova, non alimentare"), "14", "RESET 5-24V", t("isolated remote switch-off", "spegnimento remoto isolato")],
+ ["6", "Nano ESP32", t("processor, USB at the edge", "processore, USB verso il bordo"), "15", "JP1, JP2", t("jumpers for IN1 and IN2", "ponticelli di IN1 e IN2")],
+ ["7", "IN1, IN2", t("contacts or 3.3 V signals", "contatti o segnali a 3,3 V"), "16", "LED", t("state of inputs, outputs, relays", "stato di ingressi, uscite, relè")],
+ ["8", "I2C 1, I2C 2", t("precision ADC, INA219", "ADC di precisione, INA219"), "17", "5V ON", t("LED: 5 V present", "LED: 5 V presenti")],
+ ["9", "POWER 5V, 3V3", t("supply for modules", "alimentazione per moduli"), "", "", ""],
+], (5, 17, 29, 5, 17, 27), "dense")}"""]))
+
+    C.append((t("Assembly", "Montaggio"), [f"""
+{ol([
+ t("<b>Fuse.</b> Put the 1.6 A slow fuse in holder F1.", "<b>Fusibile.</b> Metti il fusibile da 1,6 A ritardato nel portafusibile F1."),
+ t("<b>Jumpers.</b> JP1 is for IN1, JP2 for IN2. Fitted (ON) = dry contact. Removed (OFF) = external 3.3 V signal. If in doubt leave both fitted.", "<b>Ponticelli.</b> JP1 è per IN1, JP2 per IN2. Inserito (ON) = contatto pulito. Tolto (OFF) = segnale esterno a 3,3 V. Nel dubbio lasciali inseriti tutti e due."),
+ t("<b>Mounting.</b> Four 3.2 mm holes for M3 screws, centers 92.70 × 72.70 mm apart. The two holes at the top are connected to GND, the two at the bottom are not: with metal spacers on a metal case the board ground is joined to the case. Use plastic spacers and screws if you do not want that.", "<b>Fissaggio.</b> Quattro fori da 3,2 mm per viti M3, con centri a 92,70 × 72,70 mm. I due fori in alto sono collegati a GND, i due in basso no: con distanziali di metallo su un contenitore metallico la massa della scheda si unisce al contenitore. Se non lo vuoi, usa distanziali e viti di plastica."),
+ t("<b>Space.</b> Leave room at the edges for the wires and for the USB plug of the Nano, and some air around the board.", "<b>Spazio.</b> Lascia posto sui bordi per i fili e per la spina USB del Nano, e un po' d'aria intorno alla scheda."),
+ t("<b>Nano.</b> Do not fit it yet: first check the voltages, as in the next chapter. When you do, the USB connector faces the top edge and all 30 pins go into the sockets.", "<b>Nano.</b> Non montarlo ancora: prima si controllano le tensioni, come nel capitolo seguente. Quando lo monti, il connettore USB guarda il bordo in alto e tutti i 30 pin entrano negli zoccoli."),
+])}
+{warn(t("A Nano fitted the wrong way round can be destroyed. Look at the outline printed on the board and at the USB position in the figure of the previous page.", "Un Nano montato al contrario si può rovinare. Guarda la sagoma stampata sulla scheda e la posizione della USB nella figura della pagina precedente."))}
+<h2 id="c4">4. {t("First power-up", "Prima accensione")}</h2>
+<p>{t("Do it with nothing else connected to the terminals.", "Si fa senza altro collegato ai morsetti.")}</p>
+{ol([
+ t("With the Nano <b>not</b> fitted, connect the 9-15 V supply to VIN. Check the polarity: <b>+</b> on the left, <b>-</b> on the right, as printed. If your supply has a current limit, set it to 0.5 A.", "Con il Nano <b>non</b> montato, collega l'alimentatore da 9-15 V a VIN. Controlla la polarità: <b>+</b> a sinistra, <b>-</b> a destra, come stampato. Se l'alimentatore ha il limite di corrente, mettilo a 0,5 A."),
+ t("Switch on. LED <b>5V ON</b> lights up.", "Accendi. Si accende il LED <b>5V ON</b>."),
+ t("With the multimeter check the POWER headers: about 5 V between 5V and GND, about 3.3 V between 3V3 and GND. If they are not there, switch off and go to chapter 12.", "Con il multimetro controlla i pettini POWER: circa 5 V fra 5V e GND, circa 3,3 V fra 3V3 e GND. Se non ci sono, spegni e vai al capitolo 12."),
+ t("Switch off, wait a few seconds and fit the Nano.", "Spegni, aspetta qualche secondo e monta il Nano."),
+ t(f"Load the firmware. Connect the Nano USB to the PC, open the sketch <a href='{SKETCH}'>ReadingBoardADC</a> in the Arduino IDE, choose the board <b>Arduino Nano ESP32</b> with pin numbering <b>By Arduino pin (default)</b>, then press Upload. Firmware <b>0.7.0</b> or later is needed.", f"Carica il firmware. Collega la USB del Nano al PC, apri lo sketch <a href='{SKETCH}'>ReadingBoardADC</a> nell'IDE Arduino, scegli la scheda <b>Arduino Nano ESP32</b> con numerazione dei pin <b>By Arduino pin (default)</b> e premi Carica. Serve il firmware <b>0.7.0</b> o successivo."),
+ t("Disconnect the USB and switch the supply on. If the board sends nothing, press the reset button of the Nano <b>once</b>: after an upload it may stay in loading mode.", "Stacca la USB e accendi l'alimentatore. Se la scheda non trasmette, premi <b>una volta</b> il tasto reset del Nano: dopo un caricamento può restare in modalità caricamento."),
+ t("Connect the PC (chapter 6), choose <b>NanoHam 2.0</b> in nanoHam Console (chapter 7), and only then wire the inputs and the loads (chapter 5).", "Collega il PC (capitolo 6), scegli <b>NanoHam 2.0</b> nella nanoHam Console (capitolo 7) e solo dopo collega ingressi e carichi (capitolo 5)."),
+])}
+{warn(t("<b>A new NanoHam thinks it is a 1.1.</b> Until you choose 2.0 in the Console, relays and DAC do not work and the READ inputs show wrong values.", "<b>Una NanoHam nuova si crede una 1.1.</b> Finché non scegli 2.0 nella Console, relè e DAC non funzionano e gli ingressi READ danno valori sbagliati."))}"""]))
+    C.append((t("First power-up", "Prima accensione"), []))
+
+    C.append((t("Connections", "Collegamenti"), [f"""
+<p>{t("Every pin has its name printed on the board: always follow the printing. <b>CH</b> is the channel number shown by nanoHam Console.", "Ogni pin ha il suo nome stampato sulla scheda: segui sempre le scritte. <b>CH</b> è il numero del canale che mostra la nanoHam Console.")}</p>
+<h3>{t("Four voltage inputs: READ1, READ2, READ3, READ4", "Quattro ingressi di tensione: READ1, READ2, READ3, READ4")}</h3>
+<figure>{d_reads()}</figure>
+{table([t("Input", "Ingresso"), t("Range", "Campo"), t("Channel", "Canale"), t("Not reliable below", "Non attendibile sotto"), t("Load on the source", "Carico sulla sorgente")], [
+ ["READ1", "0-5 V", "CH9", n("0.05 V"), "175 kΩ"], ["READ2", "0-30 V", "CH2", n("0.3 V"), n("1.1 MΩ")],
+ ["READ3", "0-15 V", "CH3", n("0.15 V"), "570 kΩ"], ["READ4", "0-15 V", "CH4", n("0.15 V"), "570 kΩ"]], (16, 16, 16, 26, 26))}
+<p class="small">{t("Positive DC voltages only. All the minus terminals are joined together and to the board ground. READ1 starts as the input of an ACS712-30A current sensor; to read a voltage choose it in Controls (chapter 9).",
+ "Solo tensioni continue positive. Tutti i morsetti meno sono uniti fra loro e alla massa della scheda. READ1 parte come ingresso di un sensore di corrente ACS712-30A; per leggere una tensione lo scegli in Controlli (capitolo 9).")}</p>
+<h3>{t("Precision ADC, option: up to two DFR1184 modules, four channels", "ADC di precisione, opzione: fino a due moduli DFR1184, quattro canali")}</h3>
+<figure>{d_adc()}</figure>
+{ul([
+ t("Each module has <b>two inputs</b>, 0-10 V, 15 bit. Module A gives CH1 and CH11, module B gives CH12 and CH13. One module alone works: use address 0x48.", "Ogni modulo ha <b>due ingressi</b> 0-10 V a 15 bit. Il modulo A dà CH1 e CH11, il modulo B dà CH12 e CH13. Ne basta anche uno solo: usa l'indirizzo 0x48."),
+ t("Supply them from <b>3V3, never from 5V</b>. Pin 5V stays free.", "Alimentali da <b>3V3, mai da 5V</b>. Il pin 5V resta libero."),
+ t("On the module set the selector to I²C and the address switches as in the figure, <b>with the power off</b>: it reads them only at power-on.", "Sul modulo metti il selettore su I²C e gli indirizzi come in figura, <b>a scheda spenta</b>: li legge solo all'accensione."),
+ t("I2C 1 and I2C 2 are the same bus: either connector works for either module.", "I2C 1 e I2C 2 sono lo stesso bus: ogni modulo va bene su uno qualsiasi dei due."),
+])}""", f"""
+<h3 class="first">{t("Temperature: two LM35 probes", "Temperatura: due sonde LM35")}</h3>
+<figure>{d_lm35()}</figure>
+{warn(t("The order on the board is 5V, GND, OUT. The LM35 in the TO-92 package has OUT in the middle: wire it by name, do not plug it in directly.", "L'ordine sulla scheda è 5V, GND, OUT. L'LM35 in contenitore TO-92 ha OUT al centro: collegalo seguendo i nomi, non infilarlo direttamente."))}
+<h3>{t("Current: INA219 and ACS712, options", "Corrente: INA219 e ACS712, opzioni")}</h3>
+{table([t("Module", "Modulo"), t("Wiring", "Collegamento"), t("Channel", "Canale")], [
+ ["INA219", t("VCC to 3V3, GND to GND, SCL to SCL, SDA to SDA on I2C 1 or I2C 2. Address 0x40, up to 3.2 A with a 0.1 Ω shunt", "VCC a 3V3, GND a GND, SCL a SCL, SDA a SDA su I2C 1 o I2C 2. Indirizzo 0x40, fino a 3,2 A con shunt da 0,1 Ω"), t("CH10 current, CH14 voltage", "CH10 corrente, CH14 tensione")],
+ ["ACS712-30A", t("VCC to POWER 5V, GND to GND, OUT to READ1 +", "VCC a POWER 5V, GND a GND, OUT a READ1 +"), t("CH9 current", "CH9 corrente")]], (17, 58, 25))}
+<h3>{t("Digital inputs IN1 and IN2", "Ingressi digitali IN1 e IN2")}</h3>
+<figure>{d_inputs()}</figure>
+{table([t("Jumper", "Ponticello"), t("Between IN and GND", "Fra IN e GND"), t("LED", "LED"), t("In Controls choose", "In Controlli scegli")], [
+ [t("Fitted", "Inserito"), t("Dry contact, no polarity", "Contatto pulito, senza polarità"), t("on with the contact closed", "acceso a contatto chiuso"), t("contact closed (jumper fitted)", "contatto chiuso (ponticello inserito)")],
+ [t("Removed", "Tolto"), t("Signal 0-3.3 V, <b>3.3 V max</b>", "Segnale 0-3,3 V, <b>max 3,3 V</b>"), t("always off", "sempre spento"), t("voltage present (jumper removed)", "tensione presente (ponticello tolto)")]], (14, 28, 24, 34))}
+<p class="small">{t("Each input has its own jumper and its own choice. The figure shows one mode on IN1 and the other on IN2, but both inputs accept both. Never connect 5 V or 12 V.", "Ogni ingresso ha il suo ponticello e la sua scelta. La figura mostra un modo su IN1 e l'altro su IN2, ma tutti e due gli ingressi accettano entrambi. Mai collegare 5 V o 12 V.")}</p>
+<h3>{t("Relays RL1 and RL2", "Relè RL1 e RL2")}</h3>
+<figure>{d_relays()}</figure>
+<p>{t("Each relay is a normally open contact, without polarity: open with the board off, closed when the relay is ON and its LED is lit. At most 30 V DC and 1 A, up to 70 °C (60 °C when only the USB supplies the board). With a relay, a motor or another coil as the load, put a diode across it, cathode to the +.",
+ "Ogni relè è un contatto normalmente aperto, senza polarità: aperto a scheda spenta, chiuso quando il relè è ON e il suo LED è acceso. Al massimo 30 V in continua e 1 A, fino a 70 °C (60 °C se alimenta solo la USB). Se il carico è un relè, un motore o un'altra bobina, metti un diodo in parallelo, con il catodo verso il +.")}</p>""", f"""
+<h3 class="first">{t("Analog outputs DAC A and DAC B", "Uscite analogiche DAC A e DAC B")}</h3>
+<figure>{d_dac()}</figure>
+<p>{t("Two outputs, nominal 0-5 V, about 4.95 V at the top. They drive inputs, not loads: with 10 kΩ the voltage drops by 1%, with 1 kΩ by 9%.", "Due uscite, nominali 0-5 V, circa 4,95 V al massimo. Pilotano ingressi, non carichi: con 10 kΩ la tensione cala dell'1%, con 1 kΩ del 9%.")}</p>
+<h3>{t("Logic outputs OUT1 and OUT2", "Uscite logiche OUT1 e OUT2")}</h3>
+<p>{t("Header DIGI OUT 3.3V, each with its GND beside it. They come straight from the processor: a few mA, enough for an LED with its resistor or for the input of a module. For a load use the relays.", "Pettine DIGI OUT 3.3V, ognuna con il suo GND accanto. Escono direttamente dal processore: pochi mA, per un LED con la sua resistenza o per l'ingresso di un modulo. Per un carico usa i relè.")}</p>
+<h3>{t("Remote switch-off: RESET", "Spegnimento remoto: RESET")}</h3>
+<p>{t("5-24 V DC between + and - switch the board off, and it stays off as long as the voltage is there. Remove it and the board restarts by itself: a short pulse is a restart. The command is isolated from the board and draws from 1.9 mA at 5 V to 11.4 mA at 24 V. While the board is off the relay contacts are open.",
+ "5-24 V in continua fra + e - spengono la scheda, che resta spenta finché c'è tensione. Quando la togli riparte da sola: un impulso breve è un riavvio. Il comando è isolato dalla scheda e assorbe da 1,9 mA a 5 V a 11,4 mA a 24 V. A scheda spenta i contatti dei relè sono aperti.")}</p>
+{note(t("If the Nano is also connected to a USB port, the remote command does not switch it off.", "Se il Nano è collegato anche a una porta USB, il comando remoto non lo spegne."))}
+<h3>{t("Power for modules", "Alimentazione per i moduli")}</h3>
+<p>{t("POWER 5V and POWER 3V3 are outputs. The 5 V line carries up to 1.5 A continuous, board and modules together. The 3.3 V line comes from the 5 V one and is for small modules.", "POWER 5V e POWER 3V3 sono uscite. La linea a 5 V porta fino a 1,5 A in continuo, scheda e moduli insieme. Quella a 3,3 V viene dai 5 V ed è per piccoli moduli.")}</p>
+<h3>{t("LEDs", "LED")}</h3>
+{table(["LED", t("On when", "Acceso quando")], [
+ ["5V ON", t("the 5 V line is present", "ci sono i 5 V")],
+ ["IN1, IN2", t("the contact is closed. Always off with the jumper removed", "il contatto è chiuso. Sempre spento con il ponticello tolto")],
+ ["OUT1, OUT2", t("the logic output is ON", "l'uscita logica è ON")],
+ ["RL1, RL2", t("the relay is ON, contact closed", "il relè è ON, contatto chiuso")]], (22, 78))}"""]))
+
+    C.append((t("Connecting the PC", "Collegare il PC"), [f"""
+<table class="cmp"><thead><tr><th></th><th>{t("Optical fiber", "Fibra ottica")}</th><th>Wi-Fi</th><th>{t("3.3 V USB-serial cable", "Cavo USB-seriale a 3,3 V")}</th></tr></thead><tbody>
+<tr><td>{t("Good for", "Adatto a")}</td><td>{t("near transmitters and high voltage", "vicino a trasmettitori e alta tensione")}</td><td>{t("PC in another room", "PC in un'altra stanza")}</td><td>{t("bench, first setup", "banco, prima configurazione")}</td></tr>
+<tr><td>{t("Isolation", "Isolamento")}</td><td>{t("yes, no metal between board and PC", "sì, niente metallo fra scheda e PC")}</td><td>{t("yes", "sì")}</td><td>{t("no, common ground", "no, massa in comune")}</td></tr>
+<tr><td>{t("Needs", "Serve")}</td><td>{t("two TEL0153, fiber, USB-serial cable", "due TEL0153, fibra, cavo USB-seriale")}</td><td>{t("2.4 GHz network", "rete a 2,4 GHz")}</td><td>{t("only the cable", "solo il cavo")}</td></tr></tbody></table>
+<h3>{t("Optical fiber", "Fibra ottica")}</h3>
+<figure>{d_fiber()}</figure>
+{ul([
+ t("Supply the module from POWER <b>3V3</b>, not from 5V: the pins of the Nano do not accept 5 V.", "Alimenta il modulo da POWER <b>3V3</b>, non da 5V: i pin del Nano non reggono i 5 V."),
+ t("Board TX goes to RX of the module, board RX to TX of the module. The two fibers are crossed too: TX of one module to RX of the other.", "TX della scheda va su RX del modulo, RX della scheda su TX del modulo. Anche le due fibre si incrociano: TX di un modulo su RX dell'altro."),
+ t("Use an SC duplex, single-mode 9/125 patch cord, for example OS2. The modules are rated for up to 10 km.", "Usa una bretella SC duplex, monomodale 9/125, per esempio OS2. I moduli sono dati per 10 km al massimo."),
+ t("On the PC side a second TEL0153 and a USB-serial cable <b>set to 3.3 V</b>, for example the Waveshare USB TO TTL (D).", "Dal lato PC servono un secondo TEL0153 e un cavo USB-seriale <b>impostato a 3,3 V</b>, per esempio il Waveshare USB TO TTL (D)."),
+ t("Do not look into the end of a fiber or of a module that is on.", "Non guardare dentro una fibra o un modulo acceso."),
+])}
+<h3>{t("USB-serial cable without fiber", "Cavo USB-seriale senza fibra")}</h3>
+{table([t("Cable", "Cavo"), "NanoHam", ""], [
+ ["GND", "GND", t("on a POWER header", "su un pettine POWER")],
+ ["TXD", "UART RX", t("crossed", "incrociato")], ["RXD", "UART TX", t("crossed", "incrociato")],
+ ["VCC", t("not connected", "non collegato"), t("the board has its own supply", "la scheda ha la sua alimentazione")]], (22, 30, 48))}
+<p class="small">{t("Selector of the cable on 3V3, and the TEL0153 disconnected: two devices on the same pins do not work. For nanoHam Console it is the same as the fiber, and the state is LINK OPTICAL.", "Selettore del cavo su 3V3, e TEL0153 staccato: due dispositivi sugli stessi pin non funzionano. Per la nanoHam Console è uguale alla fibra, e lo stato è LINK OPTICAL.")}</p>
+{note(t("The USB connector of the Nano is for loading the firmware and for typed commands. The Console does not read the measurements from there.", "Il connettore USB del Nano serve per caricare il firmware e per i comandi scritti. La Console non legge le misure da lì."))}"""]))
+
+    C.append((t("nanoHam Console: board and link", "nanoHam Console: scheda e collegamento"), [f"""
+<p>{t(f"Download the installer, version 0.7.0 or later, from the <a href='{RELEASES}'>nanoHam releases page</a>. Windows may say it protected the PC, because the program is not signed: press More info, then Run anyway. The language is at the bottom left.",
+ f"Scarica l'installazione, versione 0.7.0 o successiva, dalla <a href='{RELEASES}'>pagina delle versioni di nanoHam</a>. Windows può dire che ha protetto il PC, perché il programma non è firmato: premi Ulteriori informazioni, poi Esegui comunque. La lingua si sceglie in basso a sinistra.")}</p>
+<h3>{t("With the fiber or the USB-serial cable", "Con la fibra o il cavo USB-seriale")}</h3>
+{ol([
+ t("Open the Console. It looks for the cable by itself and after a few seconds the state on the left is <b>LINK OPTICAL</b>. If not: <b>Settings</b>, choose the <b>COM port</b>, press <b>Connect</b>.", "Apri la Console. Cerca da sola il cavo e dopo qualche secondo a sinistra lo stato è <b>LINK OPTICAL</b>. Se no: <b>Configurazione</b>, scegli la <b>Porta COM</b>, premi <b>Connetti</b>."),
+ t("In <b>Settings</b>, under <b>Board</b>, click <b>NanoHam 2.0</b>. The green tick with the firmware version means that the board has accepted it. It stays saved in the board.", "In <b>Configurazione</b>, sotto <b>Scheda</b>, clicca <b>NanoHam 2.0</b>. La spunta verde con la versione del firmware dice che la scheda l'ha accettato. Resta salvato nella scheda."),
+ t("Under <b>Link</b> leave <b>Optical fiber</b>.", "Sotto <b>Collegamento</b> lascia <b>Fibra ottica</b>."),
+])}
+{img("board", 165)}
+<h3>{t("Wi-Fi, set from the fiber or from the cable", "Wi-Fi, impostato dalla fibra o dal cavo")}</h3>
+{ol([
+ t("Under <b>Link</b> click <b>Fiber and Wi-Fi</b>, then <b>Find networks</b>: the list shows what the NanoHam receives. Choose yours, 2.4 GHz only.", "Sotto <b>Collegamento</b> clicca <b>Fibra e Wi-Fi</b>, poi <b>Cerca reti</b>: l'elenco mostra quello che riceve la NanoHam. Scegli la tua, solo a 2,4 GHz."),
+ t("Type the <b>Password</b> and a <b>Network name</b>, for example nanoham-10g. Press <b>Save and send to the NanoHam</b>.", "Scrivi la <b>Password</b> e un <b>Nome in rete</b>, per esempio nanoham-10g. Premi <b>Salva e manda alla NanoHam</b>."),
+ t("After about ten seconds the state is <b>LINK OPTICAL + Wi-Fi</b>. To remain on Wi-Fi only, click <b>Wi-Fi</b>, save again and confirm: the state becomes <b>LINK Wi-Fi</b> and the cable can go.", "Dopo una decina di secondi lo stato è <b>LINK OPTICAL + Wi-Fi</b>. Per restare solo in Wi-Fi clicca <b>Wi-Fi</b>, salva di nuovo e conferma: lo stato diventa <b>LINK Wi-Fi</b> e il cavo si può togliere."),
+])}""", f"""
+{img("wifi", 150, t("Fiber and Wi-Fi, with the networks found by the NanoHam.", "Fibra e Wi-Fi, con le reti trovate dalla NanoHam."))}
+<h3>{t("Wi-Fi without fiber and without cable: from the Nano USB", "Wi-Fi senza fibra e senza cavo: dalla USB del Nano")}</h3>
+{ol([
+ t("Connect the Nano USB and open the serial monitor of the Arduino IDE: 115200 baud, line ending New Line.", "Collega la USB del Nano e apri il monitor seriale dell'IDE Arduino: 115200 baud, fine riga «A capo (NL)»."),
+ t("Send these lines one at a time, with your own data:", "Manda queste righe una alla volta, con i tuoi dati:") + "<pre>HW,20\nWIFI SSID " + t("my-network", "mia-rete") + "\nWIFI PASS " + t("my-password", "mia-password") + "\nWIFI NAME nanoham-10g\nWIFI MODE WIFI\nWIFI</pre>" + t("The last one shows the state: after a few seconds it must say OK and the IP address.", "L'ultima mostra lo stato: dopo qualche secondo deve dire OK e l'indirizzo IP."),
+ t("Close the monitor and unplug the USB. If the board no longer transmits, press the Nano reset button once.", "Chiudi il monitor e stacca la USB. Se la scheda non trasmette più, premi una volta il tasto reset del Nano."),
+ t("In the Console, <b>Settings</b>: choose <b>NanoHam 2.0</b> and <b>Wi-Fi</b>, type the same network and the same network name, leave the password empty, press <b>Save and send to the NanoHam</b>.", "Nella Console, <b>Configurazione</b>: scegli <b>NanoHam 2.0</b> e <b>Wi-Fi</b>, scrivi la stessa rete e lo stesso nome in rete, lascia vuota la password, premi <b>Salva e manda alla NanoHam</b>."),
+])}
+<h3>{t("State of the link", "Stato del collegamento")}</h3>
+{table([t("State", "Stato"), t("Meaning", "Significato")], [
+ ["LINK OPTICAL", t("data from the fiber or from the USB-serial cable", "dati dalla fibra o dal cavo USB-seriale")],
+ ["LINK OPTICAL + Wi-Fi", t("as above, and the board is on the Wi-Fi network too: another PC can read it", "come sopra, e la scheda è anche nella rete Wi-Fi: la può leggere un altro PC")],
+ ["LINK Wi-Fi", t("data from the network, one PC at a time", "dati dalla rete, un PC alla volta")],
+ ["NO DATA", t("port open, but nothing for more than 1 s", "porta aperta, ma niente da più di 1 s")],
+ [t("ERROR", "ERRORE"), t("COM port in use or missing, or board not reachable on the network", "porta COM occupata o assente, o scheda non raggiungibile in rete")],
+ [t("NO PORT", "NO PORTA"), t("no port or address chosen", "nessuna porta o indirizzo scelto")],
+], (30, 70))}
+<p class="small">{t("If the PC does not find nanoham-10g.local, type the IP address of the board in IP address (optional). With several NanoHams give each one a different network name.", "Se il PC non trova nanoham-10g.local, scrivi l'indirizzo IP della scheda in Indirizzo IP (facoltativo). Con più NanoHam dai a ognuna un nome in rete diverso.")}</p>"""]))
+
+    C.append((t("Measurements and channels", "Misure e canali"), [f"""
+{img("measures", 176, t("The Measurements page, with example values.", "La pagina Misure, con valori d'esempio."))}
+{table(["CH", t("Starting name", "Nome iniziale"), t("Comes from", "Arriva da")], [
+ ["1", "V Helix", t("precision ADC module A, AIN1. 0-10 V, shown as 0-10 kV", "ADC di precisione, modulo A, AIN1. 0-10 V, mostrati come 0-10 kV")],
+ ["2, 3, 4", "V Master, V Slave, V Aux", "READ2, READ3, READ4"],
+ ["5, 6", "T box, T heatsink", "LM35 T1, LM35 T2"],
+ ["7, 8", "PTT (In 1), In 2", "IN1, IN2"],
+ ["9", "I A0 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
+ ["10, 14", "I INA219, V INA219", t("INA219 module: current and voltage", "modulo INA219: corrente e tensione")],
+ ["11", "ADC A · AIN2", t("precision ADC module A, AIN2", "ADC di precisione, modulo A, AIN2")],
+ ["12, 13", "ADC B · AIN1, AIN2", t("precision ADC module B. Off at the start: tick Active", "ADC di precisione, modulo B. All'inizio spenti: spunta Attivo")],
+ ["25, 26", "DAC A, DAC B", t("voltage set on the output, not measured", "tensione impostata sull'uscita, non misurata")],
+], (11, 30, 59), "dense")}
+<p>{t("The names are only a starting point. In <b>Settings</b>, table <b>Channels</b>, you change name, unit, full scale, decimals and alarm thresholds, then press <b>Save</b>. Shown value = received value × <b>Ratio</b> + <b>Offset</b>. Example: with an external 1:10 divider in front of READ2, set Ratio 10. To see CH1 in volts, write V as its unit.",
+ "I nomi sono solo una partenza. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10. Per vedere CH1 in volt, scrivi V come unità.")}</p>
+<p>{t("Remove the tick on <b>Active</b> for what you have not connected. Otherwise the channels of missing modules go into the NO DATA alarm, and a READ input or an LM35 left open shows a meaningless value.",
+ "Togli la spunta <b>Attivo</b> a quello che non hai collegato. Se no i canali dei moduli assenti vanno in allarme NO DATA, e un READ o un LM35 lasciato aperto mostra un valore senza senso.")}</p>
+<p>{t("Alarms, charts, CSV log and analysis work as with NanoHam 1.1 and are described in the nanoHam Console manual.", "Allarmi, grafici, log CSV e analisi funzionano come con la NanoHam 1.1 e sono descritti nel manuale della nanoHam Console.")}</p>"""]))
+
+    C.append((t("Controls: inputs, outputs, relays, DAC", "Controlli: ingressi, uscite, relè, DAC"), [f"""
+<h3 class="first">{t("Inputs", "Ingressi")}</h3>
+{img("inputs", 168)}
+<p>{t("For IN1 and IN2 choose the line that matches the jumper: ON then always means active. For READ1 choose <b>current</b> with an ACS712-30A, or <b>voltage, 0-5 V</b>. The choices are saved in the board.", "Per IN1 e IN2 scegli la riga che corrisponde al ponticello: così ON vuol dire sempre attivo. Per READ1 scegli <b>corrente</b> con un ACS712-30A, oppure <b>tensione, 0-5 V</b>. Le scelte si salvano nella scheda.")}</p>
+<h3>{t("Outputs and relays", "Uscite e relè")}</h3>
+{img("outputs", 172)}
+<p>{t("ON and OFF switch the output. The state is the one confirmed by the board; a <b>?</b> means that no confirmation came. You can change names and texts in Settings, Outputs.", "ON e OFF comandano l'uscita. Lo stato è quello confermato dalla scheda; un <b>?</b> vuol dire che la conferma non è arrivata. Nomi e testi si cambiano in Configurazione, Uscite.")}</p>
+<h3>{t("DAC outputs", "Uscite DAC")}</h3>
+{img("dac", 178)}
+{table([t("Mode", "Modo"), t("What the output does", "Cosa fa l'uscita")], [
+ [t("Manual", "Manuale"), t("stays at the voltage you set, 0 to 5 V", "resta alla tensione che imposti, da 0 a 5 V")],
+ [t("Proportional", "Proporzionale"), t("follows a channel. Figure, DAC A: from 0 to 10 kV on CH1 it goes from 0 to 5 V, and stops at the two ends", "segue un canale. In figura, DAC A: da 0 a 10 kV su CH1 va da 0 a 5 V, e si ferma ai due estremi")],
+ [t("Threshold", "Soglia"), t("has two values. Figure, DAC B: 5 V when CH6 goes above 42 °C, back to 0 V when it comes down to 39 °C (42 minus the hysteresis, 3)", "ha due valori. In figura, DAC B: 5 V quando CH6 supera 42 °C, di nuovo 0 V quando scende a 39 °C (42 meno l'isteresi, 3)")],
+], (18, 82))}
+<p>{t("Press <b>Apply</b> to send the setting. <b>Set to 0 V</b> goes back to manual at 0 V.", "Premi <b>Applica</b> per mandare l'impostazione. <b>Metti a 0 V</b> torna in manuale a 0 V.")}</p>""", f"""
+<h3 class="first">{t("What happens when something changes", "Cosa succede quando cambia qualcosa")}</h3>
+{table([t("Event", "Evento"), t("Relays, OUT1, OUT2", "Relè, OUT1, OUT2"), t("DAC in manual", "DAC in manuale"), t("DAC in proportional or threshold", "DAC in proporzionale o soglia")], [
+ [t("Board switched on or restarted", "Scheda accesa o riavviata"), t("off", "spenti"), "0 V", t("the mode resumes by itself", "il modo riprende da solo")],
+ [t("PC link lost, Console closed", "Collegamento perso, Console chiusa"), t("stay as they are", "restano come sono"), t("stays as it is", "resta com'è"), t("goes on working", "continua a lavorare")],
+ [t("Followed channel missing for 1 s", "Canale seguito assente da 1 s"), t("no change", "non cambiano"), t("no change", "non cambia"), t("goes to 0 V", "va a 0 V")],
+ [t("Board type changed to 1.1", "Tipo di scheda cambiato in 1.1"), t("relays off, OUT unchanged", "relè spenti, OUT invariate"), "0 V", "0 V"],
+], (30, 21, 19, 30))}
+{warn(t("The automatic DAC modes run in the board, without the PC: at the next power-up they start again. If this is dangerous for what you have connected, press Set to 0 V before switching off.", "I modi automatici del DAC girano nella scheda, senza il PC: alla prossima accensione ripartono. Se per quello che hai collegato è un pericolo, premi Metti a 0 V prima di spegnere."))}
+<h2 id="c10">10. {t("Calibration with a multimeter", "Calibrazione con il multimetro")}</h2>
+<p>{t("Calibration corrects the tolerance of resistors, converter and DAC. Before it the error, calculated, can reach 1% plus 0.09 V on READ1, 2.3% plus 0.55 V on READ2, 2% plus 0.29 V on READ3 and READ4, and about 5% on the DAC outputs. You need a good multimeter, called Fluke in the Console, and for the inputs an adjustable supply. Let the board warm up first. Page <b>Calibration</b>.",
+ "La calibrazione corregge la tolleranza di resistenze, convertitore e DAC. Prima, l'errore calcolato può arrivare all'1% più 0,09 V su READ1, al 2,3% più 0,55 V su READ2, al 2% più 0,29 V su READ3 e READ4, e a circa il 5% sulle uscite DAC. Servono un buon multimetro, che la Console chiama Fluke, e per gli ingressi un alimentatore regolabile. Prima lascia scaldare la scheda. Pagina <b>Calibrazione</b>.")}</p>
+<h3>{t("Inputs", "Ingressi")}</h3>
+{ol([
+ t("Choose the channel on the left.", "Scegli il canale a sinistra."),
+ t("Connect the adjustable supply to the input, with the multimeter in parallel, at the board terminals.", "Collega l'alimentatore regolabile all'ingresso, con il multimetro in parallelo, sui morsetti della scheda."),
+ t("Set the first voltage and wait for <b>STEADY</b>.", "Imposta la prima tensione e aspetta <b>STABILE</b>."),
+ t("Type what the multimeter shows and press <b>Add point</b>.", "Scrivi quello che segna il multimetro e premi <b>Aggiungi punto</b>."),
+ t("Repeat with the other voltages: at least 2 points, better 3, up to 5.", "Ripeti con le altre tensioni: almeno 2 punti, meglio 3, fino a 5."),
+ t("Look at the last column: it is the error that remains. If one point is far worse than the others, it was read badly: remove it and repeat it. Then press <b>Save in the NanoHam</b>.", "Guarda l'ultima colonna: è l'errore che resta. Se un punto è molto peggiore degli altri è stato letto male: toglilo e rifallo. Poi premi <b>Salva nella NanoHam</b>."),
+])}
+{table([t("Channel", "Canale"), t("Suggested voltages", "Tensioni consigliate"), t("Maximum", "Massimo")], [
+ [t("READ1 (only if read as a voltage)", "READ1 (solo se letto in tensione)"), n("0.5 · 2.5 · 4.5 V"), "5 V"], ["READ2", n("2.4 · 12 · 21.6 V"), "30 V"],
+ ["READ3, READ4", n("1.5 · 7.5 · 13.5 V"), "15 V"], [t("CH1, precision ADC, AIN1", "CH1, ADC di precisione, AIN1"), "1 · 5 · 9 V", "10 V"]], (44, 34, 22))}
+<p class="small">{t("CH11, CH12 and CH13 have no calibration page: correct them, if needed, with Ratio and Offset of the channel.", "CH11, CH12 e CH13 non hanno la calibrazione: se serve si correggono con Rapporto e Offset del canale.")}</p>""", f"""
+{img("cal-read", 178, t("Calibration of READ2, with example values.", "Calibrazione di READ2, con valori d'esempio."))}
+<h3>{t("DAC outputs", "Uscite DAC")}</h3>
+{ol([
+ t("<b>Disconnect the device</b> from the output: the voltages change during the calibration.", "<b>Scollega l'apparato</b> dall'uscita: durante la calibrazione le tensioni cambiano."),
+ t("Put the multimeter between DAC A (or DAC B) and GND.", "Metti il multimetro fra DAC A (o DAC B) e GND."),
+ t("Press a voltage, for example 0.5 V, type what the multimeter shows and press <b>Add point</b>. Repeat with 2.5 V and 4.5 V.", "Premi una tensione, per esempio 0,5 V, scrivi quello che segna il multimetro e premi <b>Aggiungi punto</b>. Ripeti con 2,5 V e 4,5 V."),
+ t("Press <b>Save in the NanoHam</b>. The output goes back to 0 V, in manual: set the proportional or threshold mode again if you used it.", "Premi <b>Salva nella NanoHam</b>. L'uscita torna a 0 V, in manuale: se usavi il modo proporzionale o a soglia, impostalo di nuovo."),
+])}
+{img("cal-dac", 118, t("Calibration of DAC A, with example values.", "Calibrazione di DAC A, con valori d'esempio."))}
+{note(t("The calibration is saved in the Nano, not in the PC. If you replace the Nano, choose the board type and calibrate again. <b>Remove calibration</b> goes back to the nominal values.", "La calibrazione si salva nel Nano, non nel PC. Se cambi il Nano, scegli di nuovo il tipo di scheda e rifai la calibrazione. <b>Togli la calibrazione</b> torna ai valori nominali."))}"""]))
+    C.append((t("Calibration with a multimeter", "Calibrazione con il multimetro"), []))
+
+    C.append((t("Commands from the Nano USB", "Comandi dalla USB del Nano"), [f"""
+<p>{t("Serial monitor of the Arduino IDE, 115200 baud, line ending New Line. In normal use you do not need them.", "Monitor seriale dell'IDE Arduino, 115200 baud, fine riga «A capo (NL)». Nell'uso normale non servono.")}</p>
+{table([t("Command", "Comando"), t("What it does", "Cosa fa")], [
+ ["<code>HW</code>, &nbsp;<code>HW,20</code>", t("shows the board type and the settings; chooses the 2.0", "mostra il tipo di scheda e le impostazioni; sceglie la 2.0")],
+ ["<code>OUT 1 1</code>, &nbsp;<code>OUT 3 0</code>", t("switches an output on or off: 1 = OUT1, 2 = OUT2, 3 = RL1, 4 = RL2", "accende o spegne un'uscita: 1 = OUT1, 2 = OUT2, 3 = RL1, 4 = RL2")],
+ ["<code>DACA,MAN,2.5</code>", t("puts DAC A at 2.5 V; DACB for the other output", "mette DAC A a 2,5 V; DACB per l'altra uscita")],
+ ["<code>WIFI</code>, &nbsp;<code>WIFI SCAN</code>", t("shows the Wi-Fi state; looks for networks", "mostra lo stato del Wi-Fi; cerca le reti")],
+ ["<code>WIFI MODE BOTH</code>", t("fiber and Wi-Fi; FIBER or WIFI for one only", "fibra e Wi-Fi; FIBER o WIFI per uno solo")],
+ ["<code>LABEL 10GHz</code>", t("gives the board a name", "dà un nome alla scheda")],
+], (34, 66), "dense")}
+<h2 id="c12">12. {t("Troubleshooting", "Problemi comuni")}</h2>
+{table([t("What you see", "Cosa vedi"), t("What to do", "Cosa fare")], [
+ [t("5V ON does not light", "5V ON non si accende"), t("Check polarity and voltage at VIN, then fuse F1. Remove any voltage from RESET. If the fuse blows again, disconnect the modules and look for a short circuit", "Controlla polarità e tensione su VIN, poi il fusibile F1. Togli l'eventuale tensione da RESET. Se il fusibile salta di nuovo, scollega i moduli e cerca un corto")],
+ [t("NO DATA with the fiber", "NO DATA in fibra"), t("Is the board on? Swap the two fibers at one end only. Check TX and RX, 3.3 V on the modules, and press the Nano reset button once", "La scheda è accesa? Scambia le due fibre da un lato solo. Controlla TX e RX, i 3,3 V sui moduli, e premi una volta il reset del Nano")],
+ [t("ERROR on the COM port", "ERRORE sulla porta COM"), t("Another program is using it: close the serial monitor or a second copy of the Console", "La usa un altro programma: chiudi il monitor seriale o un'altra copia della Console")],
+ [t("Not found over Wi-Fi", "Non si trova in Wi-Fi"), t("The network must be 2.4 GHz. Check the password, then type the IP address in Settings", "La rete deve essere a 2,4 GHz. Controlla la password, poi scrivi l'indirizzo IP in Configurazione")],
+ [t("No relays or DAC in the Console, or READ values wrong by a lot", "Nella Console mancano relè e DAC, o i READ sono molto sbagliati"), t("The board type is still 1.1: Settings, Board, NanoHam 2.0. If the Console asks for firmware 0.7.0, load it", "Il tipo di scheda è ancora 1.1: Configurazione, Scheda, NanoHam 2.0. Se la Console chiede il firmware 0.7.0, caricalo")],
+ [t("The DAC (0x60) does not answer", "Il DAC (0x60) non risponde"), t("Disconnect the modules from I2C 1 and I2C 2: a badly wired module blocks the bus. If it goes on, the fault is on the board", "Scollega i moduli da I2C 1 e I2C 2: un modulo cablato male blocca il bus. Se continua, il guasto è sulla scheda")],
+ [t("DAC lower than expected", "DAC più basso del previsto"), t("The connected input draws too much: see chapter 5. Above about 4.95 V it cannot go", "L'ingresso collegato assorbe troppo: vedi il capitolo 5. Oltre circa 4,95 V non va")],
+ [t("CH1, CH11, CH12 or CH13 without data", "CH1, CH11, CH12 o CH13 senza dati"), t("Module selector on I²C, right address, then switch the power off and on. For CH12 and CH13 tick Active", "Selettore del modulo su I²C, indirizzo giusto, poi togli e ridai l'alimentazione. Per CH12 e CH13 spunta Attivo")],
+ [t("IN1 or IN2 reversed", "IN1 o IN2 al contrario"), t("Jumper and choice in Controls do not match: see chapter 5", "Ponticello e scelta in Controlli non corrispondono: vedi il capitolo 5")],
+ [t("Temperature clearly wrong", "Temperatura assurda"), t("Check the order of the LM35 wires: 5V, GND, OUT", "Controlla l'ordine dei fili dell'LM35: 5V, GND, OUT")],
+ [t("A READ input is wrong", "Un ingresso READ è sbagliato"), t("Measure the matching TEST ADC pin (A0 = READ1 … A3 = READ4) against GND. That voltage × 1.75 (READ1), × 11 (READ2) or × 5.7 (READ3, READ4) must give the input voltage", "Misura il pin TEST ADC corrispondente (A0 = READ1 … A3 = READ4) rispetto a GND. Quella tensione × 1,75 (READ1), × 11 (READ2) o × 5,7 (READ3, READ4) deve dare la tensione all'ingresso")],
+ [t("RESET does not switch the board off", "RESET non spegne la scheda"), t("Unplug the Nano USB. Check + and -: reversed, it does nothing", "Stacca la USB del Nano. Controlla + e -: al contrario non fa nulla")],
+], (31, 69), "dense")}"""]))
+    C.append((t("Troubleshooting", "Problemi comuni"), []))
+    return C
+
+
+CSS = """
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:10.3pt/1.43 Inter,sans-serif;color:#1d2733}
+.page{width:210mm;height:297mm;padding:25mm 16mm 17mm;position:relative;overflow:hidden;break-after:page}
+.page:last-child{break-after:auto}a{color:#1c5f9e}
+.top{position:absolute;left:0;right:0;top:0;height:17mm;background:#262c38;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16mm}
+.logo{height:9.5mm;width:auto}.top span{font-size:8.5pt;color:#d5dbe3}
+.foot{position:absolute;left:16mm;right:16mm;bottom:7mm;border-top:.3mm solid #c5ced8;padding-top:1.8mm;display:flex;justify-content:space-between;font-size:7.4pt;color:#51606f}
+h1{font-size:29pt;line-height:1.1;margin:0;letter-spacing:-.4pt}.lead{font-size:12pt;color:#44525f;margin:1.5mm 0 0}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;margin:3mm 0 6mm}
+.pill{background:#d9822b;color:#fff;font-weight:700;font-size:9pt;padding:1.6mm 3.5mm;border-radius:1mm}
+h2{font-size:15pt;margin:7mm 0 2.5mm;color:#1f6b3a;line-height:1.2}h3{font-size:10.6pt;margin:4mm 0 1.4mm}
+.top+h2{margin-top:0}h3.first{margin-top:0}
+p{margin:0 0 1.8mm}ul,ol{margin:0;padding-left:5mm}li{margin:0 0 1mm}.small{font-size:9.1pt;color:#44525f;margin-top:1.4mm}
+table{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:1.36;table-layout:fixed;margin:1.5mm 0 2mm}
+th{text-align:left;background:#e8edf2;font-weight:650;padding:1.1mm 1.7mm;vertical-align:bottom}
+td{padding:1.1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:first-child{font-weight:600}
+.dense{font-size:9.1pt}.dense td{padding:.9mm 1.5mm}
+.note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.8pt;margin:2mm 0}.warn{background:#fdf0e0}.warn li:last-child{margin:0}
+figure{margin:2mm 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:.8mm}.shot img{display:block;margin:0 auto}
+.dwg{width:100%;display:block}pre,code{font-family:"DejaVu Sans Mono",monospace;font-size:8.3pt}pre{background:#f1f4f7;padding:2mm 3mm;margin:1.2mm 0;line-height:1.4}
+.toc{list-style:none;padding:0;margin:0}.toc li{display:flex;align-items:baseline;padding:1.5mm 0;border-bottom:.2mm solid #d3dae1;margin:0}
+.toc a{color:#1d2733;text-decoration:none;flex:1;font-weight:600}.toc i{font-style:normal;color:#51606f}
+svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
+.b{fill:#eef2f6;stroke:#51606f;stroke-width:.8}.n{fill:#1f4e79;stroke:#1f4e79}svg text.nt{fill:#fff}
+.o{fill:#fde8cf;stroke:#c8761f;stroke-width:.9}.w{fill:none;stroke:#33475b;stroke-width:1}.f{fill:none;stroke:#d9a400;stroke-width:1.5}
+.p{fill:#fff;stroke:#51606f;stroke-width:.7}svg text.bd{font-size:3.4px;font-weight:700;fill:#fff}
+"""
+
+
+def html():
+    ch = chapters()
+    body, toc, page = [], [], 1
+    for i, (title, pages) in enumerate(ch, 1):
+        first = page + 1
+        for k, p in enumerate(pages):
+            body.append((f'<h2 id="c{i}">{i}. {title}</h2>' if k == 0 else "") + p)
+            page += 1
+        # a chapter without pages of its own starts inside the pages of the one before
+        if not pages:
+            first = next(j for j, b in enumerate(body, 2) if f'id="c{i}"' in b)
+        toc.append(f'<li><a href="#c{i}">{i}. {title}</a><i>{first}</i></li>')
+    cover = f"""<div class="hero"><div><h1>NanoHam 2.0</h1><p class="lead">{t("User manual", "Manuale d'uso")}</p></div><div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
+{note(t("<b>Preliminary document.</b> The board has not been built yet, and firmware 0.7.0 has not been tried on a real 2.0 board. The electrical values are simulated or calculated, not measured. The numbers in the program windows are examples. Text and values may change after the prototype.",
+ "<b>Documento preliminare.</b> La scheda non è ancora stata costruita e il firmware 0.7.0 non è stato provato su una 2.0 vera. I valori elettrici sono simulati o calcolati, non misurati. I numeri nelle finestre del programma sono esempi. Testi e valori possono cambiare dopo il prototipo."))}
+<h2 class="ct">{t("Contents", "Indice")}</h2><ul class="toc">{"".join(toc)}</ul>
+<h3>{t("Which version", "Per quale versione")}</h3><p>{t("Board NanoHam 2.0, firmware 0.7.0 and nanoHam Console 0.7.0. The technical data are in the NanoHam 2.0 datasheet.", "Scheda NanoHam 2.0, firmware 0.7.0 e nanoHam Console 0.7.0. I dati tecnici sono nel datasheet della NanoHam 2.0.")}</p>"""
+    body.insert(0, cover)
+    out = ""
+    for i, p in enumerate(body, 1):
+        out += (f'<section class="page"><div class="top">{LOGO}<span>NanoHam 2.0 &nbsp;·&nbsp; {t("User manual", "Manuale d&#39;uso")}</span></div>{p}'
+                f'<div class="foot"><span>DC-Lab &nbsp;·&nbsp; dc-lab.it</span><span>{t("Preliminary, revision", "Preliminare, revisione")} {REV} &nbsp;·&nbsp; {DATE[LANG]}</span>'
+                f'<span>{i} / {len(body)}</span></div></section>')
+    return (f'<!doctype html><html lang="{LANG}"><meta charset="utf-8"><title>NanoHam 2.0 {t("user manual", "manuale d&#39;uso")}</title>'
+            f"<style>{CSS}</style>{out}</html>")
+
+
+CHECK = """<script>document.documentElement.dataset.room=[...document.querySelectorAll('.page')].map(p=>{
+const f=p.querySelector('.foot').getBoundingClientRect().top,b=Math.max(...[...p.children].filter(e=>e.className!='foot').map(e=>e.getBoundingClientRect().bottom));
+return Math.round((f-b)/3.78)}).join(' ')</script>"""
+CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+
+
+def chrome(*args):
+    return subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu", *args], check=True, capture_output=True, text=True).stdout
+
+
+bad = False
+for LANG, name in (("en", "NanoHam-2.0-User-Manual-EN.pdf"), ("it", "NanoHam-2.0-Manuale-IT.pdf")):
+    pdf = OUT.resolve() / name
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "manual.html"
+        # no line break between a number and its unit
+        src.write_text(re.sub(r"(?<=\d) (?=(?:V|mA|A|s|mm|km|k?Ω|MΩ|°C|GHz|kV|bit)(?!\w))", "\u00a0", html()) + CHECK, encoding="utf-8")
+        room = [int(x) for x in re.search(r'data-room="([^"]*)"', chrome("--dump-dom", src.as_uri())).group(1).split()]
+        print(pdf.name, "free mm above the footer, per page:", room)
+        chrome("--no-pdf-header-footer", "--generate-pdf-document-outline", f"--print-to-pdf={pdf}", src.as_uri())
+    bad |= min(room) < 0
+if bad:
+    sys.exit("A page overflows its footer: shorten it.")
