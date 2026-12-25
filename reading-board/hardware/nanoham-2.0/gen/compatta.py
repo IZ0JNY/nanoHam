@@ -2,12 +2,12 @@
 """Studio di piazzamento compatto (senza piste): stessi componenti e isolamenti, fori e connettori non compatibili con la v1.1.
 
 Tutti i connettori stanno sui bordi con l'imbocco verso l'esterno: morsetti a vite e connettori a 90 gradi. Quelli piccoli della
-v1.1 sono riuniti in file doppie (UNITI). J19 è solo spazio riservato agli ingressi digitali.
+v1.1 sono riuniti in file doppie (UNITI). I due ingressi digitali (NUOVI) hanno un morsetto ciascuno, 3,3 V e IN: contatto chiuso = 1,
+aperto = 0. I loro componenti stanno sotto il Nano, che è su zoccoli.
 
 Uso: /usr/bin/python3 gen/compatta.py netlist.net uscita.kicad_pcb
 Segnala ingombri sovrapposti o fuori scheda e la distanza minima tra i piedini dei tre lati isolati.
 """
-import os
 import re
 import sys
 
@@ -26,10 +26,13 @@ FP.update({f"D{n}": "LED_SMD:LED_0603_1608Metric" for n in range(1, 5)})
 
 HDR = "Connector_PinHeader_2.54mm:PinHeader_%s_P2.54mm_Horizontal"
 FP.update({"J15": HDR % "1x02", "J17": HDR % "1x03"})
-UNITI = {"J5": ("I/O", HDR % "2x04", {"J5", "J6"}), "J13": ("Vout", HDR % "2x04", {"J9", "J12", "J13"}),
+UNITI = {"J5": ("OUT", HDR % "2x02", {"J5", "J6"}), "J13": ("Vout", HDR % "2x04", {"J9", "J12", "J13"}),
          "J11": ("I2C", HDR % "2x05", {"J7", "J11"}), "J8": ("5V 3V3", HDR % "2x02", {"J8", "J14"}),
          "U2": ("Sonde", HDR % "2x03", {"U2", "U3"})}
-NUOVI = {"J19": ("ingressi digitali", "NanoHam:TB_XY302V-3.5-3P")}            # spazio riservato: funzione da definire
+TB2, ESD = "NanoHam:TB_XY302V-3.5-2P", "Diode_SMD:D_SOD-323"
+NUOVI = {"J19": ("IN1", TB2), "J20": ("IN2", TB2), "R38": ("100", R06), "R39": ("2.2k", R06), "R40": ("2.2k", R06), "R41": ("1k", R06),
+         "R42": ("1k", R06), "C24": ("100n", C06), "C25": ("100n", C06), "D9": ("ESD3Z5V0", ESD), "D10": ("ESD3Z5V0", ESD)}
+SOTTO_NANO = {"R38", "R39", "R40", "R41", "R42", "C24", "C25", "D9", "D10"}
 
 POS = {
     "H1": (4, 4, 0), "H2": (76, 4, 0), "H5": (4, 78, 0), "H6": (76, 78, 0),
@@ -43,8 +46,10 @@ POS = {
     "U4": (36.2, 14.2, 0), "U1": (36.2, 22.6, 0), "C21": (36.2, 10.4, 0), "C22": (36.2, 18.8, 0),
     "A1": (69.0, 41.6, 180),
     # connettori sul bordo destro
-    "J15": (75.8, 9.3, 0), "J5": (73.3, 15.8, 0), "J19": (76.3, 34.4, 90),
+    "J15": (75.8, 9.3, 0), "J5": (73.3, 15.8, 0), "J19": (76.3, 26.0, 90), "J20": (76.3, 33.8, 90),
     "J11": (73.3, 38.4, 0), "J8": (73.3, 52.2, 0), "U2": (73.3, 58.4, 0), "J17": (75.8, 67.1, 0),
+    "R38": (61.4, 28.2, 0), "D9": (65.8, 22.6, 0), "R39": (65.8, 24.6, 0), "R41": (61.4, 22.6, 0), "C24": (61.4, 24.6, 0),
+    "D10": (65.8, 31.8, 0), "R40": (65.8, 33.8, 0), "R42": (61.4, 31.8, 0), "C25": (61.4, 33.8, 0),
     # DAC sopra il suo morsetto
     "J16": (55.2, 76.8, 0), "U10": (56.8, 58.0, 0), "C14": (56.8, 54.6, 0), "C15": (56.8, 52.2, 0), "R29": (56.8, 61.4, 0),
     "U11": (65.4, 60.0, 0), "C16": (65.4, 56.4, 0), "FB1": (62.6, 54.2, 0), "R30": (61.8, 64.2, 0), "R31": (61.8, 65.9, 0),
@@ -74,11 +79,6 @@ for k, (v, q, _) in UNITI.items():
     comps[k], FP[k] = (v, q), q
 SKIP = {"H3", "H4"}.union(*(u[2] for u in UNITI.values())) - set(UNITI)     # bastano quattro fori
 FUORI = {"A1", "J15", "J17"} | set(UNITI)                                   # USB e pin a 90 gradi sporgono dal bordo
-if not os.path.exists(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-3P.kicad_mod"):
-    t = open(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-2P.kicad_mod").read().replace("3.5-2P", "3.5-3P").replace("2 poli", "3 poli").replace(" (LCSC C784940), misure dai", ", misure ricavate dal 2 poli dei")
-    t = t.replace("(end 5.25", "(end 8.75").replace("(end 5.37", "(end 8.87").replace("(end 5.55", "(end 9.05")
-    t = t.rstrip()[:-1] + '\n  (pad "3" thru_hole circle (at 7 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask")))\n'
-    open(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-3P.kicad_mod", "w").write(t)
 assert set(comps) - SKIP == set(POS), (set(comps) - SKIP) ^ set(POS)
 
 board = pcbnew.NewBoard(sys.argv[2])
@@ -112,7 +112,7 @@ for f in fps:
 refs = sorted(yard)
 for i, a in enumerate(refs):
     for b in refs[i + 1:]:
-        if yard[a].Collide(yard[b], 0):
+        if not ("A1" in (a, b) and {a, b} & SOTTO_NANO) and yard[a].Collide(yard[b], 0):
             q, z = yard[a].BBox(), yard[b].BBox()
             print("sovrapposti", a, b, *[[round(ToMM(v) - o, 1) for v, o in ((k.GetLeft(), OX), (k.GetTop(), OY), (k.GetRight(), OX), (k.GetBottom(), OY))] for k in (q, z)])
 RES = {net["J18", "1"], net["J18", "2"], net["D8", "1"], net["D8", "2"]}
