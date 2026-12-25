@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.15", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.16", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -75,7 +75,7 @@ def block_diagram():
         y = 14 + 34 * i
         b += box(6, y, 82, 26, n, (r,)) + line((88, y + 13), (112, y + 13), end=True)
         b += line((214, y + 13), (258, y + 13), end=True) + txt(236, y + 9, p)
-    b += box(112, 14, 102, 128, t("Divider", "Partitore"), (t("+ buffer MCP6002", "+ buffer MCP6002"), t("+ two-pole filter", "+ filtro a due poli")))
+    b += box(112, 14, 102, 128, t("Divider", "Partitore"), (t("+ MCP6002 buffer", "+ buffer MCP6002"), t("+ two-pole filter", "+ filtro a due poli")))
     b += box(6, 156, 82, 30, "T1, T2", (t("LM35 probes", "sonde LM35"),)) + line((88, 171), (112, 171), end=True)
     b += box(112, 156, 102, 30, t("10 kΩ, 1 µF filter", "Filtro 10 kΩ, 1 µF")) + line((214, 171), (258, 171), end=True) + txt(236, 167, "A6 A7")
     b += box(6, 200, 82, 30, "IN1, IN2", (t("jumper JP1, JP2", "ponticelli JP1, JP2"),)) + line((88, 215), (112, 215), end=True)
@@ -326,10 +326,10 @@ def pages():
  [t("Error before calibration", "Errore prima della calibrazione"), t("about ±5%", "circa ±5%"), t("Worst case at 4 V, light load", "Caso peggiore a 4 V, carico leggero")],
 ], (30, 20, 50))}
 <h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
- [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.7 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
+ [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.8 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
  [t("IN1, IN2, jumper removed", "IN1, IN2, ponticello tolto"), v("0-3.3 V"), t("<b>3.3 V maximum</b>", "<b>Massimo 3,3 V</b>")],
  ["OUT1, OUT2", v("3.3 V"), t("A few mA each, straight from the processor", "Pochi mA ciascuna, direttamente dal processore")],
- [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load, TVS across contact. Up to 70 °C (60 °C on USB only). <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo, TVS sul contatto. Fino a 70 °C (60 °C con solo USB). <b>Mai tensione di rete</b>")],
+ [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load, TVS across contact. Coil max 70 °C (60 °C on USB only). <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo, TVS sul contatto. Bobina max 70 °C (60 °C solo USB). <b>Mai tensione di rete</b>")],
  ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Fotoaccoppiatore")],
  [t("LM35 inputs", "Ingressi LM35"), t("2-150 °C, 10 mV/°C", "2-150 °C, 10 mV/°C"), t("LM35C to 110 °C, LM35D to 100 °C. Nano error ±5 °C", "LM35C fino a 110 °C, LM35D a 100 °C. Errore Nano ±5 °C")],
  [t("I²C and UART levels", "Livelli I²C e UART"), v("3.3 V"), t("<b>Not 5 V tolerant.</b> I²C pull-ups 4.7 kΩ on board", "<b>Non tollerano 5 V.</b> Pull-up I²C da 4,7 kΩ a bordo")],
@@ -437,11 +437,11 @@ def pages():
  t("<b>Log</b> to CSV files, and <b>Analysis</b> of many days", "<b>Log</b> in file CSV e <b>Analisi</b> di molti giorni"),
  t("<b>Settings</b>: board 1.1 or 2.0, link, Wi-Fi network", "<b>Configurazione</b>: scheda 1.1 o 2.0, collegamento, rete Wi-Fi"),
 ])}</div></div>
-<figure><img class="shot" src="{shot("measurements")}" style="width:158mm"><figcaption>{t("Measurements page: all channels, outputs and relays. Example values.", "Pagina Misure: tutti i canali, le uscite e i relè. Valori di esempio.")}</figcaption></figure>
+<figure><img class="shot" src="{shot("measurements")}" style="width:158mm"><figcaption>{t("Measurements page: channels, outputs and relays. Example values.", "Pagina Misure: canali, uscite e relè. Valori di esempio.")}</figcaption></figure>
 <figure><img class="shot" src="{shot("controls")}" style="width:128mm"><figcaption>{t("Controls page: relays, analog outputs and input polarity. Example values.", "Pagina Controlli: relè, uscite analogiche e verso degli ingressi. Valori di esempio.")}</figcaption></figure>
 <h3>{t("Support for board 2.0", "Supporto della scheda 2.0")}</h3>
-<p class="small">{t("Relays, analog outputs, input polarity, calibration and the 2.0 scale factors need Console and firmware <b>0.7.0, a test version not yet checked on a real board</b>. Select NanoHam 2.0 in Settings: earlier firmware reads the READ inputs with the wrong scale. In firmware 0.7.0, relays start off and DAC outputs start at 0 V; if the link is lost, outputs and relays keep their state.",
- "Relè, uscite analogiche, verso degli ingressi, calibrazione e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. Con il firmware 0.7.0 all'accensione i relè sono spenti e le uscite DAC a 0 V; se cade il collegamento, uscite e relè restano come sono.")}</p>
+<p class="small">{t("Relays, analog outputs, input polarity, calibration and the 2.0 scale factors need Console and firmware <b>0.7.0, a test version not yet checked on a real board</b>. Select NanoHam 2.0 in Settings: earlier firmware reads the READ inputs with the wrong scale. At power-up relays are off and manual DAC outputs are at 0 V; if the link is lost they keep their state. Proportional and threshold DAC modes run on the board: they resume at power-up and work without the PC.",
+ "Relè, uscite analogiche, verso degli ingressi, calibrazione e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. All'accensione i relè sono spenti e i DAC in manuale a 0 V; se cade il collegamento restano come sono. I modi DAC proporzionale e a soglia lavorano sulla scheda, anche senza PC, e riprendono all'accensione.")}</p>
 <p class="small">{t("Installation and use of board and Console: see the <b>NanoHam 2.0 user manual</b>.", "Installazione e uso di scheda e Console: vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>""")
 
     link = lambda u: f'<a href="https://{u}">{u}</a>'
@@ -464,7 +464,7 @@ def pages():
  "Un monitor che misura la corrente su uno shunt, e la tensione, di una linea in continua. Serve per l'alimentazione di un apparato. Si collega all'I²C con indirizzo 0x40, alimentato a 3,3 V. Fino a 26 V, e fino a 3,2 A con lo shunt da 0,1 Ω; 12 bit.")}</p>
 <p class="small">{t("Chip manufacturer", "Produttore del chip")}: {link("www.ti.com/product/INA219")}</p></div>
 <div><h3>{t("Higher currents: ACS712, 30 A", "Correnti più alte: ACS712, 30 A")}</h3><figure>{opt_acs()}</figure>
-<p class="small">{t("A Hall-effect sensor: the measured current stays isolated from the output. Use it for lines above 3 A. The output goes to READ1, the supply comes from POWER 5V. Range ±30 A, 66 mV/A, 2.5 V at zero current, error ±1.5 % at 25 °C.",
+<p class="small">{t("A Hall-effect sensor: the measured current stays isolated from the output. Use it for lines above 3 A. The output goes to READ1, the supply comes from POWER 5V. Range ±30 A, 66 mV/A, 2.5 V at zero current, error ±1.5% at 25 °C.",
  "Un sensore a effetto Hall: la corrente misurata resta isolata dall'uscita. Serve per le linee sopra i 3 A. L'uscita va su READ1, l'alimentazione arriva da POWER 5V. Campo ±30 A, 66 mV/A, 2,5 V a corrente zero, errore ±1,5% a 25 °C.")}</p>
 <p class="small">{t("Chip manufacturer", "Produttore del chip")}: <a href="https://www.allegromicro.com/en/products/sense/current-sensor-ics/integrated-current-sensors/acs712">www.allegromicro.com, ACS712</a></p></div></div>""")
 
@@ -486,8 +486,8 @@ def pages():
 <p class="small">{t("Manufacturer", "Produttore")}: {link("www.dfrobot.com/product-2588.html")}</p>
 <p class="warn">{t("The module emits invisible infrared laser light (1310 nm). Never look into the SC connector or into the end of a connected fiber.",
  "Il modulo emette luce laser infrarossa invisibile (1310 nm). Non guardare mai dentro il connettore SC o nell'estremità di una fibra collegata.")}</p>
-<p class="legal"><b>{t("Trademarks.", "Marchi.")}</b> {t("Arduino® is a trademark of Arduino SA. NanoHam uses an original Arduino board but is not an Arduino product, and is not made or endorsed by Arduino. All other names and trademarks belong to their respective owners.",
- "Arduino® è un marchio di Arduino SA. La NanoHam usa una scheda Arduino originale ma non è un prodotto Arduino, e non è realizzata né approvata da Arduino. Tutti gli altri nomi e marchi appartengono ai rispettivi proprietari.")}</p>""")
+<p class="legal"><b>{t("Trademarks.", "Marchi.")}</b> {t("Arduino® is a trademark of Arduino S.r.l. NanoHam uses an original Arduino board but is not an Arduino product, and is not made or endorsed by Arduino. All other names and trademarks belong to their respective owners.",
+ "Arduino® è un marchio di Arduino S.r.l. La NanoHam usa una scheda Arduino originale ma non è un prodotto Arduino, e non è realizzata né approvata da Arduino. Tutti gli altri nomi e marchi appartengono ai rispettivi proprietari.")}</p>""")
     return P
 
 
