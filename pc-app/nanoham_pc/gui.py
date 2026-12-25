@@ -1236,7 +1236,7 @@ class App:
 
     def _reset_ch(self):
         if messagebox.askyesno("nanoHam Console", T("Rimettere i canali predefiniti della NanoHam?")):
-            self.chans_edit = link.nanoham_channels() + (link.dac_channels() if self.board.v2 else [])
+            self.chans_edit = link.nanoham_channels(self.board.hw) + (link.dac_channels() if self.board.v2 else [])
             self._fill_channels()
 
     def _save_board(self):

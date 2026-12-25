@@ -31,7 +31,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -98,10 +98,14 @@ class Channel:
         return f"{v:.{max(0, int(self.decimals))}f}"
 
 
-def nanoham_channels() -> list[Channel]:
+# Starting names on a NanoHam 2.0, neutral: the 1.1 keeps those of the setup it was made for.
+V2_CHANNELS = {1: {"name": "ADC 1", "unit": "V"}, 2: {"name": "READ2"}, 3: {"name": "READ3"}, 4: {"name": "READ4"}}
+
+
+def nanoham_channels(hw: str = "1.1") -> list[Channel]:
     """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
     2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
-    return [
+    chans = [
         Channel(1, "V Helix", "kV", full_scale=10.0, tag="15 bit"),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
         Channel(2, "V Master", "V", full_scale=24.0),                   # A1, real volts (divider applied)
         Channel(3, "V Slave", "V", full_scale=24.0),                    # A2
@@ -118,6 +122,7 @@ def nanoham_channels() -> list[Channel]:
         Channel(13, "ADC B · AIN2", "V", full_scale=10.0, enabled=False, tag="15 bit"),
         Channel(14, "V INA219", "V", decimals=2, full_scale=26.0),                   # INA219 bus voltage
     ]
+    return [replace(c, **V2_CHANNELS.get(c.n, {})) for c in chans] if hw == "2.0" else chans
 
 
 @dataclass
@@ -293,7 +298,13 @@ class Board:
 
     def set_hw(self, hw: str):
         """Type of board; the first time on a 2.0 the two DAC channels are added (then they are as any other). On a
-        1.1 they are switched off, with their settings kept."""
+        1.1 they are switched off, with their settings kept. The starting names follow the board only in the channels
+        never changed by the user."""
+        old = {c.n: c for c in nanoham_channels(self.hw)}
+        new = {c.n: c for c in nanoham_channels(hw)}
+        for c in self.channels:
+            if c.n in V2_CHANNELS and c == replace(old[c.n], enabled=c.enabled):
+                c.name, c.unit = new[c.n].name, new[c.n].unit
         self.hw = hw
         for d in dac_channels():
             c = self.channel(d.n)
@@ -310,7 +321,7 @@ class Board:
         tags = {c.n: c.tag for c in nanoham_channels()}         # settings saved before «tag»: default labels
         chans = [Channel(**({"tag": tags.get(c.get("n"), "")} | {k: v for k, v in c.items()
                                                                  if k in Channel.__dataclass_fields__}))
-                 for c in d.get("channels") or []] or nanoham_channels()
+                 for c in d.get("channels") or []] or nanoham_channels(d.get("hw") or "1.1")
         outs = [Output(**{k: v for k, v in o.items() if k in Output.__dataclass_fields__})
                 for o in d.get("outputs") or [] if isinstance(o, dict) and o.get("n") in OUT_PIN]
         outs = sorted(outs + [o for o in nanoham_outputs() if o.n not in {x.n for x in outs}], key=lambda o: o.n)

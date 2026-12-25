@@ -511,3 +511,20 @@ def test_all_texts_have_english():
                and getattr(n.func, "id", "") == "T" and n.args and isinstance(n.args[0], ast.Constant)
                and n.args[0].value not in i18n.EN and n.args[0].value != "Wi-Fi"]
     assert not missing
+
+
+def test_starting_names_follow_the_board_only_if_untouched():
+    b = link.Board()
+    b.set_hw("2.0")
+    assert [(c.name, c.unit) for c in b.channels][:4] == [("ADC 1", "V"), ("READ2", "V"), ("READ3", "V"), ("READ4", "V")]
+    b.set_hw("1.1")
+    assert b.channels[:14] == link.nanoham_channels()
+    b.channel(1).scale = 2.0                                  # changed by the user, even if not in the name
+    b.channel(2).name = "Alimentatore"
+    b.set_hw("2.0")
+    assert [c.name for c in b.channels][:4] == ["V Helix", "Alimentatore", "READ3", "READ4"] and b.channel(1).unit == "kV"
+    d = b.to_dict()                                           # names already saved on a 2.0 stay
+    d["channels"][2]["name"] = "V Slave"
+    c = link.Board.from_dict(d)
+    c.set_hw("2.0")
+    assert c.channel(3).name == "V Slave" and link.Board.from_dict({"hw": "2.0"}).channel(1).name == "ADC 1"
