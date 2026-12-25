@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.1", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.2", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -274,13 +274,16 @@ def pages():
  ["READ2", "0-30 V", "1M / 100k", "× 11", v("1.1 MΩ"), "18, 16 Hz", "-20 dB", "-31 dB", "63 ms"],
  ["READ3", "0-15 V", "470k / 100k", v("× 5.7"), "570 kΩ", "19, 16 Hz", "-19 dB", "-30 dB", "61 ms"],
  ["READ4", "0-15 V", "470k / 100k", v("× 5.7"), "570 kΩ", "19, 16 Hz", "-19 dB", "-30 dB", "61 ms"]], (10, 9.5, 13.5, 10.5, 12, 12.5, 9, 10, 13))}
-<p class="small">{t("Input voltage = converter voltage × scale factor. Resolution 12 bit. Error before calibration, from the 1% resistors: ±1% on READ1, ±2.3% on the others. Readings are not reliable below 0.05 V on READ1, 0.3 V on READ2, 0.15 V on READ3 and READ4. Inputs share the board ground and read positive voltages only.",
- "Tensione di ingresso = tensione al convertitore × fattore di scala. Risoluzione 12 bit. Errore prima della taratura, dovuto alle resistenze all'1%: ±1% su READ1, ±2,3% sugli altri. Letture non attendibili sotto 0,05 V su READ1, 0,3 V su READ2, 0,15 V su READ3 e READ4. Gli ingressi hanno la massa in comune con la scheda e leggono solo tensioni positive.")}</p>
+<p class="small">{t("Input voltage = converter voltage × scale factor. Resolution 12 bit. Readings are not reliable below 0.05 V on READ1, 0.3 V on READ2, 0.15 V on READ3 and READ4. Inputs share the board ground and read positive voltages only.",
+ "Tensione di ingresso = tensione al convertitore × fattore di scala. Risoluzione 12 bit. Letture non attendibili sotto 0,05 V su READ1, 0,3 V su READ2, 0,15 V su READ3 e READ4. Gli ingressi hanno la massa in comune con la scheda e leggono solo tensioni positive.")}</p>
+{table([t("Error before calibration (the two rows add up)", "Errore prima della taratura (le due righe si sommano)"), "READ1", "READ2", "READ3, READ4"], [
+ [t("Resistors, amplifier, temperature", "Resistenze, amplificatore, temperatura"), v("±1.0%"), v("±2.3%"), v("±2.0%")],
+ [t("Nano converter, ±50 mV at its input", "Convertitore del Nano, ±50 mV al suo ingresso"), v("±0.09 V"), v("±0.55 V"), v("±0.29 V")]], (49, 15, 15, 21))}
 <h3>{t("Analog outputs, DAC A and DAC B", "Uscite analogiche, DAC A e DAC B")}</h3>{table(H, [
  [t("Output range", "Campo di uscita"), v("0-4.95 V"), t("About; nominal 0-5 V. The top follows the 5 V rail", "Circa; nominale 0-5 V. Il massimo segue la linea a 5 V")],
  [t("Resolution", "Risoluzione"), t("12 bit, 1.25 mV", "12 bit, 1,25 mV"), t("2.048 V reference × 2.5 / 4096", "Riferimento 2,048 V × 2,5 / 4096")],
  [t("Series resistance", "Resistenza in serie"), "100 Ω", t("Voltage drops by 1% with a 10 kΩ load, 9% with 1 kΩ", "Cala dell'1% con carico da 10 kΩ, del 9% con 1 kΩ")],
- [t("Error before calibration", "Errore prima della taratura"), v("±2.5%"), t("Worst case, light load", "Caso peggiore, carico leggero")],
+ [t("Error before calibration", "Errore prima della taratura"), t("about ±5%", "circa ±5%"), t("Worst case at 4 V, light load", "Caso peggiore a 4 V, carico leggero")],
 ], (30, 20, 50))}
 <h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
  [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.7 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
