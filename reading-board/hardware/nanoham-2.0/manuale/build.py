@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.3", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.4", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
@@ -373,19 +373,19 @@ def chapters():
 
     C.append((t("Measurements and channels", "Misure e canali"), [f"""
 {img("measures", 176, t("The Measurements page, with example values.", "La pagina Misure, con valori d'esempio."))}
-{table(["CH", t("Name in the figure", "Nome in figura"), t("Comes from", "Arriva da")], [
+{table(["CH", t("Starting name", "Nome iniziale"), t("Comes from", "Arriva da")], [
  ["1", "ADC 1", t("precision ADC module A, AIN1, 0-10 V", "ADC di precisione, modulo A, AIN1, 0-10 V")],
  ["2, 3, 4", "READ2, READ3, READ4", "READ2, READ3, READ4"],
  ["5, 6", "T box, T heatsink", "LM35 T1, LM35 T2"],
  ["7, 8", "PTT (In 1), In 2", "IN1, IN2"],
- ["9", "READ1 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
+ ["9", "I A0 (ACS712)", t("READ1, as a current or as a voltage", "READ1, come corrente o come tensione")],
  ["10, 14", "I INA219, V INA219", t("INA219 module: current and voltage", "modulo INA219: corrente e tensione")],
  ["11", "ADC A · AIN2", t("precision ADC module A, AIN2", "ADC di precisione, modulo A, AIN2")],
  ["12, 13", "ADC B · AIN1, AIN2", t("precision ADC module B. Off at the start: tick Active", "ADC di precisione, modulo B. All'inizio spenti: spunta Attivo")],
  ["25, 26", "DAC A, DAC B", t("voltage set on the output, not measured", "tensione impostata sull'uscita, non misurata")],
 ], (11, 30, 59), "dense")}
-<p>{t("The names in the figures are examples: the Console starts with others. In <b>Settings</b>, table <b>Channels</b>, you change name, unit, full scale, decimals and alarm thresholds, then press <b>Save</b>. Shown value = received value × <b>Ratio</b> + <b>Offset</b>. Example: with an external 1:10 divider in front of READ2, set Ratio 10. CH1 starts in kV: to see it in volts, write V as its unit.",
- "I nomi nelle figure sono esempi: la Console parte con altri. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10. CH1 parte in kV: per vederlo in volt scrivi V come unità.")}</p>
+<p>{t("The names are only a starting point. In <b>Settings</b>, table <b>Channels</b>, you change name, unit, full scale, decimals and alarm thresholds, then press <b>Save</b>. Shown value = received value × <b>Ratio</b> + <b>Offset</b>. Example: with an external 1:10 divider in front of READ2, set Ratio 10.",
+ "I nomi sono solo una partenza. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10.")}</p>
 <p>{t("Remove the tick on <b>Active</b> for what you have not connected. Otherwise the channels of missing modules go into the NO DATA alarm, and a READ input or an LM35 left open shows a meaningless value.",
  "Togli la spunta <b>Attivo</b> a quello che non hai collegato. Se no i canali dei moduli assenti vanno in allarme NO DATA, e un READ o un LM35 lasciato aperto mostra un valore senza senso.")}</p>
 <p>{t("Alarms, charts, CSV log and analysis are in chapter 11.", "Allarmi, grafici, log CSV e analisi sono nel capitolo 11.")}</p>"""]))
