@@ -1398,6 +1398,8 @@ class App:
         (so a 2.0 is recognised by itself on another PC)."""
         b, rd = self.board, self._live()
         h = rd.hw() if rd else None
+        if rd and b.set_ina(rd.ina()):
+            self._set_hw(b.hw)                               # channels and charts shown again with the new names
         if rd is None:
             self.hw_msg.configure(text=T("si manda alla NanoHam appena collegata") if b.hw_send else "", fg=MUTED)
         elif h is None:

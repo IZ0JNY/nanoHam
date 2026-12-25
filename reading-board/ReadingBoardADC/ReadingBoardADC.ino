@@ -16,11 +16,11 @@
  *   CH7 In 1        ingresso logico GPIO 6, 0/1 (HIGH = 1)
  *   CH8 In 2        ingresso logico GPIO 7, 0/1
  *   CH9 I A0        corrente ACS712-30A su A0, ampere (66 mV/A)
- *   CH10 I INA219   corrente INA219 0x40 (shunt 0,1 ohm), ampere
+ *   CH10 I INA      corrente, ampere: INA260 (0x40 o 0x41, fino a 15 A) oppure INA219 (0x40, shunt 0,1 ohm)
  *   CH11            DFR1184 0x48 ingresso AIN2, 0..10 V
  *   CH12 / CH13     secondo DFR1184 0x49 (switch A1=0 A0=1), AIN1 / AIN2, 0..10 V
  *                   (facoltativo: se manca, CH12/CH13 non vengono mandati)
- *   CH14 V INA219   tensione del bus dell'INA219, volt
+ *   CH14 V INA      tensione misurata dall'INA260 o dall'INA219, volt
  *   CH21 / CH22     stato delle uscite Out 1 (GPIO 4) / Out 2 (GPIO 5), 0/1
  *   Per CH2..CH4 si manda la tensione vera all'ingresso della NanoHam
  *   (pin x partitore), quindi sulla GIGA la scala di questi canali e' 1.
@@ -203,6 +203,14 @@ float a0Ratio = ACS_K;
 const uint8_t  ADDR_INA219  = 0x40;
 const float    INA_SHUNT    = 0.1f;   // ohm, R100 del modulo (3,2 A max)
 const uint16_t INA_MS       = 100;
+// INA260 (shunt interno, 15 A, 36 V): 0x40 come l'INA219, o 0x41 con il ponticello A0. Si riconosce dai due registri
+// di identita', che l'INA219 non ha. Se c'e', CH10 e CH14 vengono da lui, altrimenti dall'INA219.
+const uint8_t  INA260_ADDR[2] = { 0x40, 0x41 };
+const uint16_t INA260_MFG     = 0x5449;   // registro 0xFE
+const uint16_t INA260_DIE     = 0x2270;   // registro 0xFF, gli ultimi 4 bit sono la revisione
+const uint16_t INA260_CONFIG  = 0x6527;   // continuo, 1,1 ms, media di 16 letture (circa 35 ms)
+const float    INA260_LSB     = 0.00125f; // 1,25 mA e 1,25 mV per bit
+const uint16_t INA_FIND_MS    = 1000;
 // Oversampling: l'ADC della ESP32 e' a 12 bit; con 4^4 = 256 campioni mediati
 // per ogni invio si guadagnano 4 bit di risoluzione (16 bit equivalenti). Il
 // rumore dell'ADC fa da "dither". Migliora la risoluzione, non la linearita':
@@ -628,14 +636,14 @@ int8_t calSlot(uint8_t ch) {
   return ch == 9 && a0Volts ? 0 : -1;
 }
 
-void sendMeasure(uint8_t ch, float raw) {
+void sendMeasure(uint8_t ch, float raw, bool withSign = false) {
   float volts = raw;
   int8_t slot = calSlot(ch);
   if (slot >= 0) {
     lastRaw[slot] = raw;
     volts = raw * cal.gain[slot] + cal.offset[slot];
   }
-  if (volts < 0.0f) volts = 0.0f;
+  if (volts < 0.0f && !withSign) volts = 0.0f;
   if (ch <= 4) lastV[ch] = volts;
 #ifdef NANOHAM
   if (ch <= SRC_CH_MAX) { lastVal[ch] = volts; lastValAt[ch] = millis() | 1; }   // | 1: mai 0, puo' essere 1 ms avanti
@@ -722,22 +730,54 @@ uint32_t nanoLastSample = 0, nanoLastSend = 0;
 // fabbrica dell'ADC ESP32 (correzione della curva).
 float nanoV[NANO_NIN] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };   // ultima media per canale
 
-// INA219: legge un registro a 16 bit; false se non risponde.
-bool inaRead(uint8_t reg, int16_t &out) {
-  I2C_BUS.beginTransmission(ADDR_INA219);
+// INA219 e INA260: legge un registro a 16 bit; false se non risponde.
+bool inaRead(uint8_t addr, uint8_t reg, int16_t &out) {
+  I2C_BUS.beginTransmission(addr);
   I2C_BUS.write(reg);
   if (I2C_BUS.endTransmission() != 0) return false;
-  if (I2C_BUS.requestFrom(ADDR_INA219, (uint8_t)2) != 2) return false;
+  if (I2C_BUS.requestFrom(addr, (uint8_t)2) != 2) return false;
   out = (int16_t)(((uint16_t)I2C_BUS.read() << 8) | I2C_BUS.read());
   return true;
 }
 
-uint32_t inaLast = 0;
+uint32_t inaLast = 0, inaFindAt = 0;
+uint8_t  ina260 = 0;      // indirizzo dell'INA260 trovato, 0 = nessuno
+uint16_t inaKind = 0;     // chi manda CH10 e CH14: 260, 219 o 0 = nessuno
+
+void findIna260() {
+  int16_t mfg, die;
+  for (uint8_t a : INA260_ADDR) {
+    if (!inaRead(a, 0xFE, mfg) || !inaRead(a, 0xFF, die)) continue;
+    if ((uint16_t)mfg != INA260_MFG || ((uint16_t)die & 0xFFF0) != INA260_DIE) continue;
+    I2C_BUS.beginTransmission(a);
+    I2C_BUS.write((uint8_t)0x00);
+    I2C_BUS.write((uint8_t)(INA260_CONFIG >> 8));
+    I2C_BUS.write((uint8_t)(INA260_CONFIG & 0xFF));
+    if (I2C_BUS.endTransmission() == 0) { ina260 = a; return; }
+  }
+}
+
 void inaTask() {
   if (millis() - inaLast < INA_MS) return;
   inaLast = millis();
-  int16_t sh, bus;
-  if (!inaRead(0x01, sh) || !inaRead(0x02, bus)) return;    // assente: niente CH10/CH14
+  int16_t cfg, sh, bus;
+  if (!ina260 && (inaFindAt == 0 || millis() - inaFindAt >= INA_FIND_MS)) {
+    inaFindAt = millis() | 1;
+    findIna260();
+  }
+  if (ina260) {
+    if (!inaRead(ina260, 0x01, sh) || !inaRead(ina260, 0x02, bus)) { ina260 = 0; inaFindAt = 0; inaKind = 0; return; }
+    inaKind = 260;
+    sendMeasure(10, sh * INA260_LSB, true);                        // con segno: negativa se scorre al contrario
+    sendMeasure(14, (uint16_t)bus * INA260_LSB);
+    return;
+  }
+  inaKind = 0;
+  // Il bit 14 della configurazione e' sempre 0 sull'INA219 e 1 sull'INA260 (e sull'INA226): se e' 1 il chip e' un altro,
+  // per esempio un INA260 che ha appena ripreso a rispondere, e i conti dell'INA219 darebbero valori sbagliati.
+  if (!inaRead(ADDR_INA219, 0x00, cfg) || (cfg & 0x4000)) return;
+  if (!inaRead(ADDR_INA219, 0x01, sh) || !inaRead(ADDR_INA219, 0x02, bus)) return;    // assente: niente CH10/CH14
+  inaKind = 219;
   sendMeasure(10, sh * 0.00001f / INA_SHUNT);                  // shunt: 10 uV per bit
   sendMeasure(14, ((uint16_t)bus >> 3) * 0.004f);              // bus: 4 mV per bit
 }
@@ -894,7 +934,8 @@ String dacLine(uint8_t i) {
 
 String boardStatusLines() {
   String l = String("#HW,") + (int)hwRev + ',' + FW_VERSION + ',' + (dacPresent ? '1' : '0') + ','
-           + (inActiveHigh(0) ? 'H' : 'L') + ',' + (inActiveHigh(1) ? 'H' : 'L') + ',' + (a0Volts ? 'V' : 'A') + '\n';
+           + (inActiveHigh(0) ? 'H' : 'L') + ',' + (inActiveHigh(1) ? 'H' : 'L') + ',' + (a0Volts ? 'V' : 'A') + '\n'
+           + "#INA," + (int)inaKind + '\n';
   if (hwRev == 20) l += dacLine(0) + dacLine(1);
   return l;
 }

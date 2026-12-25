@@ -86,10 +86,10 @@ La NanoHam manda anche queste misure, con lo stesso formato; la GIGA le ignora (
 | CH7 | In 1 | 0 o 1 (GPIO 6) |
 | CH8 | In 2 | 0 o 1 (GPIO 7) |
 | CH9 | I A0 | ampere (ACS712-30A su A0, 66 mV/A; 56 fino al firmware 0.6) |
-| CH10 | I INA219 | ampere (INA219 0x40, shunt 0,1 Ω) |
+| CH10 | I INA260 / I INA219 | ampere: INA260 (0x40 o 0x41, fino a 15 A, con segno) oppure INA219 (0x40, shunt 0,1 Ω) |
 | CH11 | ADC A AIN2 | 0..10 V (DFR1184 0x48) |
 | CH12, CH13 | ADC B AIN1, AIN2 | 0..10 V (secondo DFR1184 0x49, se montato) |
-| CH14 | V INA219 | volt (bus dell'INA219) |
+| CH14 | V INA260 / V INA219 | volt misurati dallo stesso modulo (INA260 fino a 36 V) |
 | CH21, CH22 | Out 1, Out 2 | 0 o 1, stato delle uscite GPIO 4 e 5 |
 
 Come nel firmware nanoHam_09: temperatura = volt al pin × 100 (LM35, 10 mV/°C), ingressi senza pull-up,
@@ -188,6 +188,7 @@ Esempio: `DACA,MAN,2.500` diventa `DACA,MAN,2.500*6C`. Risposte:
 
 ```
 #HW,<11|20>,<firmware>,<DAC presente 0|1>,<IN1 H|L>,<IN2 H|L>,<A0 A|V>      ogni 5 s e dopo ogni comando
+#INA,<260|219|0>                               sensore che manda CH10 e CH14, 0 = nessuno; ogni 5 s
 #DAC<A|B>,...                                  come il comando, ogni 5 s e dopo ogni comando (solo 2.0)
 #CAL<id>,<gain>,<offset>,<data>                dopo CALGET e CALSET
 #RAW<id>,<valore>                              dopo CALRAW

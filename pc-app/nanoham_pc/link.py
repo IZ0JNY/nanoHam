@@ -105,7 +105,7 @@ V2_CHANNELS = {1: {"name": "ADC 1", "unit": "V"}, 2: {"name": "READ2"}, 3: {"nam
 
 def nanoham_channels(hw: str = "1.1") -> list[Channel]:
     """What the NanoHam sends over the fiber (reading-board/ReadingBoardADC.ino): 4 ADC channels, 2 temperatures,
-    2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the INA219 bus voltage."""
+    2 logic inputs, 2 currents, the precision ADC (DFR1184, one or two modules) and the current sensor on I2C (INA219, or INA260: see INA_CHANNELS)."""
     chans = [
         Channel(1, "V Helix", "kV", full_scale=10.0, tag="15 bit"),                   # DFR1184 0x48 AIN1: 0..10 V = 0..10 kV
         Channel(2, "V Master", "V", full_scale=24.0),                   # A1, real volts (divider applied)
@@ -124,6 +124,11 @@ def nanoham_channels(hw: str = "1.1") -> list[Channel]:
         Channel(14, "V INA219", "V", decimals=2, full_scale=26.0),                   # INA219 bus voltage
     ]
     return [replace(c, **V2_CHANNELS.get(c.n, {})) for c in chans] if hw == "2.0" else chans
+
+
+# Starting CH10 and CH14 for the current sensor that the board finds on I2C (INA219 is the default of nanoham_channels).
+INA_CHANNELS = {219: {10: {"name": "I INA219", "full_scale": 3.2}, 14: {"name": "V INA219", "full_scale": 26.0}},
+                260: {10: {"name": "I INA260", "full_scale": 15.0}, 14: {"name": "V INA260", "full_scale": 36.0}}}
 
 
 @dataclass
@@ -315,6 +320,19 @@ class Board:
             elif c is not None:
                 c.enabled = self.v2
 
+    def set_ina(self, kind: int) -> bool:
+        """Current sensor found by the board, 219 or 260: name and full scale of CH10 and CH14 follow it, only in the
+        channels never changed by the user. True = something changed."""
+        base = {c.n: c for c in nanoham_channels(self.hw)}
+        changed = False
+        for n, new in INA_CHANNELS.get(kind, {}).items():
+            c = self.channel(n)
+            for other, chans in INA_CHANNELS.items():
+                if c and other != kind and c == replace(base[n], **chans[n], enabled=c.enabled):
+                    c.name, c.full_scale = new["name"], new["full_scale"]
+                    changed = True
+        return changed
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -457,7 +475,7 @@ class _DemoSerial:
         self._buf: list[bytes] = []
         self._next = time.time()
         self.out = [0.0, 0.0, 0.0, 0.0]
-        self.hw, self.in_level, self.a0 = "11", ["", ""], "A"
+        self.hw, self.in_level, self.a0, self.ina = "11", ["", ""], "A", 219
         self.dac = {"A": DacSet(), "B": DacSet()}
         self._high = {"A": False, "B": False}
         self.cal = {i: (1.0, 0.0, "0") for i in (*CAL_IDS, "A", "B")}
@@ -500,7 +518,7 @@ class _DemoSerial:
 
     def _hw_lines(self) -> list[bytes]:
         v2 = self.hw == "20"
-        return [f"#HW,{self.hw},DEMO,{int(v2)},{self._level(0)},{self._level(1)},{self.a0}\n".encode()] + \
+        return [f"#HW,{self.hw},DEMO,{int(v2)},{self._level(0)},{self._level(1)},{self.a0}\n".encode(), f"#INA,{self.ina}\n".encode()] + \
                ([f"#DAC{k},{self.dac[k].body()}\n".encode() for k in "AB"] if v2 else [])
 
     def _dac_v(self, k: str, vals: dict) -> float:
@@ -825,6 +843,12 @@ class Reader:
         """Board type and firmware from «#HW»; None = nothing recent, or a firmware older than 0.7."""
         ln = self._info("HW", max_age_s)
         return hw_status(ln) if ln else None
+
+    def ina(self, max_age_s: float = 12.0) -> int:
+        """Current sensor that the board reads for CH10 / CH14: 219, 260, or 0 = none (or not known)."""
+        ln = self._info("INA", max_age_s) or ""
+        v = ln.partition(",")[2]
+        return int(v) if v in ("219", "260") else 0
 
     def dac(self, which: str, max_age_s: float = 12.0) -> DacSet | None:
         """How the board is driving DAC «A» or «B» now."""

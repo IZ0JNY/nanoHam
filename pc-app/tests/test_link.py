@@ -529,3 +529,23 @@ def test_starting_names_follow_the_board_only_if_untouched():
     c = link.Board.from_dict(d)
     c.set_hw("2.0")
     assert c.channel(3).name == "V Slave" and link.Board.from_dict({"hw": "2.0"}).channel(1).name == "ADC 1"
+
+
+def test_current_sensor_names_follow_the_chip():
+    b = link.Board()
+    assert not b.set_ina(0) and not b.set_ina(219)
+    assert b.set_ina(260) and not b.set_ina(260)
+    assert [(b.channel(n).name, b.channel(n).full_scale) for n in (10, 14)] == [("I INA260", 15.0), ("V INA260", 36.0)]
+    b.set_hw("2.0")
+    assert b.channel(10).name == "I INA260"
+    b.channel(10).alarm_max = 12.0                             # changed by the user: it stays
+    assert b.set_ina(219) and b.channel(10).name == "I INA260" and b.channel(14).name == "V INA219"
+    r = _demo()
+    try:
+        assert _wait(lambda: r.ina() == 219)
+        r.feed("#INA,260")
+        assert r.ina() == 260
+        r.feed("#INA,0")
+        assert r.ina() == 0
+    finally:
+        r.stop()

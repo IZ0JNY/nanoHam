@@ -148,11 +148,11 @@ Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e sca
 | CH7 | PTT (In 1) | ingresso logico GPIO 6 | 0/1 |
 | CH8 | In 2 | ingresso logico GPIO 7 | 0/1 |
 | CH9 | I A0 (ACS712) | ACS712-30A su A0 | ampere |
-| CH10 | I INA219 | INA219 0x40, shunt 0,1 Ω | ampere |
+| CH10 | I INA219 o I INA260 | INA219 0x40 (shunt 0,1 Ω) o INA260 0x40 / 0x41 | ampere |
 | CH11 | ADC A · AIN2 | DFR1184 0x48, AIN2 | 0..10 V |
 | CH12 | ADC B · AIN1 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
 | CH13 | ADC B · AIN2 | secondo DFR1184 0x49 (facoltativo) | 0..10 V |
-| CH14 | V INA219 | tensione del bus dell'INA219 | volt |
+| CH14 | V INA219 o V INA260 | tensione misurata dallo stesso modulo | volt |
 | CH21 | (uscita 1) | stato di Out 1, GPIO 4 | 0/1 |
 | CH22 | (uscita 2) | stato di Out 2, GPIO 5 | 0/1 |
 | CH23, CH24 | (relè RL1, RL2) | solo 2.0, D8 e D9 | 0/1 |
@@ -160,6 +160,9 @@ Li manda `reading-board/ReadingBoardADC/ReadingBoardADC.ino`. Nomi, unità e sca
 
 Con la 2.0 CH1 parte come «ADC 1» in volt e CH2-CH4 come «READ2», «READ3», «READ4», CH7 come «In 1» con ON e OFF. Cambiando scheda, i nomi seguono solo
 nei canali mai modificati.
+
+La NanoHam riconosce da sola se sul bus c'è un INA219 o un INA260 e la Console adatta nome e fondo scala di CH10 e CH14
+(15 A e 36 V con l'INA260), sempre solo se non li hai modificati.
 
 Sulla 2.0 gli LM35 si leggono su D2/D3 e funzionano anche con il Wi-Fi acceso. Scheda, Controlli e Calibrazione
 richiedono il firmware 0.7.0; con quello vecchio la 1.1 continua a funzionare come prima.
