@@ -137,7 +137,7 @@ def pins_of(lib_id, unit):
 
 
 # ---------------------------------------------------------------- disegno
-items, wires, pinpts, comps = [], [], [], []
+items, wires, pinpts, labels, comps = [], [], [], [], []
 
 
 def f(v):
@@ -171,7 +171,7 @@ def sym(lib_id, ref, val, x, y, a=0, unit=1, fp="", lcsc="", mpn="", rt=None, vt
         return (f'(property "{k}" "{v}" (at {f((x + off[0]) * G)} {f((y + off[1]) * G)} {ta}) '
                 f'{eff(just=just, hide=hide)})')
 
-    s = [f'(symbol (lib_id "{lib_id}") (at {f(x * G)} {f(y * G)} {a}) (unit {unit}) (in_bom {"no" if power else "yes"}) '
+    s = [f'(symbol (lib_id "{lib_id}") (at {f(x * G)} {f(y * G)} {a}) (unit {unit}) (in_bom {"no" if power or lib_id.startswith("Mechanical:") else "yes"}) '
          f'(on_board yes) (dnp {"yes" if dnp else "no"}) (uuid {u})',
          prop("Reference", ref, rt, power),
          prop("Value", val, vt, not show),
@@ -214,6 +214,7 @@ def label(net, x, y, a=0):
     items.append(f'(label "{net}" (at {f(x * G)} {f(y * G)} {a}) (fields_autoplaced) '
                  f'{eff(just="left bottom" if a in (0, 90) else "right bottom")} (uuid {uid()}))')
     pinpts.append(None)
+    labels.append((x, y))
 
 
 def nc(p):
@@ -229,6 +230,16 @@ def finish_wires():
     def inside(p, s):
         (ax, ay), (bx, by) = s
         return min(ax, bx) <= p[0] <= max(ax, bx) and min(ay, by) <= p[1] <= max(ay, by) and p not in s
+    # un filo che prosegue a vuoto oltre la sua etichetta finisce sull'etichetta
+    fixed = [p for p in pinpts if p]
+    for i, s in enumerate(wires):
+        for p in s:
+            if p in fixed or any(p in t or inside(p, t) for j, t in enumerate(wires) if j != i):
+                continue
+            on = [q for q in labels if inside(q, s)]
+            if on:
+                q = min(on, key=lambda q: abs(q[0] - p[0]) + abs(q[1] - p[1]))
+                wires[i] = s = tuple(q if e == p else e for e in s)
     # un pin o un capo di filo a meta' di un altro filo si collega solo se il filo e' spezzato li'
     pts = {p for p in pinpts if p} | {p for s in wires for p in s}
     split = []
@@ -258,7 +269,9 @@ HV = dict(rt=(0, -3, ""), vt=(0, 3, ""))          # testo per resistenze orizzon
 
 
 # codici della BOM v1.1 (EasyEDA, 2026-11-18)
-LC = {"10k": "C17902", "88.7k": "C488995", "40.2k": "C5159734", "5.1k": "C2907509", "100n": "C24497"}
+LC = {"10k": "C17902", "5.1k": "C2907509", "100n": "C24497",
+      # 2.0: partitori ad alta impedenza e filtri (stesso formato 1206)
+      "887k": "C488997", "402k": "C77784", "100k": "C17900", "51k": "C114947", "1u": "C1848"}
 HDR = {2: "C492401", 3: "C2937625", 4: "C2691448", 5: "C492404"}
 
 
@@ -273,8 +286,9 @@ def res(ref, val, x, y, h=False, fp=R12, **k):
 def cap(ref, val, x, y, fp=C12_, pol=False, **k):
     if fp == C12_ and val in LC:
         k.setdefault("lcsc", LC[val])
-    return sym("Device:C_Polarized" if pol else "Device:C", ref, val, x, y, fp=fp,
-               rt=(3, -1, "left"), vt=(3, 2, "left"), **k)
+    k.setdefault("rt", (3, -1, "left"))
+    k.setdefault("vt", (3, 2, "left"))
+    return sym("Device:C_Polarized" if pol else "Device:C", ref, val, x, y, fp=fp, **k)
 
 
 def conn(n, ref, val, x, y, a=0, fp=None, **k):
@@ -293,48 +307,54 @@ TB2 = "NanoHam:TB_XY302V-3.5-2P"
 TB3 = "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal"
 
 
-# ---- ingressi analogici (invariati dalla v1.1)
-def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, net):
+# ---- ingressi analogici: stessi rapporti della v1.1, partitori 10 volte piu' alti per non caricare la sorgente.
+# Primo polo sul partitore (prima dell'operazionale), secondo polo 10k/1u sul pin dell'ADC: 1u fa da serbatoio per
+# il campionamento. MCP6002 (ingresso ~1 pA) al posto di LM358, a 3,3 V: l'uscita non supera il limite del Nano.
+OPA = dict(fp="Package_DIP:DIP-8_W7.62mm_LongPads", lcsc="C640394", mpn="MCP6002-I/P")
+def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, cf, net):
     p = ("3", "2", "1") if unit == 1 else ("5", "6", "7")
     J = conn(2, j, name, x, y, fp=TB2)
     a = res(r1, v1, x + 12, y + 3)
-    b = res(r2, "10k", x + 12, y + 11)
-    o = sym("Amplifier_Operational:LM358", u, "LM358", x + 26, y + 9, unit=unit,
-            fp="Package_DIP:DIP-8_W7.62mm_LongPads", lcsc="C5213", mpn="LM358P", rt=(0, -7, ""), vt=(0, -5, ""))
+    b = res(r2, "100k", x + 12, y + 11)
+    q = cap(cf, "100n 50V", x + 5, y + 11, fp=C06, lcsc="C14663", rt=(-3, -1, "right"), vt=(-3, 2, "right"))
+    o = sym("Amplifier_Operational:MCP6002-xP", u, "MCP6002-I/P", x + 26, y + 9, unit=unit, **OPA,
+            rt=(0, -7, ""), vt=(0, -5, ""))
     s = res(r3, "10k", x + 38, y + 9, h=True)
-    k = cap(c, "100n", x + 45, y + 12)
+    k = cap(c, "1u", x + 45, y + 12)
     w(J["1"], a["1"])
     w(J["2"], (J["2"][0], y + 5)); pwr("GND", J["2"][0], y + 5)
     w(a["2"], (x + 12, y + 7), b["1"])
     w((x + 12, y + 7), o[p[0]])
-    pwr("GND", *b["2"])
+    w((x + 12, y + 7), (x + 5, y + 7), q["1"])
+    pwr("GND", *b["2"]); pwr("GND", *q["2"])
     w(o[p[2]], (x + 32, y + 15), (x + 18, y + 15), (x + 18, y + 11), o[p[1]])
     w(o[p[2]], s["1"])
     w(s["2"], k["1"], (x + 53, y + 9)); label(net, x + 49, y + 9)
     pwr("GND", *k["2"])
-    text(note, x - 6, y + 13)
+    text(note, x - 6, y + 20)
 
 
-text("INGRESSI ANALOGICI (come v1.1)", 12, 12, 2, True)
-channel(20, 22, "J1", "A0 Vin", "5V input, 3.3V output\n(ACS-712)", "R15", "5.1k", "R16", "U4", 1, "R19", "C5", "A0")
-channel(20, 50, "J2", "A1 Vin", "30V input, 1:10", "R20", "88.7k", "R21", "U4", 2, "R22", "C6", "A1")
-channel(20, 78, "J3", "A2 Vin", "15V input, 1:5", "R7", "40.2k", "R8", "U1", 1, "R9", "C3", "A2")
-channel(20, 106, "J4", "A3 Vin", "15V input, 1:5", "R10", "40.2k", "R11", "U1", 2, "R12", "C4", "A3")
+text("INGRESSI ANALOGICI (rapporti come v1.1, alta impedenza)", 12, 12, 2, True)
+channel(20, 22, "J1", "A0 Vin", "5V input, 3.3V output\n(ACS-712)", "R15", "51k", "R16", "U4", 1, "R19", "C5", "C17", "A0")
+channel(20, 50, "J2", "A1 Vin", "30V input, 1:10", "R20", "887k", "R21", "U4", 2, "R22", "C6", "C18", "A1")
+channel(20, 78, "J3", "A2 Vin", "15V input, 1:5", "R7", "402k", "R8", "U1", 1, "R9", "C3", "C19", "A2")
+channel(20, 106, "J4", "A3 Vin", "15V input, 1:5", "R10", "402k", "R11", "U1", 2, "R12", "C4", "C20", "A3")
 
-for i, u in enumerate(("U1", "U4")):
-    q = sym("Amplifier_Operational:LM358", u, "LM358", 24 + 20 * i, 142, unit=3,
-            fp="Package_DIP:DIP-8_W7.62mm_LongPads", lcsc="C5213", mpn="LM358P", rt=(1, -1, "left"), vt=(1, 1, "left"))
-    pwr("+5V", *q["8"]); pwr("GND", *q["4"])
+for i, u in enumerate(("U4", "U1")):                 # C21 accanto a U4, C22 accanto a U1
+    q = sym("Amplifier_Operational:MCP6002-xP", u, "MCP6002-I/P", 22 + 30 * i, 142, unit=3, **OPA,
+            rt=(1, -1, "left"), vt=(1, 1, "left"))
+    k = cap(f"C{21 + i}", "100n 50V", 39 + 30 * i, 142, fp=C06, lcsc="C14663")
+    pwr("+3.3V", *q["8"]); pwr("GND", *q["4"]); pwr("+3.3V", *k["1"]); pwr("GND", *k["2"])
 
 # ---- sensori di temperatura
 SK3 = "Connector_PinSocket_2.54mm:PinSocket_1x03_P2.54mm_Vertical"
-text("SENSORI DI TEMPERATURA (come v1.1)", 12, 160, 2, True)
+text("SENSORI DI TEMPERATURA", 12, 160, 2, True)
 for i, (u, r, c, net) in enumerate((("U2", "R18", "C8", "A6"), ("U3", "R17", "C7", "A7"))):
     y = 174 + 24 * i
     q = sym("Sensor_Temperature:LM35-NEB", u, "LM35-NEB", 24, y, fp=SK3, lcsc="C146243", rt=(2, -5, "left"), vt=(2, 6, "left"))
     pwr("+5V", *q["1"]); pwr("GND", *q["2"])
     s = res(r, "10k", 40, y, h=True)
-    k = cap(c, "100n", 48, y + 3)
+    k = cap(c, "1u", 48, y + 3)
     w(q["3"], s["1"]); w(s["2"], k["1"], (56, y)); label(net, 52, y)
     pwr("GND", *k["2"])
 
@@ -392,7 +412,7 @@ F = sym("Device:Fuse", "F1", "2A", 121, Y, 90, fp="Fuse:Fuse_1206_3216Metric", l
 U = sym("NanoHam:TEN15-2411WI", "U7", "TEN 15-2411WI", 160, Y + 4, fp="NanoHam:TRACO_TEN15-24xxWI_THT",
         mpn="TEN 15-2411WI", rt=(0, -10, ""), vt=(0, -8, ""))
 w(J["1"], F["1"]); label("VIN_RAW", 109, Y)
-C9 = cap("C9", "100u 50V", 130, Y + 3, fp="Capacitor_SMD:CP_Elec_8x10.5", pol=True)
+C9 = cap("C9", "100u 50V", 130, Y + 3, lcsc="C82008", mpn="RVT1H101M0810", fp="Capacitor_SMD:CP_Elec_8x10.5", pol=True)
 C10 = cap("C10", "100n 50V", 139, Y + 3, fp=C06, lcsc="C14663")
 w(F["2"], C9["1"], C10["1"], U["1"]); label("VIN_F", 144, Y)
 flag(125, Y)
@@ -403,8 +423,8 @@ w((150, Y + 8), (147, Y + 8)); flag(147, Y + 8)
 nc(U["6"])
 w(U["5"], (170, Y + 10)); pwr("GND", 170, Y + 10)
 C11 = cap("C11", "100n", 178, Y + 3)
-C13 = cap("C13", "47u 16V", 189, Y + 3, fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
-R4 = res("R4", "1k", 202, Y + 3)
+C13 = cap("C13", "47u 16V", 189, Y + 3, lcsc="C72581", mpn="RVT1C470M0605", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
+R4 = res("R4", "1k", 202, Y + 3, lcsc="C4410")
 D0 = sym("Device:LED", "D0", "LED ON", 202, Y + 10, 90, fp="LED_SMD:LED_0805_2012Metric", lcsc="C84256", rt=(-4, -1, ""), vt=(-5, 1, ""))
 U8 = sym("Regulator_Linear:LD1117S33TR_SOT223", "U8", "AMS1117-3.3", 232, Y, fp="Package_TO_SOT_SMD:SOT-223-3_TabPin2", lcsc="C6186",
          rt=(0, -5, ""), vt=(0, -3, ""))

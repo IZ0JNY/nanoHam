@@ -10,7 +10,7 @@ if [ "$1" = "--sbroglia" ]; then
   /usr/bin/python3 gen/pcb.py "$T/n.net" "$T/r.kicad_pcb" --per-router
   # l'export DSN mette le alimentazioni nella classe predefinita: le sposta nelle loro classi
   sed -i 's/(class kicad_default "" +3.3V +5V /(class kicad_default "" /; s/(class Alim5V/(class Alim5V +5V/; s/(class Alim3V3/(class Alim3V3 +3.3V/' "$T/r.dsn"
-  xvfb-run -a java -jar "$FREEROUTING" -de "$T/r.dsn" -do "$T/r.ses" -mp 30 -dct 0
+  (cd "$T" && xvfb-run -a java -jar "$FREEROUTING" -de "$T/r.dsn" -do "$T/r.ses" -mp 30 -dct 0)
   /usr/bin/python3 gen/importa_ses.py "$T/r.kicad_pcb" "$T/r.ses" gen/piste.json
 fi
 cp NanoHam-2.0.kicad_pro "$T/pro"

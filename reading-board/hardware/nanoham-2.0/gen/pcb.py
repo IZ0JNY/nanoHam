@@ -24,6 +24,9 @@ POS = {
     "R15": (12.19, 14.69, 270), "R16": (15.62, 14.69, 90), "R20": (12.19, 25.23, 270), "R21": (15.62, 25.23, 90),
     "R7": (12.19, 34.89, 270), "R8": (15.62, 34.89, 90), "R10": (12.19, 44.03, 270), "R11": (15.62, 44.03, 90),
     "U4": (27.682, 15.862, 270), "U1": (27.682, 32.626, 270),
+    # 2.0: primo polo dei filtri accanto ai partitori, disaccoppiamento di U4 e U1
+    "C17": (17.55, 14.69, 90), "C18": (17.55, 25.23, 90), "C19": (17.55, 34.89, 90), "C20": (17.55, 44.03, 90),
+    "C21": (27.0, 25.75, 180), "C22": (30.2, 40.25, 270),
     "R19": (33.78, 9.61, 90), "C5": (38.99, 9.36, 270), "R22": (33.78, 15.71, 90), "C6": (38.99, 15.58, 90),
     "R9": (34.04, 33.23, 90), "C3": (38.99, 33.24, 270), "R12": (34.04, 38.95, 90), "C4": (38.99, 38.95, 90),
     "R18": (22.48, 45.43, 90), "C8": (27.81, 45.68, 270), "C7": (34.04, 45.68, 270), "R17": (38.99, 45.68, 90),
@@ -187,12 +190,13 @@ if ROUTER:
         t = pcbnew.PCB_TRACK(board)
         t.SetStart(P(*a)); t.SetEnd(P(*b)); t.SetWidth(FromMM(3)); t.SetLayer(F_Cu); t.SetNet(netobj["+5V"]); t.SetLocked(True)
         board.Add(t)
-    # massa dove il piano sul lato F resta tagliato: sotto U10 e U11, accanto a C14/C15
-    for x, y in ((70.0, 54.2), (79.6, 56.0), (70.7, 49.8)):
+    # massa dove il piano sul lato F resta tagliato: sotto U10 e U11, accanto a C14/C15, fra C3 e C4
+    for x, y in ((70.0, 54.2), (79.6, 56.0), (70.7, 49.8), (38.99, 36.1)):
         v = pcbnew.PCB_VIA(board)
         v.SetPosition(P(x, y)); v.SetWidth(FromMM(0.7)); v.SetDrill(FromMM(0.35)); v.SetNet(netobj["GND"]); v.SetLocked(True)
         board.Add(v)
-    for a, b in (((67.8, 54.2), (70.0, 54.2)), ((70.0, 54.2), (70.0, 52.7)), ((70.0, 52.7), (72.2, 52.7))):
+    for a, b in (((67.8, 54.2), (70.0, 54.2)), ((70.0, 54.2), (70.0, 52.7)), ((70.0, 52.7), (72.2, 52.7)),
+                 ((38.99, 34.7), (38.99, 37.47))):
         t = pcbnew.PCB_TRACK(board)
         t.SetStart(P(*a)); t.SetEnd(P(*b)); t.SetWidth(FromMM(0.25)); t.SetLayer(F_Cu); t.SetNet(netobj["GND"]); t.SetLocked(True)
         board.Add(t)
