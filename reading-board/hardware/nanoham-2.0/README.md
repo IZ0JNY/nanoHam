@@ -121,14 +121,24 @@ stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza acc
 ## Da controllare prima dell'ordine e sul prototipo
 
 - [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, RL1, RL2, Q1, Q2 e diodi.
-- [x] Disponibilità JLCPCB letta il 25 dicembre 2026: tutti i 43 codici sono disponibili. Due erano esauriti e sono stati sostituiti con pezzi equivalenti
+- [ ] C9 nell'anteprima: il segno + va verso il bordo alto della scheda. Il suo codice è nuovo e il disegno JLCPCB non è stato confrontato, perché la libreria EasyEDA non rispondeva.
+- [x] Disponibilità JLCPCB letta il 25 dicembre 2026: tutti i 44 codici sono disponibili. Due erano esauriti e sono stati sostituiti con pezzi equivalenti
   sulla stessa impronta: ESD3Z5V0 C727159 con CESD5V0D3 C22643, EL817S1(C)(TU) C183800 con EL817S1(C)(TU)-F C2912100. Va ricontrollata il giorno dell'ordine.
 - [ ] Prezzo del 4 strati a queste misure.
 - [x] Verso dei morsetti KF128: dal modello 3D del pezzo i fili entrano dal lato rivolto al bordo in tutti e dieci i morsetti. Un'occhiata all'anteprima resta utile.
 - [ ] Portafusibile C3131 confrontato con il pezzo vero.
 - [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.
 
-`produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte per 2 schede (zoccoli del Nano, Nano, fusibile, ponticelli).
+## Montaggio
+
+JLCPCB monta e salda tutto, anche i pezzi passanti: morsetti, pin, portafusibile, prese LM35 e i due zoccoli del Nano (A1A e A1B nella distinta, C25503121).
+A mano si inseriscono solo Nano, fusibile e i due ponticelli, senza saldare.
+
+- Servizio: Economic PCBA, lato superiore. Tutti i 44 codici lo ammettono; per questo C9 è passato da C72522 (solo Standard) a C2895270, stessi valori e stesso contenitore.
+  Per il 4 strati JLCPCB lo offre da 2 a 50 schede, spesse 1,6 mm e di colore verde.
+- A1A e A1B non sono stampati sulla scheda, che porta la sigla A1: se il sito segnala sigle non trovate, sono queste due.
+
+`produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte per 2 schede (Nano, fusibile, ponticelli).
 
 ## Rigenerare
 

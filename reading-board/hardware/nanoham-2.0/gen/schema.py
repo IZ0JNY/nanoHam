@@ -461,7 +461,7 @@ F = sym("Device:Fuse", "F1", "1.6A T 5x20", 115, Y, 90, fp="NanoHam:Portafusibil
 w(I["2"], F["1"])
 # D11: sovratensioni e polarita' invertita (conduce e fa intervenire il fusibile)
 D11 = sym("Device:D_Zener", "D11", "SMBJ18A", 121, Y + 3, 270, fp="Diode_SMD:D_SMB", lcsc="C353379", mpn="SMBJ18A")
-C9 = cap("C9", "47u 35V", 131, Y + 3, lcsc="C72522", mpn="RVT1V470M0605", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
+C9 = cap("C9", "47u 35V", 131, Y + 3, lcsc="C2895270", mpn="RVE47UF35V67RV0167", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
 C10 = cap("C10", "10u 50V", 142, Y + 3, fp=C1206, lcsc="C13585", mpn="CL31A106KBHNNNE")
 C28 = cap("C28", "100n", 153, Y + 3)
 R44 = res("R44", "100k", 162, Y + 3, rt=(0, -6, ""), vt=(0, -4.4, ""))
