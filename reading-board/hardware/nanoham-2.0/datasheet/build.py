@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.10", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.11", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -358,7 +358,7 @@ def pages():
  ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("I²C expansion, same bus", "Espansione I²C, stesso bus")],
  ["POWER 5V", "J8", head, "5V, GND", t("5 V output", "Uscita 5 V")],
  ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V output", "Uscita 3,3 V")],
- ["UART", "J15", head, "TX, RX", t("Serial port. TX is the board output", "Porta seriale. TX è l'uscita della scheda")],
+ ["UART", "J15", head, "TX, RX", t("For the optical fiber module TEL0153 (Optional). TX is the board output", "Per il modulo in fibra ottica TEL0153 (Optional). TX è l'uscita della scheda")],
  ["DIGI OUT 3.3V", "J5", head, "OUT1, GND / OUT2, GND", t("Logic outputs, 2 × 2 pins", "Uscite logiche, 2 × 2 pin")],
  ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2&nbsp;×&nbsp;4&nbsp;pin")],
 ], (15, 7, 11, 27, 40), "dense")}
