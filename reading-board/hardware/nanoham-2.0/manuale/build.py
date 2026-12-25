@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.4", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.5", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
@@ -258,6 +258,7 @@ def chapters():
  t("Disconnect the USB and switch the supply on. If the board sends nothing, press the reset button of the Nano <b>once</b>: after an upload it may stay in loading mode.", "Stacca la USB e accendi l'alimentatore. Se la scheda non trasmette, premi <b>una volta</b> il tasto reset del Nano: dopo un caricamento può restare in modalità caricamento."),
  t("Connect the PC (chapter 6), choose <b>NanoHam 2.0</b> in nanoHam Console (chapter 7), and only then wire the inputs and the loads (chapter 5).", "Collega il PC (capitolo 6), scegli <b>NanoHam 2.0</b> nella nanoHam Console (capitolo 7) e solo dopo collega ingressi e carichi (capitolo 5)."),
 ])}
+{warn(t("<b>Do not leave VIN connected the wrong way round.</b> The board protects itself only from a short mistake: diode D11 conducts and the fuse must blow, but with a supply that limits the current it can take a minute or more, and meanwhile D11 heats up. Switch off at once.", "<b>Non lasciare VIN collegata al contrario.</b> La scheda si protegge solo da un errore breve: il diodo D11 conduce e deve saltare il fusibile, ma con un alimentatore che limita la corrente può volerci un minuto o più, e intanto D11 scalda. Spegni subito."))}
 {warn(t("<b>A new NanoHam thinks it is a 1.1.</b> Until you choose 2.0 in the Console, relays and DAC do not work and the READ inputs show wrong values.", "<b>Una NanoHam nuova si crede una 1.1.</b> Finché non scegli 2.0 nella Console, relè e DAC non funzionano e gli ingressi READ danno valori sbagliati."))}"""]))
     C.append((t("First power-up", "Prima accensione"), []))
 
@@ -286,6 +287,7 @@ def chapters():
 {table([t("Module", "Modulo"), t("Wiring", "Collegamento"), t("Channel", "Canale")], [
  ["INA219", t("VCC to 3V3, GND to GND, SCL to SCL, SDA to SDA on I2C 1 or I2C 2. Address 0x40, up to 3.2 A with a 0.1 Ω shunt", "VCC a 3V3, GND a GND, SCL a SCL, SDA a SDA su I2C 1 o I2C 2. Indirizzo 0x40, fino a 3,2 A con shunt da 0,1 Ω"), t("CH10 current, CH14 voltage", "CH10 corrente, CH14 tensione")],
  ["ACS712-30A", t("VCC to POWER 5V, GND to GND, OUT to READ1 +. Range ±30 A", "VCC a POWER 5V, GND a GND, OUT a READ1 +. Campo ±30 A"), t("CH9 current", "CH9 corrente")]], (17, 58, 25))}
+{warn(t("SDA and SCL work at 3.3 V. Do not connect directly an I²C module that pulls these lines up to 5 V.", "SDA e SCL lavorano a 3,3 V. Non collegare direttamente un modulo I²C con le resistenze di pull-up verso i 5 V."))}
 <h3>{t("Digital inputs IN1 and IN2", "Ingressi digitali IN1 e IN2")}</h3>
 <figure>{d_inputs()}</figure>
 {table([t("Jumper", "Ponticello"), t("Between IN and GND", "Fra IN e GND"), t("LED", "LED"), t("In Controls choose", "In Controlli scegli")], [
@@ -307,6 +309,7 @@ def chapters():
 {note(t("If the Nano is also connected to a USB port, the remote command does not switch it off.", "Se il Nano è collegato anche a una porta USB, il comando remoto non lo spegne."))}
 <h3>{t("Power for modules", "Alimentazione per i moduli")}</h3>
 <p>{t("POWER 5V and POWER 3V3 are outputs. The 5 V line carries up to 1.5 A continuous, board and modules together. The 3.3 V line comes from the 5 V one and is for small modules.", "POWER 5V e POWER 3V3 sono uscite. La linea a 5 V porta fino a 1,5 A in continuo, scheda e moduli insieme. Quella a 3,3 V viene dai 5 V ed è per piccoli moduli.")}</p>
+{note(t("<b>With only the USB connected</b> the Nano supplies the whole board, at about 4.6 V instead of 5 V, and about 4 V can appear on the VIN terminals. Do not short them.", "<b>Con la sola USB collegata</b> il Nano alimenta tutta la scheda, a circa 4,6 V invece di 5 V, e sui morsetti VIN possono comparire circa 4 V. Non metterli in corto."))}
 <h3>{t("LEDs", "LED")}</h3>
 {table(["LED", t("On when", "Acceso quando")], [
  ["5V ON", t("the 5 V line is present", "ci sono i 5 V")],
@@ -522,7 +525,7 @@ CSS = """
 .top{position:absolute;left:0;right:0;top:0;height:17mm;background:#262c38;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16mm}
 .logo{height:9.5mm;width:auto}.top span{font-size:8.5pt;color:#d5dbe3}
 .foot{position:absolute;left:16mm;right:16mm;bottom:7mm;border-top:.3mm solid #c5ced8;padding-top:1.8mm;display:flex;justify-content:space-between;font-size:7.4pt;color:#51606f}
-h1{font-size:29pt;line-height:1.1;margin:0;letter-spacing:-.4pt}.lead{font-size:12pt;color:#44525f;margin:1.5mm 0 0}
+h1{font-size:29pt;line-height:1.1;margin:0;letter-spacing:-.4pt}.lead{font-size:12pt;color:#44525f;margin:1.5mm 0 0;max-width:135mm}
 .hero{display:flex;justify-content:space-between;align-items:flex-start;margin:3mm 0 6mm}
 .pill{background:#d9822b;color:#fff;font-weight:700;font-size:9pt;padding:1.6mm 3.5mm;border-radius:1mm}
 h2{font-size:15pt;margin:7mm 0 2.5mm;color:#1f6b3a;line-height:1.2}h3{font-size:10.6pt;margin:4mm 0 1.4mm}
@@ -556,7 +559,7 @@ def html():
         if not pages:
             first = next(j for j, b in enumerate(body, 2) if f'id="c{i}"' in b)
         toc.append(f'<li><a href="#c{i}">{i}. {title}</a><i>{first}</i></li>')
-    cover = f"""<div class="hero"><div><h1>NanoHam 2.0</h1><p class="lead">{t("User manual", "Manuale d'uso")}</p></div><div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
+    cover = f"""<div class="hero"><div><h1>NanoHam 2.0</h1><p class="lead"><b>{t("User manual", "Manuale d'uso")}</b></p><p class="lead">{t("Remote monitoring board with display, control and configuration software", "Scheda di monitoraggio remoto, con software di visualizzazione, controllo e configurazione")}</p></div><div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
 {note(t("<b>Preliminary document.</b> The board has not been built yet, and firmware 0.7.0 has not been tried on a real 2.0 board. The electrical values are simulated or calculated, not measured. The numbers in the program windows are examples. Text and values may change after the prototype.",
  "<b>Documento preliminare.</b> La scheda non è ancora stata costruita e il firmware 0.7.0 non è stato provato su una 2.0 vera. I valori elettrici sono simulati o calcolati, non misurati. I numeri nelle finestre del programma sono esempi. Testi e valori possono cambiare dopo il prototipo."))}
 <h2 class="ct">{t("Contents", "Indice")}</h2><ul class="toc">{"".join(toc)}</ul>
