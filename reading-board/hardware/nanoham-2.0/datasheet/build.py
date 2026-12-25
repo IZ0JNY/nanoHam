@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.16", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.17", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -252,8 +252,8 @@ def pages():
     P = []
     P.append(f"""
 <div class="hero"><div><h1>NanoHam 2.0</h1>
-<p class="lead">{t("Monitoring and control board with PC software, for power supplies and station equipment",
-                   "Scheda di monitoraggio e controllo con software per PC, per alimentatori e apparati di stazione")}</p></div>
+<p class="lead">{t("Remote monitoring board, with display, control and configuration software",
+                   "Scheda di monitoraggio remoto, con software di visualizzazione, controllo e configurazione")}</p></div>
 <div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
 <div class="note">{t("<b>Preliminary document.</b> The board has not been built yet. All electrical values come from the design and from component datasheets: they are simulated or calculated, not measured, and may change after the prototype.",
  "<b>Documento preliminare.</b> La scheda non è ancora stata costruita. Tutti i valori elettrici vengono dal progetto e dai datasheet dei componenti: sono simulati o calcolati, non misurati, e possono cambiare dopo il prototipo.")}</div>
@@ -404,13 +404,6 @@ def pages():
 <figure>{app_in()}<figcaption>{t("Digital inputs in the two modes", "Ingressi digitali nei due modi")}</figcaption></figure>
 <figure>{app_relay()}<figcaption>{t("Load switched by a relay", "Carico comandato da un relè")}</figcaption></figure>
 <figure>{app_lm35()}<figcaption>{t("LM35 probe in TO-92. LM35C: 2-110 °C, LM35D: 2-100 °C", "Sonda LM35 in TO-92. LM35C: 2-110 °C, LM35D: 2-100 °C")}</figcaption></figure></div>
-<h2>{t("Installation notes", "Note di installazione")}</h2>{ul([
- t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
- t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
- t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
- t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
- t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
-])}
 <h2>{t("Resolution, linearity and calibration", "Risoluzione, linearità e calibrazione")}</h2>
 {table([t("Channel", "Canale"), t("Range", "Campo"), "Bit", t("Resolution", "Risoluzione"), t("Linearity", "Linearità"), t("Max error, uncalibrated", "Errore max, non calibrato")], [
  ["READ1", "0-5 V", "12", v("1.3 mV"), "±11 mV", "±140 mV"],
@@ -486,6 +479,16 @@ def pages():
 <p class="small">{t("Manufacturer", "Produttore")}: {link("www.dfrobot.com/product-2588.html")}</p>
 <p class="warn">{t("The module emits invisible infrared laser light (1310 nm). Never look into the SC connector or into the end of a connected fiber.",
  "Il modulo emette luce laser infrarossa invisibile (1310 nm). Non guardare mai dentro il connettore SC o nell'estremità di una fibra collegata.")}</p>
+<h2>{t("Installation notes and limits", "Note di installazione e limiti")}</h2>{ul([
+ t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
+ t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
+ t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
+ t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
+ t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
+ t("Reversed VIN blows the fuse, but it can take a minute or more. Do not leave the supply reversed.", "Se VIN è invertita interviene il fusibile, ma può metterci un minuto o più. Non lasciare l'alimentazione al contrario."),
+ t("With USB only, the Nano powers the whole board at about 4.6 V, and about 4 V can appear on VIN.", "Con la sola USB il Nano alimenta tutta la scheda a circa 4,6 V, e su VIN possono comparire circa 4 V."),
+ t("SDA and SCL must stay at 3.3 V. Do not connect a module with pull-ups to 5 V.", "SDA e SCL devono restare a 3,3 V. Non collegare un modulo con pull-up verso 5 V."),
+])}
 <p class="legal"><b>{t("Trademarks.", "Marchi.")}</b> {t("Arduino® is a trademark of Arduino S.r.l. NanoHam uses an original Arduino board but is not an Arduino product, and is not made or endorsed by Arduino. All other names and trademarks belong to their respective owners.",
  "Arduino® è un marchio di Arduino S.r.l. La NanoHam usa una scheda Arduino originale ma non è un prodotto Arduino, e non è realizzata né approvata da Arduino. Tutti gli altri nomi e marchi appartengono ai rispettivi proprietari.")}</p>""")
     return P
@@ -511,7 +514,7 @@ td{padding:1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:firs
 .dense td{padding:.95mm 1.7mm}
 .note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.2pt}.warn{background:#fdf0e0;margin-top:2.6mm}
 figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
-.dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm}
+.dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 9mm}
 a{color:#1f4e79}.legal{font-size:8pt;color:#44525f;margin-top:6mm;border-top:.2mm solid #d3dae1;padding-top:2mm}.shot{border:.2mm solid #c5ced8}.mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
 .opt{display:grid;grid-template-columns:1fr 88mm;gap:5mm;align-items:start}.opt figure{margin:0}
 svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
