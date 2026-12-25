@@ -2,12 +2,15 @@
 """Studio di piazzamento compatto (senza piste): stessi componenti e isolamenti, fori e connettori non compatibili con la v1.1.
 
 Tutti i connettori stanno sui bordi con l'imbocco verso l'esterno: morsetti a vite e connettori a 90 gradi. Quelli piccoli della
-v1.1 sono riuniti in file doppie (UNITI). I due ingressi digitali (NUOVI) hanno un morsetto ciascuno, 3,3 V e IN: contatto chiuso = 1,
-aperto = 0. I loro componenti stanno sotto il Nano, che è su zoccoli.
+v1.1 sono riuniti in file doppie (UNITI). I due ingressi digitali (NUOVI) stanno su un morsetto a 5 poli, 3,3 V - IN1 - GND - IN2 - 3,3 V:
+contatto pulito tra 3,3 V e IN, oppure 3,3 V esterni tra IN e GND; chiuso = 1, aperto = 0.
+JP1 e JP2 (uno per ingresso) danno o tolgono i 3,3 V sul polo accanto a IN. I 10k in serie limitano la corrente nel
+Nano spento se la tensione esterna resta presente. I loro componenti stanno sotto il Nano, che è su zoccoli.
 
 Uso: /usr/bin/python3 gen/compatta.py netlist.net uscita.kicad_pcb
 Segnala ingombri sovrapposti o fuori scheda e la distanza minima tra i piedini dei tre lati isolati.
 """
+import os
 import re
 import sys
 
@@ -29,13 +32,14 @@ FP.update({"J15": HDR % "1x02", "J17": HDR % "1x03"})
 UNITI = {"J5": ("OUT", HDR % "2x02", {"J5", "J6"}), "J13": ("Vout", HDR % "2x04", {"J9", "J12", "J13"}),
          "J11": ("I2C", HDR % "2x05", {"J7", "J11"}), "J8": ("5V 3V3", HDR % "2x02", {"J8", "J14"}),
          "U2": ("Sonde", HDR % "2x03", {"U2", "U3"})}
-TB2, ESD = "NanoHam:TB_XY302V-3.5-2P", "Diode_SMD:D_SOD-323"
-NUOVI = {"J19": ("IN1", TB2), "J20": ("IN2", TB2), "R38": ("100", R06), "R39": ("2.2k", R06), "R40": ("2.2k", R06), "R41": ("1k", R06),
-         "R42": ("1k", R06), "C24": ("100n", C06), "C25": ("100n", C06), "D9": ("ESD3Z5V0", ESD), "D10": ("ESD3Z5V0", ESD)}
+ESD, JP = "Diode_SMD:D_SOD-323", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+NUOVI = {"J19": ("3V3 IN1 GND IN2 3V3", "NanoHam:TB_XY302V-3.5-5P"), "R38": ("100", R06), "R39": ("2.2k", R06), "R40": ("2.2k", R06), "R41": ("10k", R06),
+         "R42": ("10k", R06), "C24": ("100n", C06), "C25": ("100n", C06), "D9": ("ESD3Z5V0", ESD), "D10": ("ESD3Z5V0", ESD),
+         "JP1": ("3V3 IN1", JP), "JP2": ("3V3 IN2", JP)}
 SOTTO_NANO = {"R38", "R39", "R40", "R41", "R42", "C24", "C25", "D9", "D10"}
 
 POS = {
-    "H1": (4, 4, 0), "H2": (76, 4, 0), "H5": (4, 78, 0), "H6": (76, 78, 0),
+    "H1": (3.65, 3.65, 0), "H2": (76.35, 3.65, 0), "H5": (3.65, 78.35, 0), "H6": (76.35, 78.35, 0),
     # alimentazione, tutta sul lato sinistro e in basso
     "U7": (16.19, 44.75, 180), "F1": (4.6, 66.2, 0), "J10": (9.7, 78.3, 0), "C9": (22.3, 77.0, 180), "C10": (30.6, 76.0, 90),
     "U12": (36.6, 67.3, 180), "C23": (31.6, 71.6, 0), "J18": (41.6, 78.3, 0), "R36": (45.4, 64.6, 0), "R37": (45.4, 71.4, 0),
@@ -46,10 +50,11 @@ POS = {
     "U4": (36.2, 14.2, 0), "U1": (36.2, 22.6, 0), "C21": (36.2, 10.4, 0), "C22": (36.2, 18.8, 0),
     "A1": (69.0, 41.6, 180),
     # connettori sul bordo destro
-    "J15": (75.8, 9.3, 0), "J5": (73.3, 15.8, 0), "J19": (76.3, 26.0, 90), "J20": (76.3, 33.8, 90),
-    "J11": (73.3, 38.4, 0), "J8": (73.3, 52.2, 0), "U2": (73.3, 58.4, 0), "J17": (75.8, 67.1, 0),
+    "J15": (75.8, 8.97, 0), "J5": (73.3, 15.14, 0), "J19": (76.3, 35.57, 90),
+    "J11": (73.3, 39.43, 0), "J8": (73.3, 53.2, 0), "U2": (73.3, 59.37, 0), "J17": (75.8, 68.04, 0),
     "R38": (61.4, 28.2, 0), "D9": (65.8, 22.6, 0), "R39": (65.8, 24.6, 0), "R41": (61.4, 22.6, 0), "C24": (61.4, 24.6, 0),
     "D10": (65.8, 31.8, 0), "R40": (65.8, 33.8, 0), "R42": (61.4, 31.8, 0), "C25": (61.4, 33.8, 0),
+    "JP1": (60.5, 48.6, 90), "JP2": (66.9, 48.6, 90),
     # DAC sopra il suo morsetto
     "J16": (55.2, 76.8, 0), "U10": (56.8, 58.0, 0), "C14": (56.8, 54.6, 0), "C15": (56.8, 52.2, 0), "R29": (56.8, 61.4, 0),
     "U11": (65.4, 60.0, 0), "C16": (65.4, 56.4, 0), "FB1": (62.6, 54.2, 0), "R30": (61.8, 64.2, 0), "R31": (61.8, 65.9, 0),
@@ -79,6 +84,13 @@ for k, (v, q, _) in UNITI.items():
     comps[k], FP[k] = (v, q), q
 SKIP = {"H3", "H4"}.union(*(u[2] for u in UNITI.values())) - set(UNITI)     # bastano quattro fori
 FUORI = {"A1", "J15", "J17"} | set(UNITI)                                   # USB e pin a 90 gradi sporgono dal bordo
+TB5 = f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-5P.kicad_mod"
+if not os.path.exists(TB5):         # provvisorio: ricavato dal 2 poli della stessa serie, da confrontare con il pezzo vero
+    t = open(TB5.replace("5P", "2P")).read().replace("3.5-2P", "3.5-5P").replace("2 poli", "5 poli").replace(" (LCSC C784940), misure dai", ", misure ricavate dal 2 poli dei")
+    t = t.replace("(end 5.25", "(end 15.75").replace("(end 5.37", "(end 15.87").replace("(end 5.55", "(end 16.05").rstrip()[:-1]
+    for n in (3, 4, 5):
+        t += f'\n  (pad "{n}" thru_hole circle (at {3.5 * (n - 1):g} 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask"))'
+    open(TB5, "w").write(t + "\n)\n")
 assert set(comps) - SKIP == set(POS), (set(comps) - SKIP) ^ set(POS)
 
 board = pcbnew.NewBoard(sys.argv[2])
