@@ -7,10 +7,10 @@ Si apre con KiCad 7 o successivo: `NanoHam-2.0.kicad_pro`. Schema: `docs/NanoHam
 Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 
 - **Alimentazione** 9-15 V su J10, fusibile 5 × 20 mm da 1,6 A ritardato, switching AP63205 a 5 V 2 A (non isolato), poi AMS1117 a 3,3 V.
-- **Morsetti a vite fissi** passo 5,08 mm (Kefa KF128) per READ1-4, Vin, uscite DAC e contatti dei due relè.
-- **Pettini** da 2,54 mm per reset, IN1/IN2, sonde, I2C, 5 V, 3,3 V, UART, VC/VD, OUT e test.
+- **Morsetti a vite fissi** passo 5,08 mm (Kefa KF128) per READ1-4, IN1, IN2, Vin, uscite DAC e contatti dei due relè.
+- **Pettini** da 2,54 mm per reset, sonde, I2C, 5 V, 3,3 V, UART, DAC C/D, OUT e test. Ogni pin ha la sua scritta sulla scheda.
 - **Due relè** Omron G6K-2F-Y (D8 e D9): contatto pulito normalmente aperto, 1 A a 30 V, con TVS sul contatto.
-- **Due ingressi digitali** (D6 e D7): contatto pulito con ponticello JP1/JP2 inserito, 3,3 V esterni con ponticello tolto. Chiuso = 1.
+- **Due ingressi digitali** (D6 e D7), ognuno con i poli IN e GND: contatto pulito con ponticello JP1/JP2 inserito, 3,3 V esterni con ponticello tolto.
 - **Due uscite digitali** (D4 e D5) con LED a bordo.
 - **Due uscite DAC** 0-5 V: con l'alimentazione a 5,0 V l'operazionale arriva a circa 4,95 V.
 - **I2C** con pull-up da 4,7 kΩ a bordo: il DAC funziona anche senza moduli collegati.
@@ -21,6 +21,22 @@ Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 
 Nei Gerber v1.1 il lato massa di C3, C4, C5, C6, C7 e C8 non è collegato a nulla: i filtri degli ingressi e dei
 sensori di temperatura non lavorano. Nella 2.0 sono collegati a GND.
+
+## Ingressi IN1 e IN2
+
+| Ponticello | Cosa si collega fra IN e GND | Attivo | Riposo | LED |
+|---|---|---|---|---|
+| Inserito (tensione interna) | contatto pulito, senza polarità | chiuso = basso (0 V) | aperto = alto (circa 3,2 V) | acceso a contatto chiuso |
+| Tolto (tensione esterna) | segnale da 0 a 3,3 V, **massimo 3,3 V** | tensione presente = alto (circa 3,3 V) | assente o scollegato = basso | sempre spento |
+
+Nei due modi il livello attivo è opposto: il firmware 2.0 e la Console devono permettere di scegliere il verso per ogni ingresso,
+così "attivo" vale sempre 1. Con il ponticello il contatto porta circa 1,7 mA. Protezione: diodo ESD da 5 V sul morsetto,
+10 kΩ e 100 nF verso il Nano. Valori calcolati.
+
+## Sonde LM35
+
+Ordine dei pin sulla scheda: 5V, GND, OUT, come nella v1.1. **Non è l'ordine dell'LM35 in TO-92**, che ha OUT al centro: va collegato
+seguendo le scritte, non infilato direttamente. I canali DAC C e D escono dal MCP4728 senza amplificatore: 0-2,048 V con il riferimento interno a guadagno 1.
 
 ## Reset remoto
 
@@ -48,13 +64,13 @@ Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 ## Verificato
 
 - ERC e DRC con KiCad 9.0.9: nessun errore elettrico, tutto collegato, PCB e schema coincidono. Restano avvisi di serigrafia e di libreria.
-- Gerber e fori riletti e confrontati con le reti: 90 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
+- Gerber e fori riletti e confrontati con le reti: 88 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
 - Piazzole e rotazioni di ogni pezzo con codice confrontate con la libreria JLCPCB/EasyEDA.
-- Contatti dei relè ad almeno 0,6 mm dalla massa. Il QR code si legge dal Gerber del retro.
+- Contatti dei relè ad almeno 0,5 mm dalla massa. Il QR code si legge dal Gerber del retro.
 
 ## Da controllare prima dell'ordine e sul prototipo
 
-- [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, K1, K2, Q1, Q2 e diodi.
+- [ ] Anteprima di montaggio JLCPCB: rotazioni, soprattutto U7, U8, U10, U12, RL1, RL2, Q1, Q2 e diodi.
 - [ ] Disponibilità di C13585, C14663, C474952 e C474953; prezzo del 4 strati a queste misure.
 - [ ] Verso dei morsetti KF128 nell'anteprima 3D: l'ingresso dei fili deve guardare il bordo (dedotto dal disegno EasyEDA). Portafusibile C3131 confrontato con il pezzo vero.
 - [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.

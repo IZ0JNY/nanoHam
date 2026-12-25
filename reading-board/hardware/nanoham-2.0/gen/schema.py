@@ -354,7 +354,7 @@ w(J["2"], (232, 88)); w(J["4"], (232, 90), (232, 83), (236, 83)); pwr("GND", 236
 
 
 def led(i, x, y, m):
-    """LED con resistenza dal punto (x, y) al filo di massa y = m."""
+    """LED con resistenza dal punto (x, y) al filo y = m."""
     d = sym("Device:LED", f"D{i}", "LED", x, y + 11, 90, fp=L06, lcsc="C2286", rt=(4, -1, ""), vt=(4, 1, ""))
     q = res(f"R{22 + i}", "5.1k", x, y + 18)
     w((x, y), d["2"]); w(d["1"], q["1"]); w(q["2"], (x, m))
@@ -367,43 +367,41 @@ for i in range(2):
     led(i + 1, x, p[1], 114)
 w((178, 114), (192, 114)); pwr("GND", 185, 114)
 
-# ---- ingressi digitali: posizione di un rele', contatto pulito (3,3 V dal ponticello) oppure 3,3 V esterni fra IN e GND.
-# Aperto = 0 per la resistenza verso massa; i 10k limitano la corrente nel Nano spento con la tensione esterna presente
-text("INGRESSI DIGITALI: contatto pulito (JP inserito) o 3,3 V esterni (JP tolto)", 240, 77, 1.6, True)
-T = conn(5, "J19", "IN1 IN2", 312, 105, mir=True)                    # 1 3V3, 2 IN1, 3 GND, 4 IN2, 5 3V3
-for i, (n, ys, rs, cs, ra, rb, dz) in enumerate((("9", 92, "R41", "C24", "R39", "R38", "D9"), ("10", 130, "R42", "C25", "R40", "R43", "D10"))):
+# ---- ingressi digitali. Ponticello inserito: 3,3 V interni su IN, basta un contatto pulito verso GND (chiuso = basso, LED acceso).
+# Ponticello tolto: 3,3 V esterni fra IN e GND (presente = alto, LED spento); i 100k tengono basso l'ingresso scollegato
+text("INGRESSI DIGITALI: JP inserito = contatto pulito fra IN e GND; JP tolto = esterni, max 3,3 V", 226, 78, 1.6, True)
+for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", "R39", "R38", "D9"), ("10", 242, 125, "R42", "C25", "R40", "R43", "D10"))):
+    ys, m = y + 22, y + 32                                                 # filo di IN e massa
+    T = conn(2, f"J{19 + i}", f"IN{i + 1} GND", 312, ys, fp=TB2, mir=True)  # 1 IN, 2 GND
     s = res(rs, "10k", 258, ys, h=True)
     k = cap(cs, "100n", 248, ys + 3)
-    a = res(ra, "2.2k", 268, ys + 3)
-    z = sym("Device:D_Zener", dz, "ESD3Z5V0", 278, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
-    m = ys + 22
-    w(A[n], (244, A[n][1]), (244, ys), k["1"], s["1"])
-    w(s["2"], a["1"], z["1"], (290, ys), (302, ys), (302, T["24"[i]][1]), T["24"[i]])
-    led(i + 3, 290, ys, m)
+    a = res(ra, "100k", 268, ys + 3)
+    z = sym("Device:D_Zener", dz, "ESD3Z5V0", 280, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C727159", mpn="ESD3Z5V0")
+    w(A[n], (x, A[n][1]), (x, ys), k["1"], s["1"])
+    w(s["2"], a["1"], z["1"], (302, ys), (302, T["1"][1]), T["1"])
     for t in (k["2"], a["2"], z["2"]):
-        w(t, (t[0], m), (290, m))
-    pwr("GND", 278, m)
-    y = ys - 8                                                             # 3,3 V protetti, poi il ponticello
-    b = res(rb, "100R", 276, y, h=True)
-    j = sym("Jumper:Jumper_2_Open", f"JP{i + 1}", f"3V3 IN{i + 1}", 292, y, fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+        w(t, (t[0], m), (280, m))
+    w((280, m), (302, m), (302, T["2"][1]), T["2"])
+    pwr("GND", 274, m)
+    j = sym("Jumper:Jumper_2_Open", f"JP{i + 1}", "3V3 INT", 268, y, fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
             lcsc=HDR[2], rt=(0, -5, ""), vt=(0, -3, ""))
-    pwr("+3.3V", 268, y); w((268, y), b["1"]); w(b["2"], j["1"])
-    w(j["2"], (305, y), (305, T["15"[i]][1]), T["15"[i]])
-w(T["3"], (298, T["3"][1]), (298, 114), (290, 114))
+    b = res(rb, "2.2k", 280, y + 11)
+    pwr("+3.3V", 260, y); w((260, y), j["1"]); w(j["2"], (280, y), b["1"]); w((280, y), (290, y)); w(b["2"], (280, ys))
+    led(i + 3, 290, y, ys)
 # ---- due rele' con contatto pulito normalmente aperto, comandati da D8 e D9. Senza comando (avvio, reset) il gate resta a massa
-text("RELE' 1 E 2: contatti puliti, 30 V 1 A (D8 e D9)", 176, 46.5, 1.6, True)
+text("RELE' RL1 E RL2: contatti puliti, 30 V 1 A (D8 e D9)", 176, 46.5, 1.6, True)
 for i, (n, X) in enumerate((("11", 172), ("12", 244))):
     y = 66
     g = res(f"R{45 + i}", "1k", X + 5, y, h=True, rt=(-2, -2, ""), vt=(3, -2, ""))
     d = res(f"R{47 + i}", "10k", X + 10, y + 3, rt=(-2, 0, "right"), vt=(-2, 2, "right"))
     q = sym("Transistor_FET:AO3400A", f"Q{i + 1}", "AO3400A", X + 16, y, fp="Package_TO_SOT_SMD:SOT-23", lcsc="C20917", mpn="AO3400A",
             rt=(4, 0, "left"), vt=(4, 2, "left"))
-    k = sym("Relay:G6K-2", f"K{i + 1}", "G6K-2F-Y 5V", X + 36, y - 10, fp="Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y", lcsc="C47190", mpn="G6K-2F-Y-TR DC5",
+    k = sym("Relay:G6K-2", f"RL{i + 1}", "G6K-2F-Y 5V", X + 36, y - 10, fp="Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y", lcsc="C47190", mpn="G6K-2F-Y-TR DC5",
             rt=(-4, 8, "left"), vt=(-4, 10, "left"))
     c = sym("Device:D", f"D{12 + i}", "1N4148W", X + 22, y - 10, 270, fp="Diode_SMD:D_SOD-123", lcsc="C81598", rt=(-2, -1, "right"), vt=(-2, 1, "right"))
     z = sym("Device:D_TVS", f"D{14 + i}", "SMF33CA", X + 52, y - 10, 90, fp="Diode_SMD:D_SOD-123F", lcsc="C523841", mpn="SMF33CA",
             rt=(0, 10, ""), vt=(0, 12, ""))
-    t = conn(2, f"J{21 + i}", f"RELE {i + 1}", X + 63, y - 11, fp=TB2, mir=True)
+    t = conn(2, f"J{21 + i}", f"RL{i + 1} 30V 1A", X + 63, y - 11, fp=TB2, mir=True)
     if i == 0:
         w(A[n], (170, A[n][1]), (170, y), g["1"])
     else:
@@ -526,7 +524,7 @@ w(D["1"], (146, 165), (112, 165)); pwr("+3.3V", 138, 165)
 C15 = cap("C15", "10u 25V", 112, 168, fp="Capacitor_SMD:C_0805_2012Metric", lcsc="C15850")
 C14 = cap("C14", "100n", 124, 168)
 w(C14["2"], C15["2"]); pwr("GND", 118, C14["2"][1]); pwr("GND", *D["10"])
-J17 = conn(3, "J17", "VOUTC VOUTD", 178, 204, mir=True)
+J17 = conn(3, "J17", "DAC C DAC D", 178, 204, mir=True)
 w(D["8"], (166, D["8"][1]), (166, J17["1"][1]), J17["1"])
 w(D["9"], (163, D["9"][1]), (163, J17["2"][1]), J17["2"])
 w(J17["3"], (171, J17["3"][1])); pwr("GND", 171, J17["3"][1])
@@ -551,7 +549,7 @@ def buf(x, y, unit, rf, rg, rs, d, *path):
 
 a = buf(204, 170, 1, "R30", "R31", "R32", "D6", D["6"], (172, D["6"][1]), (172, 168))
 b = buf(204, 196, 2, "R33", "R34", "R35", "D7", D["7"], (172, D["7"][1]), (172, 194))
-J = conn(3, "J16", "GND / OUT B / OUT A", 246, 186, 180, fp=TB3, rt=(3, -7, ""), vt=(3, -5, ""))
+J = conn(3, "J16", "GND / DAC B / DAC A", 246, 186, 180, fp=TB3, rt=(3, -7, ""), vt=(3, -5, ""))
 w(a, (234, a[1]), (234, 182), J["3"]); w(b, (234, b[1]), (234, 184), J["2"])
 w(J["1"], (240, 186)); pwr("GND", 240, 186)
 q = sym("Amplifier_Operational:MCP6002-xSN", "U11", "MCP6002T-I/SN", 286, 178, unit=3, lcsc="C7377",
