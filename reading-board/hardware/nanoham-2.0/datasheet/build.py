@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.14", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.15", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -295,8 +295,6 @@ def pages():
  "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali hanno protezione ESD e filtro; un ponticello sceglie fra contatto pulito e segnale esterno a 3,3 V. OUT1 e OUT2 escono direttamente dal processore: vanno bene per un LED o un ingresso logico, non per un carico.")}</p>
 <h3>{t("Remote reset", "Reset remoto")}</h3><p>{t("A 5-24 V command on RESET switches off the 5 V regulator through an optocoupler. The board stays off while the command is present and restarts when it is removed. If the Nano is also connected to USB, it stays powered.",
  "Un comando da 5-24 V su RESET spegne il regolatore a 5 V attraverso un fotoaccoppiatore. La scheda resta spenta finché il comando è presente e riparte quando si toglie. Se il Nano è collegato anche via USB, resta alimentato.")}</p>
-<h3>{t("Calibration", "Calibrazione")}</h3><p>{t("The READ inputs and the DAC outputs are calibrated with a multimeter, using the guided procedure of nanoHam Console. For the steps, see the <b>NanoHam 2.0 user manual</b>.",
- "Gli ingressi READ e le uscite DAC si calibrano con un multimetro, con la procedura guidata di nanoHam Console. Per i passi, vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>
 <h3>{t("Processor", "Processore")}</h3><p>{t("Original Arduino Nano ESP32 with headers (ABX00083): u-blox NORA-W106 module with ESP32-S3, up to 240 MHz, 16 MB flash, 8 MB PSRAM, Wi-Fi 4 (802.11 b/g/n, 2.4 GHz), Bluetooth LE 5.0, USB-C.",
  "Arduino Nano ESP32 originale, versione con i pin (ABX00083): modulo u-blox NORA-W106 con ESP32-S3, fino a 240 MHz, 16 MB di flash, 8 MB di PSRAM, Wi-Fi 4 (802.11 b/g/n, 2,4 GHz), Bluetooth LE 5.0, USB-C.")} {t("Official page:", "Pagina ufficiale:")} {NANO}</p>""")
 
@@ -412,7 +410,18 @@ def pages():
  t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
  t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
  t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
-])}""")
+])}
+<h2>{t("Resolution, linearity and calibration", "Risoluzione, linearità e calibrazione")}</h2>
+{table([t("Channel", "Canale"), t("Range", "Campo"), "Bit", t("Resolution", "Risoluzione"), t("Linearity", "Linearità"), t("Max error, uncalibrated", "Errore max, non calibrato")], [
+ ["READ1", "0-5 V", "12", v("1.3 mV"), "±11 mV", "±140 mV"],
+ ["READ2", "0-30 V", "12", v("8.3 mV"), "±67 mV", "±1240 mV"],
+ ["READ3, READ4", "0-15 V", "12", v("4.3 mV"), "±35 mV", "±590 mV"],
+ ["DAC A, DAC B", "0-5 V", "12", v("1.25 mV"), t("±16 mV (typical ±2.5)", "±16 mV (tipica ±2,5)"), t("about ±200 mV at 4 V", "circa ±200 mV a 4 V")],
+ ["DFR1184 (Optional)", "0-10 V", "15", v("0.3125 mV"), t("not specified", "non specificata"), t("±2 mV, module rating", "±2 mV, dato del modulo")]], (20, 10, 7, 15, 21, 27))}
+<p class="small">{t("mV at the terminal, not measured. READ and DAC: calculated from the Espressif (±8 LSB, ±50 mV) and Microchip (±13 LSB) datasheets and from the dividers; error at full scale for READ. DFR1184: DFRobot data.",
+ "mV al morsetto, non misurati. READ e DAC: calcolati dai datasheet Espressif (±8 LSB, ±50 mV) e Microchip (±13 LSB) e dai partitori; per i READ l'errore è a fondo scala. DFR1184: dati DFRobot.")}</p>
+<p class="small">{t("Calibration corrects gain and offset, not linearity or resolution. READ and DAC are calibrated with a multimeter, using the guided procedure of nanoHam Console: see the <b>NanoHam 2.0 user manual</b>.",
+ "La calibrazione corregge guadagno e offset, non linearità e risoluzione. READ e DAC si calibrano con un multimetro, con la procedura guidata di nanoHam Console: vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>""")
 
     P.append(f"""<h2>nanoHam Console</h2>
 <p>{t("Board and nanoHam Console work together as one product. The Console runs on Windows, in English and Italian, and is free. It connects to the board by optical fiber, by Wi-Fi or by both, and shows at once if the link is lost.",
@@ -502,7 +511,7 @@ td{padding:1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:firs
 .dense td{padding:.95mm 1.7mm}
 .note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.2pt}.warn{background:#fdf0e0;margin-top:2.6mm}
 figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
-.dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 9mm}
+.dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm}
 a{color:#1f4e79}.legal{font-size:8pt;color:#44525f;margin-top:6mm;border-top:.2mm solid #d3dae1;padding-top:2mm}.shot{border:.2mm solid #c5ced8}.mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
 .opt{display:grid;grid-template-columns:1fr 88mm;gap:5mm;align-items:start}.opt figure{margin:0}
 svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
