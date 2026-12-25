@@ -8,10 +8,11 @@ Dove differisce dalla specifica `NANOHAM-2.0.md` (PR #11) vale questo documento.
 
 - **Alimentazione** 9-15 V su J10, fusibile 5 × 20 mm da 1,6 A ritardato, switching AP63205 a 5 V 2 A (non isolato), poi AMS1117 a 3,3 V.
 - **Morsetti a vite fissi** passo 5,08 mm (Kefa KF128) per READ1-4, IN1, IN2, Vin, uscite DAC e contatti dei due relè.
-- **Pettini** da 2,54 mm per reset, sonde, I2C, 5 V, 3,3 V, UART e test. Ogni pin ha la sua scritta sulla scheda.
+- **Pettini** da 2,54 mm per reset, sonde, I2C, 5 V, 3,3 V, UART, uscite digitali e test. Ogni pin ha la sua scritta sulla scheda.
 - **Due relè** Omron G6K-2F-Y (D8 e D9): contatto pulito normalmente aperto, 1 A a 30 V, con TVS sul contatto.
 - **Due ingressi digitali** (D6 e D7), ognuno con i poli IN e GND: contatto pulito con ponticello JP1/JP2 inserito, 3,3 V esterni con ponticello tolto.
-- **Niente più OUT1 e OUT2**: per comandare qualcosa ci sono i due relè. D4 e D5 sono liberi; firmware e Console 2.0 non devono mostrarle.
+- **Due uscite digitali** OUT1 e OUT2 (D4 e D5) a 3,3 V su pettine con GND accanto. Escono direttamente dal Nano: solo pochi mA, per un LED o l'ingresso di un modulo.
+- **Sei LED di stato**: IN1, IN2, OUT1, OUT2, RL1, RL2. Quelli dei relè sono accesi quando la bobina è alimentata.
 - **Due uscite DAC** 0-5 V: con l'alimentazione a 5,0 V l'operazionale arriva a circa 4,95 V.
 - **I2C** con pull-up da 4,7 kΩ a bordo: il DAC funziona anche senza moduli collegati.
 - **Sonde LM35** su A6/A7 come nella v1.1 e anche su D2/D3, leggibili con il Wi-Fi acceso (ADC1). Serve il firmware nuovo.
@@ -64,7 +65,7 @@ Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 ## Verificato
 
 - ERC e DRC con KiCad 9.0.9: nessun errore elettrico, tutto collegato, PCB e schema coincidono. Restano avvisi di serigrafia e di libreria.
-- Gerber e fori riletti e confrontati con le reti: 86 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
+- Gerber e fori riletti e confrontati con le reti: 90 reti, nessuna interrotta, nessuna in corto, nessuna piazzola senza rame.
 - Piazzole e rotazioni di ogni pezzo con codice confrontate con la libreria JLCPCB/EasyEDA.
 - Contatti dei relè ad almeno 0,5 mm dalla massa. Il QR code si legge dal Gerber del retro.
 

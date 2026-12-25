@@ -25,8 +25,8 @@ for a, x in ((("R7", "R8", "C19"), 9.9), (("R10", "R11", "C20"), 27.3)):
     REFS.update({r: (x, 24.8 + 1.7 * j, 0) for j, r in enumerate(a)})
 for i, (a, b) in enumerate((("R19", "C5"), ("R22", "C6"), ("R9", "C3"), ("R12", "C4"))):
     REFS[a], REFS[b] = (33.6, 14.6 + 3.6 * i, 0), (33.6, 16.3 + 3.6 * i, 0)
-HIDE = ("F1", "D14", "D15", "R48", "R45", "R46", "J1", "J2", "J3", "J4", "J7", "J8", "J10", "J11", "J13", "J14", "J15", "J16", "J18", "J19", "J20", "J21", "J22", "U2", "U3", "JP1", "JP2",
-        "D3", "D4", "R25", "R26", "H1", "H2", "H3", "H4")
+HIDE = ("F1", "D14", "D15", "R48", "R45", "R46", "J1", "J2", "J3", "J4", "J5", "J7", "J8", "J10", "J11", "J13", "J14", "J15", "J16", "J18", "J19", "J20", "J21", "J22", "U2", "U3", "JP1", "JP2",
+        "D1", "D2", "D3", "D4", "D16", "D17", "R23", "R24", "R51", "R52", "R25", "R26", "H1", "H2", "H3", "H4")
 
 
 def draw(label, seg, moveref, hide, SILK):
@@ -62,6 +62,9 @@ def draw(label, seg, moveref, hide, SILK):
         label(title, x - 1.4, y - 2.2, 1.0)
         for i, t in enumerate(pins.split()):
             label(t, x - 1.5, y + 2.54 * i, 1.0, just=1)
+    label("DIGI OUT 3.3V", 87.8, 72.3, 1.0)
+    for i in range(2):
+        label(f"OUT{i + 1}", 85.0, 74.5 + 2.54 * i, 1.0, just=1); label("GND", 90.5, 74.5 + 2.54 * i, 1.0, just=-1)
     # bordo basso
     label("+", 15.66, 68.0, 1.2); label("-", 20.74, 68.0, 1.2); label("VIN 9-15V", 18.2, 66.3, 1.2)
     label("+", 30.7, 77.2, 1.2); label("-", 37.4, 77.2, 1.2); label("RESET", 34.2, 73.6, 1.0); label("5-24V", 34.2, 75.0, 1.0)
@@ -73,9 +76,9 @@ def draw(label, seg, moveref, hide, SILK):
     def frame(x1, y1, x2, y2):
         for a, b in (((x1, y1), (x2, y1)), ((x2, y1), (x2, y2)), ((x2, y2), (x1, y2)), ((x1, y2), (x1, y1))):
             seg(*a, *b, SILK, 0.15)
-    frame(77.0, 46.2, 86.4, 52.1); label("LED", 81.7, 47.3, 1.0)
-    for i in range(2):
-        label(f"IN{i + 1}", 80.0, 49.2 + 1.9 * i, 0.9, just=1)
+    frame(77.1, 46.2, 86.4, 59.8); label("LED", 81.7, 47.3, 1.0)
+    for i, t in enumerate(("IN1", "IN2", "OUT1", "OUT2", "RL1", "RL2")):
+        label(t, 80.3, 49.2 + 1.9 * i, 0.8, just=1)
     # ponticelli: un riquadro per ognuno intorno ai due piedini, la legenda accanto
     label("JUMPERS", 59.2, 45.0, 1.0); frame(55.2, 46.1, 75.6, 53.3)
     for y, *t in ((47.4, "ON =", "INT 3.3V"), (50.7, "OFF = EXT", "MAX 3.3V")):

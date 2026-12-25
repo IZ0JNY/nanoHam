@@ -342,12 +342,15 @@ pwr("GND", x, 71)
 text("ARDUINO NANO ESP32", 112, 66, 2, True)
 A = sym("NanoHam:Arduino_Nano_ESP32", "A1", "Arduino_Nano_ESP32", 122, 92, fp="NanoHam:Arduino_Nano_zoccoli",
         rt=(-12, -20, "left"), vt=(-7, -20, "left"))
-for n in ("17", "27", "3", "18", "28", "7", "8", "13", "14", "15", "16"):   # D4 e D5 liberi: niente piu' OUT1 e OUT2
+for n in ("17", "27", "3", "18", "28", "13", "14", "15", "16"):
     nc(A[n])
 w(A["30"], (140, A["30"][1])); pwr("+5V", 140, A["30"][1])
 w(A["4"], (A["4"][0], 114), (A["29"][0], 114), A["29"]); pwr("GND", A["4"][0], 114)
 
-text("UART (as v1.1)", 146, 78, 1.6, True)
+# ---- uscite digitali: OUT1 e OUT2 dritte dal Nano a J5, ognuna con il suo LED
+text("DIGITAL OUTPUTS AND UART (as v1.1)", 176, 80, 2, True)
+J = conn2(2, "J5", "DIGI OUT", 226, 88)
+w(J["2"], (232, 88)); w(J["4"], (232, 90), (232, 83), (236, 83)); pwr("GND", 236, 83)
 
 
 def led(i, x, y, m):
@@ -356,6 +359,13 @@ def led(i, x, y, m):
     q = res(f"R{22 + i}", "5.1k", x, y + 18)
     w((x, y), d["2"]); w(d["1"], q["1"]); w(q["2"], (x, m))
 
+
+for i in range(2):
+    p = J[str(2 * i + 1)]
+    x = 178 + 14 * i
+    w(A[str(7 + i)], (x, p[1]), p)
+    led(i + 1, x, p[1], 114)
+w((178, 114), (192, 114)); pwr("GND", 185, 114)
 
 # ---- ingressi digitali. Ponticello inserito: 3,3 V interni su IN, basta un contatto pulito verso GND (chiuso = basso, LED acceso).
 # Ponticello tolto: 3,3 V esterni fra IN e GND (presente = alto, LED spento); i 100k tengono basso l'ingresso scollegato
@@ -399,6 +409,9 @@ for i, (n, X) in enumerate((("11", 172), ("12", 244))):
     w(g["2"], d["1"], q["1"]); w(q["2"], (q["2"][0], y + 6)); w(d["2"], (d["2"][0], y + 6), (q["2"][0], y + 6)); pwr("GND", X + 14, y + 6)
     w(q["3"], (q["3"][0], y - 4), (X + 22, y - 4), c["2"]); w((X + 22, y - 4), k["8"])
     pwr("+5V", X + 22, y - 16); w((X + 22, y - 16), c["1"]); w((X + 22, y - 16), k["1"])
+    e = sym("Device:LED", f"D{16 + i}", "LED", X + 11, y - 13, 90, fp=L06, lcsc="C2286", rt=(-5, -1, "right"), vt=(-5, 1, "right"))
+    r = res(f"R{51 + i}", "5.1k", X + 11, y - 7, rt=(-2, -1, "right"), vt=(-2, 1, "right"))                      # spia: accesa con la bobina alimentata
+    w(e["2"], (X + 22, y - 16)); w(e["1"], r["1"]); w(r["2"], (q["3"][0], y - 4))
     no, com = k["4"], k["3"]
     top, bot = sorted((z["1"], z["2"]), key=lambda p: p[1])
     w(no, (no[0], y - 18), (X + 52, y - 18), top); w((X + 52, y - 18), (X + 56, y - 18), (X + 56, t["1"][1]), t["1"])

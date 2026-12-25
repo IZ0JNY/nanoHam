@@ -32,7 +32,7 @@ POS = {
     "A1": (84, 41.6, 180), "U2": (2.5, 12.1, 0), "U3": (2.5, 22.4, 0),
     # bordo destro
     "J19": (94.3, 14.4, 270), "J20": (94.3, 26.2, 270), "J7": (91.2, 39.4, 0), "J11": (97.9, 39.4, 0),
-    "J8": (91.2, 55, 0), "J14": (97.9, 55, 0), "J15": (97.9, 63, 0),
+    "J8": (91.2, 55, 0), "J14": (97.9, 55, 0), "J15": (97.9, 63, 0), "J5": (86.5, 74.5, 0),
     # bordo basso: alimentazione, reset, DAC, contatti dei rele'
     "J10": (18.2, 74.3, 180), "J18": (35.47, 77.2, 270), "J16": (48, 74.3, 180), "J21": (62.9, 74.4, 180), "J22": (74.4, 74.4, 180),
     "RL1": (60.2, 59.9, 90), "RL2": (71.7, 59.9, 90), "D14": (62.9, 67.2, 0), "D15": (74.4, 67.2, 0),
@@ -64,8 +64,9 @@ for i, (a, b, c, s, k) in enumerate((("R15", "R16", "C17", "R19", "C5"), ("R20",
     for j, r in enumerate((a, b, c)):
         POS[r] = (x, y + 1.7 * j, 0)
     POS[s], POS[k] = (31.0, 14.6 + 3.6 * i, 0), (31.0, 16.3 + 3.6 * i, 0)
-for i in range(2):                                             # LED di IN1 e IN2
-    POS[f"D{i + 3}"], POS[f"R{25 + i}"] = (81.6, 49.2 + 1.9 * i, 180), (84.7, 49.2 + 1.9 * i, 0)
+SPIE = (("D3", "R25"), ("D4", "R26"), ("D1", "R23"), ("D2", "R24"), ("D16", "R51"), ("D17", "R52"))      # IN1, IN2, OUT1, OUT2, RL1, RL2
+for i, (d, r) in enumerate(SPIE):
+    POS[d], POS[r] = (81.8, 49.2 + 1.9 * i, 180), (84.8, 49.2 + 1.9 * i, 0)
 
 
 def P(x, y):
@@ -252,8 +253,8 @@ if ROUTER:
     track("Net-(J2-Pin_1)", B_Cu, 0.25, pad("J2", "1"), (pad("J2", "1")[0], y - 2.7), (x - 0.6, y - 1.26), **k)
     via("Net-(J2-Pin_1)", x - 0.6, y - 1.26, 0.7, 0.35, **k)
     track("Net-(J2-Pin_1)", F_Cu, 0.25, (x - 0.6, y - 1.26), (x, y), **k)
-    for i in range(2):                                         # LED e resistenza, uno accanto all'altra
-        track(f"Net-(D{i + 3}-K)", F_Cu, 0.25, pad(f"D{i + 3}", "1"), pad(f"R{25 + i}", "1"), **k)
+    for d, r in SPIE:                                          # LED e resistenza, uno accanto all'altra
+        track(f"Net-({d}-K)", F_Cu, 0.25, pad(d, "1"), pad(r, "1"), **k)
     # massa dello switching: tante via vicino a U7 e ai condensatori (calore e correnti impulsive)
     for x, y in ((22.9, 39.7), (22.9, 41.0), (22.9, 42.3), (20.6, 43.9), (21.9, 43.9)):
         via("GND", x, y, 0.6, 0.3, **k)
