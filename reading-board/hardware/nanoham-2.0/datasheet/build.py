@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.8", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.10", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -228,23 +228,42 @@ def opt_fiber():
     return svg(636, 100, b)
 
 
+def opt_ina():
+    b = pins(4, 14, "I2C 1/2", ("5V", "3V3", "GND", "SCL", "SDA"), 46)
+    b += modpins(150, 22, 66, "INA219", ("VCC", "GND", "SCL", "SDA"), ("0x40", "Optional"))
+    b += "".join(line((76, 43 + 16 * i), (116, 35 + 16 * i)) for i in range(4))
+    for y, n, l, u in ((40, "VIN+", t("Supply +", "Alim. +"), "max 26 V"), (76, "VIN-", t("Load +", "Carico +"), "max 3.2 A" if LANG == "en" else "max 3,2 A")):
+        b += f'<rect class="p" x="216" y="{y - 6}" width="28" height="12"/>' + txt(230, y + 3, n) + line((244, y), (256, y)) + box(256, y - 14, 62, 28, l, (u,))
+    return svg(322, 106, b)
+
+
+def opt_acs():
+    b = pins(4, 10, "POWER", ("5V", "GND"), 46) + pins(4, 64, "READ1", ("+", "-"), 46)
+    b += modpins(150, 22, 66, "ACS712", ("VCC", "GND", "OUT"), ("30 A", "Optional"))
+    b += line((76, 23), (116, 35)) + line((76, 39), (116, 51)) + line((116, 67), (76, 77), end=True)
+    for y, n, l in ((36, "IP+", t("From supply", "Dall'alim.")), (66, "IP-", t("To the load", "Al carico"))):
+        b += f'<rect class="p" x="216" y="{y - 6}" width="28" height="12"/>' + txt(230, y + 3, n) + line((244, y), (256, y)) + box(256, y - 12, 62, 24, l)
+    return svg(322, 106, b)
+
+
 # ---------------------------------------------------------------- pages
 def pages():
     v = (lambda s: s.replace(".", ",")) if LANG == "it" else (lambda s: s)
     P = []
     P.append(f"""
 <div class="hero"><div><h1>NanoHam 2.0</h1>
-<p class="lead">{t("Monitoring and control board with PC software, for RF amplifiers, power supplies and station equipment",
-                   "Scheda di monitoraggio e controllo con software per PC, per amplificatori RF, alimentatori e apparati di stazione")}</p></div>
+<p class="lead">{t("Monitoring and control board with PC software, for power supplies and station equipment",
+                   "Scheda di monitoraggio e controllo con software per PC, per alimentatori e apparati di stazione")}</p></div>
 <div class="pill">{t("PRELIMINARY", "PRELIMINARE")}</div></div>
 <div class="note">{t("<b>Preliminary document.</b> The board has not been built yet. All electrical values come from the design and from component datasheets: they are simulated or calculated, not measured, and may change after the prototype.",
  "<b>Documento preliminare.</b> La scheda non è ancora stata costruita. Tutti i valori elettrici vengono dal progetto e dai datasheet dei componenti: sono simulati o calcolati, non misurati, e possono cambiare dopo il prototipo.")}</div>
 <h2>{t("Description", "Descrizione")}</h2>
-<p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or a fiber link (Optional). It carries an original Arduino® Nano ESP32 (ABX00083) on sockets, so the processor can be replaced without soldering.",
- "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento in fibra ottica (Optional). Monta un Arduino® Nano ESP32 originale (ABX00083) su zoccoli, quindi il processore si sostituisce senza saldare.")}</p>
+<p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or a fiber link (Optional). It carries an original Arduino® Nano ESP32 (ABX00083) on sockets, so the processor can be replaced without soldering.</p><p><b>Modular architecture</b>: a complete base board, plus Optional modules that you add on the I²C, UART and READ1 connectors according to use.",
+ "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento in fibra ottica (Optional). Monta un Arduino® Nano ESP32 originale (ABX00083) su zoccoli, quindi il processore si sostituisce senza saldare.</p><p><b>Architettura modulare</b>: una scheda base completa, più moduli Optional che si aggiungono sui connettori I²C, UART e READ1 secondo l'uso.")}</p>
 <div class="note"><b>nanoHam Console</b>: {t("the Windows program that comes with NanoHam, free of charge. It shows the measurements, sends alarms, drives relays and analog outputs, and guides the calibration. See page 7.",
  "il programma per Windows che fa parte della NanoHam, gratuito. Mostra le misure, dà gli allarmi, comanda relè e uscite analogiche e guida la taratura. Vedi pagina 7.")}</div>
 <div class="two"><div><h2>{t("Features", "Caratteristiche")}</h2>{ul([
+ t("Modular: base board plus Optional modules", "Modulare: scheda base più moduli Optional"),
  t("4 analog input channels, READ1 to READ4: 5, 30, 15 and 15 V, filtered", "4 canali di ingresso analogici, da READ1 a READ4: 5, 30, 15 e 15 V, filtrati"),
  t("2 analog outputs, 0-5 V, 12 bit", "2 uscite analogiche 0-5 V a 12 bit"),
  t("2 relays with dry contact, 30 V 1 A", "2 relè con contatto pulito, 30 V 1 A"),
@@ -261,18 +280,17 @@ def pages():
  t("INA219 current and voltage module", "Modulo INA219 per corrente e tensione"),
  t("ACS712 current sensor, 30 A", "Sensore di corrente ACS712 da 30 A"),
 ])}<h2>{t("Applications", "Applicazioni")}</h2>{ul([
- t("Microwave amplifiers and TWT power supplies", "Amplificatori a microonde e alimentatori per TWT"),
- t("Remote station monitoring", "Monitoraggio di stazioni remote"),
+ t("Remote monitoring and control over Wi-Fi or optical fiber (Optional)", "Monitoraggio e controllo remoto su Wi-Fi o fibra ottica (Optional)"),
  t("Bench supplies and test equipment", "Alimentatori da banco e strumenti di prova"),
 ])}</div></div>
-<figure><img src="{BOARD}" style="width:101mm"><figcaption>{t("Front side, design view. Labels match the printing on the board.", "Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.")}</figcaption></figure>""")
+<figure><img src="{BOARD}" style="width:88mm"><figcaption>{t("Front side, design view. Labels match the printing on the board.", "Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.")}</figcaption></figure>""")
 
     P.append(f"""<h2>{t("Block diagram", "Schema a blocchi")}</h2><figure>{block_diagram()}<figcaption>{t("Orange blocks: connectors for the external modules listed under Optional.", "In arancione: connettori per i moduli esterni elencati in Optional.")}</figcaption></figure>
 <h2>{t("How it works", "Funzionamento")}</h2>
 <h3>{t("Analog inputs", "Ingressi analogici")}</h3><p>{t("Each input has a high-value divider, an MCP6002 buffer and a two-pole low-pass filter, so it loads the measured circuit very little and attenuates mains ripple. The 12-bit converter is the one inside the Nano ESP32.",
  "Ogni ingresso ha un partitore ad alta resistenza, un buffer MCP6002 e un filtro passa basso a due poli: carica pochissimo il circuito misurato e attenua il ronzio di rete. Il convertitore a 12 bit è quello interno al Nano ESP32.")}</p>
-<h3>{t("Analog outputs", "Uscite analogiche")}</h3><p>{t("An MCP4728 converter with its internal 2.048 V reference drives two MCP6002 amplifiers with a gain of 2.5. Each output has a 100 Ω series resistor and an ESD diode.",
- "Un convertitore MCP4728 con riferimento interno da 2,048 V pilota due amplificatori MCP6002 con guadagno 2,5. Ogni uscita ha 100 Ω in serie e un diodo ESD.")}</p>
+<h3>{t("Analog outputs", "Uscite analogiche")}</h3><p>{t("An MCP4728 converter with its internal 2.048 V reference drives two MCP6002 op amps with a gain of 2.5. Each output has a 100 Ω series resistor and an ESD diode.",
+ "Un convertitore MCP4728 con riferimento interno da 2,048 V pilota due operazionali MCP6002 con guadagno 2,5. Ogni uscita ha 100 Ω in serie e un diodo ESD.")}</p>
 <h3>{t("Relays and digital I/O", "Relè e ingressi/uscite digitali")}</h3><p>{t("The two relays offer one normally open contact each. The digital inputs have ESD protection and a filter, and a jumper selects a dry contact or an external 3.3 V signal. OUT1 and OUT2 come straight from the processor and suit an LED or a logic input, not a load.",
  "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali hanno protezione ESD e filtro; un ponticello sceglie fra contatto pulito e segnale esterno a 3,3 V. OUT1 e OUT2 escono direttamente dal processore: vanno bene per un LED o un ingresso logico, non per un carico.")}</p>
 <h3>{t("Remote reset", "Reset remoto")}</h3><p>{t("A 5-24 V command on RESET switches off the 5 V regulator through an optocoupler. The board stays off while the command is present and restarts when it is removed. If the Nano is also connected to USB, it stays powered.",
@@ -299,7 +317,7 @@ def pages():
 <p class="small">{t("Input voltage = converter voltage × scale factor. Resolution 12 bit. Readings are not reliable below 0.05 V on READ1, 0.3 V on READ2, 0.15 V on READ3 and READ4. Inputs share the board ground and read positive voltages only.",
  "Tensione di ingresso = tensione al convertitore × fattore di scala. Risoluzione 12 bit. Letture non attendibili sotto 0,05 V su READ1, 0,3 V su READ2, 0,15 V su READ3 e READ4. Gli ingressi hanno la massa in comune con la scheda e leggono solo tensioni positive.")}</p>
 {table([t("Error before calibration (the two rows add up)", "Errore prima della taratura (le due righe si sommano)"), "READ1", "READ2", "READ3, READ4"], [
- [t("Resistors, amplifier, temperature", "Resistenze, amplificatore, temperatura"), v("±1.0%"), v("±2.3%"), v("±2.0%")],
+ [t("Resistors, op amp, temperature", "Resistenze, operazionale, temperatura"), v("±1.0%"), v("±2.3%"), v("±2.0%")],
  [t("Nano converter, ±50 mV at its input", "Convertitore del Nano, ±50 mV al suo ingresso"), v("±0.09 V"), v("±0.55 V"), v("±0.29 V")]], (49, 15, 15, 21))}
 <h3>{t("Analog outputs, DAC A and DAC B", "Uscite analogiche, DAC A e DAC B")}</h3>{table(H, [
  [t("Output range", "Campo di uscita"), v("0-4.95 V"), t("About; nominal 0-5 V. The top follows the 5 V rail", "Circa; nominale 0-5 V. Il massimo segue la linea a 5 V")],
@@ -415,18 +433,34 @@ def pages():
  "Relè, uscite analogiche, verso degli ingressi, taratura e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. Con il firmware 0.7.0 all'accensione i relè sono spenti e le uscite DAC a 0 V; se cade il collegamento, uscite e relè restano come sono.")}</p>
 <p class="small">{t("Installation and use of board and Console: see the <b>NanoHam 2.0 user manual</b>.", "Installazione e uso di scheda e Console: vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>""")
 
-    P.append(f"""<h2>Optional</h2>
+    link = lambda u: f'<a href="https://{u}">{u}</a>'
+    P.append(f"""<h2>{t("Optional modules", "Moduli Optional")}</h2>
+<p>{t("NanoHam 2.0 is modular. The base board is complete and works by itself; each Optional module adds one function and plugs into the I²C or UART connectors, or into READ1 for the ACS712. Fit only what you need, now or later.",
+ "La NanoHam 2.0 è modulare. La scheda base è completa e lavora da sola; ogni modulo Optional aggiunge una funzione e si collega ai connettori I²C o UART, oppure a READ1 per l'ACS712. Monti solo quello che ti serve, subito o in seguito.")}</p>
 <h3>{t("Precision ADC, 15 bit: DFRobot DFR1184", "ADC di precisione a 15 bit: DFRobot DFR1184")}</h3>
+<p>{t("A two-channel voltage converter with 0-10 V inputs, based on the TI ADS1115. On NanoHam it adds inputs for the measurements that need more precision than the READ channels. It connects to I2C 1 or I2C 2.",
+ "Un convertitore di tensione a due canali con ingressi 0-10 V, basato sul TI ADS1115. Sulla NanoHam aggiunge ingressi per le misure che chiedono più precisione dei canali READ. Si collega a I2C 1 o I2C 2.")}</p>
 <div class="opt"><div>{table([t("Parameter", "Parametro"), t("Value", "Valore")], [
  [t("Inputs", "Ingressi"), t("2 per module, 0-10 V", "2 per modulo, 0-10 V")],
  [t("Resolution", "Risoluzione"), t("15 bit, 0.3125 mV", "15 bit, 0,3125 mV")],
  [t("Measurement error", "Errore di misura"), "±2 mV"],
- [t("Converter", "Convertitore"), "ADS1115"],
  [t("Supply", "Alimentazione"), t("3.3-5 V; <b>use 3.3 V here</b>", "3,3-5 V; <b>qui usa 3,3 V</b>")],
  [t("Supported modules", "Moduli supportati"), t("2: 4 channels, plus the 4 READ inputs on the board", "2: 4 canali, oltre ai 4 ingressi READ della scheda")],
 ], (45, 55))}<p class="small">{t("Set the module selector to I²C, and the addresses to 0x48 and 0x49, with the power off: the module reads them only at power-on.",
- "Metti il selettore del modulo su I²C e gli indirizzi su 0x48 e 0x49 a scheda spenta: il modulo li legge solo all'accensione.")}</p></div><figure>{opt_adc()}</figure></div>
+ "Metti il selettore del modulo su I²C e gli indirizzi su 0x48 e 0x49 a scheda spenta: il modulo li legge solo all'accensione.")}</p><p class="small">{t("Manufacturer", "Produttore")}: {link("www.dfrobot.com/product-2917.html")}</p></div><figure>{opt_adc()}</figure></div>
+<div class="two"><div><h3>{t("Current and voltage: INA219", "Corrente e tensione: INA219")}</h3><figure>{opt_ina()}</figure>
+<p class="small">{t("A monitor that measures the current through a shunt, and the voltage, of a DC line. Use it for the supply of a device. It connects to I²C at address 0x40, with 3.3 V supply. Up to 26 V, and up to 3.2 A with the 0.1 Ω shunt; 12 bit.",
+ "Un monitor che misura la corrente su uno shunt, e la tensione, di una linea in continua. Serve per l'alimentazione di un apparato. Si collega all'I²C con indirizzo 0x40, alimentato a 3,3 V. Fino a 26 V, e fino a 3,2 A con lo shunt da 0,1 Ω; 12 bit.")}</p>
+<p class="small">{t("Chip manufacturer", "Produttore del chip")}: {link("www.ti.com/product/INA219")}</p></div>
+<div><h3>{t("Higher currents: ACS712, 30 A", "Correnti più alte: ACS712, 30 A")}</h3><figure>{opt_acs()}</figure>
+<p class="small">{t("A Hall-effect sensor: the measured current stays isolated from the output. Use it for lines above 3 A. The output goes to READ1, the supply comes from POWER 5V. Range ±30 A, 66 mV/A, 2.5 V at zero current, error ±1.5 % at 25 °C.",
+ "Un sensore a effetto Hall: la corrente misurata resta isolata dall'uscita. Serve per le linee sopra i 3 A. L'uscita va su READ1, l'alimentazione arriva da POWER 5V. Campo ±30 A, 66 mV/A, 2,5 V a corrente zero, errore ±1,5% a 25 °C.")}</p>
+<p class="small">{t("Chip manufacturer", "Produttore del chip")}: <a href="https://www.allegromicro.com/en/products/sense/current-sensor-ics/integrated-current-sensors/acs712">www.allegromicro.com, ACS712</a></p></div></div>""")
+
+    P.append(f"""<h2>{t("Optional modules: optical fiber", "Moduli Optional: fibra ottica")}</h2>
 <h3>{t("Optical fiber link: DFRobot TEL0153, one per side", "Collegamento in fibra ottica: DFRobot TEL0153, uno per lato")}</h3>
+<p>{t("A transceiver that turns a serial port into light and back. On NanoHam it carries measurements and commands between the board and the PC over a long distance, free from radio interference. It connects to the UART header and to POWER 3V3; a second module sits at the station.",
+ "Un ricetrasmettitore che trasforma una porta seriale in luce e viceversa. Sulla NanoHam porta misure e comandi fra la scheda e il PC a grande distanza, senza disturbi radio. Si collega al pettine UART e a POWER 3V3; un secondo modulo sta in stazione.")}</p>
 <figure>{opt_fiber()}</figure>
 {table([t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")], [
  [t("Fiber", "Fibra"), t("Single mode, 1310 nm, SC", "Monomodale, 1310 nm, SC"), t("Duplex patch cord SC/UPC, 9/125 µm (OS2)", "Bretella duplex SC/UPC, 9/125 µm (OS2)")],
@@ -434,13 +468,13 @@ def pages():
  [t("Speed", "Velocità"), "2 Mbaud max", t("NanoHam uses 115200 baud, 8N1", "La NanoHam usa 115200 baud, 8N1")],
  [t("Supply and signals", "Alimentazione e segnali"), v("3.3-5 V"), t("<b>Use 3.3 V here</b>", "<b>Qui usa 3,3 V</b>")],
  [t("Operating temperature", "Temperatura di esercizio"), "0-70 °C", t("Module rating", "Dato del modulo")],
+ [t("LEDs on the module", "LED sul modulo"), "PWR, TX, RX, SD", t("SD on = fiber disconnected", "SD acceso = fibra scollegata")],
 ], (28, 32, 40))}
 <p class="small">{t("The fiber carries no current, so it leaves no electrical path between the board and the PC. The PC side needs a second module and a USB-serial adapter with 3.3 V levels.",
  "La fibra non conduce corrente, quindi non c'è alcun percorso elettrico fra la scheda e il PC. Dal lato PC servono un secondo modulo e un adattatore USB-seriale con livelli a 3,3 V.")}</p>
-<h3>{t("Current sensors", "Sensori di corrente")}</h3>{table([t("Module", "Modulo"), t("Connection", "Collegamento"), t("Measures", "Misura")], [
- ["INA219", t("I²C, address 0x40, 3.3 V supply", "I²C, indirizzo 0x40, alimentato a 3,3 V"), t("Up to 3.2 A with a 0.1 Ω shunt, bus up to 26 V", "Fino a 3,2 A con shunt da 0,1 Ω, tensione fino a 26 V")],
- ["ACS712-30A", t("Output to READ1, supply from POWER 5V", "Uscita su READ1, alimentato da POWER 5V"), t("Up to 30 A", "Fino a 30 A")],
-], (18, 42, 40))}
+<p class="small">{t("Manufacturer", "Produttore")}: {link("www.dfrobot.com/product-2588.html")}</p>
+<p class="warn">{t("The module emits invisible infrared laser light (1310 nm). Never look into the SC connector or into the end of a connected fiber.",
+ "Il modulo emette luce laser infrarossa invisibile (1310 nm). Non guardare mai dentro il connettore SC o nell'estremità di una fibra collegata.")}</p>
 <p class="legal"><b>{t("Trademarks.", "Marchi.")}</b> {t("Arduino® is a trademark of Arduino SA. NanoHam uses an original Arduino board but is not an Arduino product, and is not made or endorsed by Arduino. All other names and trademarks belong to their respective owners.",
  "Arduino® è un marchio di Arduino SA. La NanoHam usa una scheda Arduino originale ma non è un prodotto Arduino, e non è realizzata né approvata da Arduino. Tutti gli altri nomi e marchi appartengono ai rispettivi proprietari.")}</p>""")
     return P
