@@ -17,9 +17,10 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.1", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.2", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
+NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
 SKETCH = "https://github.com/IZ0JNY/nanoHam/tree/HEAD/reading-board/ReadingBoardADC"
 LANG = "en"
 
@@ -212,7 +213,7 @@ def chapters():
 <h3>{t("What you need", "Cosa serve")}</h3>
 {table([t("Item", "Pezzo"), t("Notes", "Note")], [
  [t("NanoHam 2.0 board", "Scheda NanoHam 2.0"), t("With the two 15-pin sockets for the Nano soldered", "Con i due zoccoli a 15 poli per il Nano saldati")],
- ["Arduino Nano ESP32", t("The version with pins", "La versione con i pin")],
+ [t(f"<a href='{NANO}'>Arduino® Nano ESP32</a>, original", f"<a href='{NANO}'>Arduino® Nano ESP32</a> originale"), t("Code ABX00083, the version with the pins already soldered", "Codice ABX00083, la versione con i pin già saldati")],
  [t("Fuse 5 × 20 mm, 1.6 A slow (T)", "Fusibile 5 × 20 mm, 1,6 A ritardato (T)"), t("Goes in holder F1", "Va nel portafusibile F1")],
  [t("2 jumpers, 2.54 mm pitch", "2 ponticelli a passo 2,54 mm"), t("For JP1 and JP2", "Per JP1 e JP2")],
  [t("DC supply, 9-15 V", "Alimentatore in continua, 9-15 V"), t("The board draws up to 1.3 A at 9 V with 2 A on the 5 V line; much less without modules", "La scheda assorbe fino a 1,3 A a 9 V con 2 A sulla linea a 5 V; molto meno senza moduli")],
@@ -250,7 +251,7 @@ def chapters():
 {ol([
  t("With the Nano <b>not</b> fitted, connect the 9-15 V supply to VIN. Check the polarity: <b>+</b> on the left, <b>-</b> on the right, as printed. If your supply has a current limit, set it to 0.5 A.", "Con il Nano <b>non</b> montato, collega l'alimentatore da 9-15 V a VIN. Controlla la polarità: <b>+</b> a sinistra, <b>-</b> a destra, come stampato. Se l'alimentatore ha il limite di corrente, mettilo a 0,5 A."),
  t("Switch on. LED <b>5V ON</b> lights up.", "Accendi. Si accende il LED <b>5V ON</b>."),
- t("With the multimeter check the POWER headers: about 5 V between 5V and GND, about 3.3 V between 3V3 and GND. If they are not there, switch off and go to chapter 12.", "Con il multimetro controlla i pettini POWER: circa 5 V fra 5V e GND, circa 3,3 V fra 3V3 e GND. Se non ci sono, spegni e vai al capitolo 12."),
+ t("With the multimeter check the POWER headers: about 5 V between 5V and GND, about 3.3 V between 3V3 and GND. If they are not there, switch off and go to chapter 13.", "Con il multimetro controlla i pettini POWER: circa 5 V fra 5V e GND, circa 3,3 V fra 3V3 e GND. Se non ci sono, spegni e vai al capitolo 13."),
  t("Switch off, wait a few seconds and fit the Nano.", "Spegni, aspetta qualche secondo e monta il Nano."),
  t(f"Load the firmware. Connect the Nano USB to the PC, open the sketch <a href='{SKETCH}'>ReadingBoardADC</a> in the Arduino IDE, choose the board <b>Arduino Nano ESP32</b> with pin numbering <b>By Arduino pin (default)</b>, then press Upload. Firmware <b>0.7.0</b> or later is needed.", f"Carica il firmware. Collega la USB del Nano al PC, apri lo sketch <a href='{SKETCH}'>ReadingBoardADC</a> nell'IDE Arduino, scegli la scheda <b>Arduino Nano ESP32</b> con numerazione dei pin <b>By Arduino pin (default)</b> e premi Carica. Serve il firmware <b>0.7.0</b> o successivo."),
  t("Disconnect the USB and switch the supply on. If the board sends nothing, press the reset button of the Nano <b>once</b>: after an upload it may stay in loading mode.", "Stacca la USB e accendi l'alimentatore. Se la scheda non trasmette, premi <b>una volta</b> il tasto reset del Nano: dopo un caricamento può restare in modalità caricamento."),
@@ -385,7 +386,7 @@ def chapters():
  "I nomi sono solo una partenza. In <b>Configurazione</b>, tabella <b>Canali</b>, cambi nome, unità, fondo scala, decimali e soglie di allarme, poi premi <b>Salva</b>. Valore mostrato = valore ricevuto × <b>Rapporto</b> + <b>Offset</b>. Esempio: con un partitore esterno 1:10 davanti a READ2, metti Rapporto 10. Per vedere CH1 in volt, scrivi V come unità.")}</p>
 <p>{t("Remove the tick on <b>Active</b> for what you have not connected. Otherwise the channels of missing modules go into the NO DATA alarm, and a READ input or an LM35 left open shows a meaningless value.",
  "Togli la spunta <b>Attivo</b> a quello che non hai collegato. Se no i canali dei moduli assenti vanno in allarme NO DATA, e un READ o un LM35 lasciato aperto mostra un valore senza senso.")}</p>
-<p>{t("Alarms, charts, CSV log and analysis work as with NanoHam 1.1 and are described in the nanoHam Console manual.", "Allarmi, grafici, log CSV e analisi funzionano come con la NanoHam 1.1 e sono descritti nel manuale della nanoHam Console.")}</p>"""]))
+<p>{t("Alarms, charts, CSV log and analysis are in chapter 11.", "Allarmi, grafici, log CSV e analisi sono nel capitolo 11.")}</p>"""]))
 
     C.append((t("Controls: inputs, outputs, relays, DAC", "Controlli: ingressi, uscite, relè, DAC"), [f"""
 <h3 class="first">{t("Inputs", "Ingressi")}</h3>
@@ -438,6 +439,51 @@ def chapters():
 {note(t("The calibration is saved in the Nano, not in the PC. If you replace the Nano, choose the board type and calibrate again. <b>Remove calibration</b> goes back to the nominal values.", "La calibrazione si salva nel Nano, non nel PC. Se cambi il Nano, scegli di nuovo il tipo di scheda e rifai la calibrazione. <b>Togli la calibrazione</b> torna ai valori nominali."))}"""]))
     C.append((t("Calibration with a multimeter", "Calibrazione con il multimetro"), []))
 
+    C.append((t("Alarms, charts, log and analysis", "Allarmi, grafici, log e analisi"), [f"""
+<h3 class="first">{t("Alarms", "Allarmi")}</h3>
+{img("alarm", 178, t("CH6 above its threshold, set to 40 °C for this example.", "CH6 sopra la soglia, messa a 40 °C per questo esempio."))}
+<p>{t("They are set for each channel in <b>Settings</b>, table <b>Channels</b>. A channel is in alarm when:", "Si impostano canale per canale in <b>Configurazione</b>, tabella <b>Canali</b>. Un canale è in allarme quando:")}</p>
+{ul([
+ t("the value is below <b>Alarm below</b> or above <b>Alarm above</b>. An empty box means no threshold;", "il valore è sotto <b>Allarme sotto</b> o sopra <b>Allarme sopra</b>. Casella vuota vuol dire nessuna soglia;"),
+ t("a logic channel is in the state chosen in <b>Alarm if</b>;", "un canale logico è nello stato scelto in <b>Allarme se</b>;"),
+ t("no data comes for more than 1 s and <b>NO DATA alarm</b> is ticked.", "non arrivano dati da più di 1 s e c'è la spunta su <b>Allarme NO DATA</b>."),
+])}
+<p>{t("The tile turns pink with a red border, the PC beeps and the title of the window starts with ALARM. With <b>Alarm window</b> ticked, a window also opens on top of the others. After the start and after Connect the alarms stay silent until the link has been up for 5 s.",
+ "Il riquadro diventa rosa con il bordo rosso, il PC suona e il titolo della finestra comincia con ALLARME. Con la spunta su <b>Finestra di allarme</b> si apre anche una finestra davanti alle altre. All'avvio e dopo Connetti gli allarmi tacciono finché il collegamento non è attivo da 5 s.")}</p>
+{warn(t("The alarms are in the PC, not in the board: with the Console closed nobody warns you.", "Gli allarmi sono nel PC, non nella scheda: a Console chiusa non avvisa nessuno."))}
+<h3>{t("Charts", "Grafici")}</h3>
+{img("charts", 178, t("The Charts page, with example values.", "La pagina Grafici, con valori d'esempio."))}
+<p>{t("They show the last 1, 5, 15, 30 or 60 minutes, with UTC times. The buttons on each chart choose the type; <b>⚙ Settings</b> takes you to its title, height and channels. The history is kept only while the Console is open: to keep the data use the log.",
+ "Mostrano gli ultimi 1, 5, 15, 30 o 60 minuti, con gli orari in UTC. I pulsanti su ogni grafico scelgono il tipo; <b>⚙ Impostazioni</b> porta a titolo, altezza e canali. La storia resta solo finché la Console è aperta: per conservare i dati usa il log.")}</p>
+{table([t("Type", "Tipo"), t("Good for", "Adatto a")], [
+ [t("Lines", "Linee"), t("voltages and currents", "tensioni e correnti")],
+ [t("Steps", "Gradini"), t("states and values that change in jumps", "stati e valori che cambiano a scatti")],
+ [t("Points", "Punti"), t("seeing each measurement", "vedere ogni singola misura")],
+ [t("Area", "Area"), t("temperatures", "temperature")],
+ [t("Bars", "Barre"), t("averages: 40 columns over the whole time shown", "medie: 40 colonne su tutto il tempo mostrato")],
+], (18, 82), "dense")}""", f"""
+<h3 class="first">{t("Log on file", "Log su file")}</h3>
+{img("log", 165)}
+{ul([
+ t("Page <b>Log</b>: tick <b>Log</b>, choose the folder and how often to write a row, from 0.1 to 3600 s, then <b>Save</b>. It goes on with the window minimised, not with the Console closed.", "Pagina <b>Log</b>: spunta <b>Registra</b>, scegli la cartella e ogni quanto scrivere una riga, da 0,1 a 3600 s, poi <b>Salva</b>. Continua con la finestra ridotta a icona, non a Console chiusa."),
+ t("One CSV file per day, in UTC, for example <code>nanoham_10GHz_20261224.csv</code>. If you do not change it, the folder is <code>Documents\\NanoHam log</code>.", "Un file CSV al giorno, in UTC, per esempio <code>nanoham_10GHz_20261224.csv</code>. Se non la cambi, la cartella è <code>Documenti\\NanoHam log</code>."),
+ t("Columns separated by a semicolon: date and time, one for each active channel, and last <b>Allarmi</b> with the alarms of that moment. Decimals have a point; a channel without data leaves the cell empty.", "Colonne separate da punto e virgola: data e ora, una per ogni canale attivo, e per ultima <b>Allarmi</b> con gli allarmi di quel momento. I decimali hanno il punto; un canale senza dati lascia la cella vuota."),
+])}
+<h3>{t("Analysis of the logs", "Analisi dei log")}</h3>
+{img("analysis", 178, t("The Analysis page: three evenings, zoomed on the last one. Example values.", "La pagina Analisi: tre serate, con lo zoom sull'ultima. Valori d'esempio."))}
+{ul([
+ t("<b>Open CSV files…</b> takes one or more files, also of different days; <b>All logs in a folder</b> takes them all.", "<b>Apri file CSV…</b> prende uno o più file, anche di giorni diversi; <b>Tutti i log della cartella</b> li prende tutti."),
+ t("Choose the channel, or click its row in the table. Drag on the chart to zoom, double click to go back. Transmissions are in pink.", "Scegli il canale, o clicca la sua riga nella tabella. Trascina sul grafico per ingrandire, doppio clic per tornare indietro. Le trasmissioni sono in rosa."),
+ t("The table gives minimum, maximum, mean, standard deviation, trend per day, sudden jumps and time without data.", "La tabella dà minimo, massimo, media, deviazione standard, tendenza al giorno, salti improvvisi e tempo senza dati."),
+ t("The text on the right sums up the period and points out what is unusual. <b>Export summary…</b> saves it to a file. All the work is done on the PC, without internet.", "Il testo a destra riassume il periodo e segnala le cose insolite. <b>Esporta riassunto…</b> lo salva in un file. Tutto il lavoro si fa sul PC, senza internet."),
+])}
+<h3>{t("Name and serial number", "Nome e numero di serie")}</h3>
+<p>{t("In <b>Settings</b> give the NanoHam a <b>name</b>, for example 10GHz: it is saved in the board, so every PC shows it. The <b>factory code</b>, S/N in the left column, comes from the Nano and is the serial number: it changes only if you replace the Nano.",
+ "In <b>Configurazione</b> dai un <b>nome</b> alla NanoHam, per esempio 10GHz: si salva nella scheda, così lo mostra ogni PC. Il <b>codice di fabbrica</b>, S/N nella colonna a sinistra, viene dal Nano ed è il numero di serie: cambia solo se sostituisci il Nano.")}</p>
+<h3>{t("Where the data are", "Dove sono i dati")}</h3>
+<p>{t("The settings of the program are in <code>%APPDATA%\\nanoHamConsole</code>, the logs in the folder you chose. Updating or uninstalling the program touches neither. Board type, Wi-Fi, name, DAC modes and calibration are in the board.",
+ "Le impostazioni del programma sono in <code>%APPDATA%\\nanoHamConsole</code>, i log nella cartella scelta. Aggiornare o disinstallare il programma non li tocca. Tipo di scheda, Wi-Fi, nome, modi del DAC e calibrazione sono nella scheda.")}</p>"""]))
+
     C.append((t("Commands from the Nano USB", "Comandi dalla USB del Nano"), [f"""
 <p>{t("Serial monitor of the Arduino IDE, 115200 baud, line ending New Line. In normal use you do not need them.", "Monitor seriale dell'IDE Arduino, 115200 baud, fine riga «A capo (NL)». Nell'uso normale non servono.")}</p>
 {table([t("Command", "Comando"), t("What it does", "Cosa fa")], [
@@ -448,7 +494,7 @@ def chapters():
  ["<code>WIFI MODE BOTH</code>", t("fiber and Wi-Fi; FIBER or WIFI for one only", "fibra e Wi-Fi; FIBER o WIFI per uno solo")],
  ["<code>LABEL 10GHz</code>", t("gives the board a name", "dà un nome alla scheda")],
 ], (34, 66), "dense")}
-<h2 id="c12">12. {t("Troubleshooting", "Problemi comuni")}</h2>
+<h2 id="c13">13. {t("Troubleshooting", "Problemi comuni")}</h2>
 {table([t("What you see", "Cosa vedi"), t("What to do", "Cosa fare")], [
  [t("5V ON does not light", "5V ON non si accende"), t("Check polarity and voltage at VIN, then fuse F1. Remove any voltage from RESET. If the fuse blows again, disconnect the modules and look for a short circuit", "Controlla polarità e tensione su VIN, poi il fusibile F1. Togli l'eventuale tensione da RESET. Se il fusibile salta di nuovo, scollega i moduli e cerca un corto")],
  [t("NO DATA with the fiber", "NO DATA in fibra"), t("Is the board on? Swap the two fibers at one end only. Check TX and RX, 3.3 V on the modules, and press the Nano reset button once", "La scheda è accesa? Scambia le due fibre da un lato solo. Controlla TX e RX, i 3,3 V sui moduli, e premi una volta il reset del Nano")],
@@ -512,7 +558,8 @@ def html():
 {note(t("<b>Preliminary document.</b> The board has not been built yet, and firmware 0.7.0 has not been tried on a real 2.0 board. The electrical values are simulated or calculated, not measured. The numbers in the program windows are examples. Text and values may change after the prototype.",
  "<b>Documento preliminare.</b> La scheda non è ancora stata costruita e il firmware 0.7.0 non è stato provato su una 2.0 vera. I valori elettrici sono simulati o calcolati, non misurati. I numeri nelle finestre del programma sono esempi. Testi e valori possono cambiare dopo il prototipo."))}
 <h2 class="ct">{t("Contents", "Indice")}</h2><ul class="toc">{"".join(toc)}</ul>
-<h3>{t("Which version", "Per quale versione")}</h3><p>{t("Board NanoHam 2.0, firmware 0.7.0 and nanoHam Console 0.7.0. The technical data are in the NanoHam 2.0 datasheet.", "Scheda NanoHam 2.0, firmware 0.7.0 e nanoHam Console 0.7.0. I dati tecnici sono nel datasheet della NanoHam 2.0.")}</p>"""
+<h3>{t("Which version", "Per quale versione")}</h3><p>{t("Board NanoHam 2.0, firmware 0.7.0 and nanoHam Console 0.7.0. The technical data are in the NanoHam 2.0 datasheet.", "Scheda NanoHam 2.0, firmware 0.7.0 e nanoHam Console 0.7.0. I dati tecnici sono nel datasheet della NanoHam 2.0.")}</p>
+<p class="small">{t("Arduino® is a trademark of Arduino S.r.l. The other names belong to their owners. NanoHam is a DC-Lab project: it is not an Arduino product.", "Arduino® è un marchio di Arduino S.r.l. Gli altri nomi appartengono ai rispettivi proprietari. La NanoHam è un progetto DC-Lab: non è un prodotto Arduino.")}</p>"""
     body.insert(0, cover)
     out = ""
     for i, p in enumerate(body, 1):
