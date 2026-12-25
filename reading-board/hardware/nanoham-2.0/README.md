@@ -87,7 +87,7 @@ Con 10 kΩ e 100 nF il taglio era 159 Hz, circa -0,4 dB a 50 Hz.
 | Reset | da 3,3 a 24 V, rovesciato, impulso di 100 ms | spegne già con 3,3 V, riparte da solo; rovesciato non fa nulla |
 | Alimentazione | 9, 12 e 15 V, da 0,3 a 2 A, avvio e gradino di carico | 5 V pronti in circa 4 ms, ondulazione sotto 10 mV; con 2 A assorbe 1,3 A a 9 V e 0,8 A a 15 V |
 
-Resistenze, condensatori, filtri e partitori sono simulati con i valori veri. Operazionali, diodi, transistor, fotoaccoppiatore, bobina dei
+Circuiti e risultati completi sono in `sim/`; `sim/tutte.sh` li ripete (serve ngspice). Resistenze, condensatori, filtri e partitori sono simulati con i valori veri. Operazionali, diodi, transistor, fotoaccoppiatore, bobina dei
 relè e switching hanno modelli semplificati costruiti sui dati dei datasheet: la compensazione interna dell'AP63205 e l'induttanza della bobina
 sono stime. Temperatura di U7 calcolata: circa +40 °C a 1,5 A e +60 °C a 2 A continui. Non simulati: Nano e Wi-Fi, disturbi irradiati,
 stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza accorgimenti), calore reale.

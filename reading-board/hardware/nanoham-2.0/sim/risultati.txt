@@ -1,0 +1,140 @@
+##### 1_ingressi.py
+== DC e sovratensione
+READ1 75k  Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ1 75k  Vin   0.10  ADC  0.0571  ideale  0.0571  err -0.0000  nodo  0.057  Iin      0.6 uA
+READ1 75k  Vin   2.50  ADC  1.4284  ideale  1.4286  err -0.0002  nodo  1.429  Iin     14.3 uA
+READ1 75k  Vin   4.50  ADC  2.5710  ideale  2.5714  err -0.0004  nodo  2.571  Iin     25.7 uA
+READ1 75k  Vin   5.00  ADC  2.8567  ideale  2.8571  err -0.0004  nodo  2.857  Iin     28.6 uA
+READ1 75k  Vin  24.00  ADC  3.2745  ideale 13.7143  err -10.4398  nodo  3.928  Iin    267.6 uA
+READ1 75k  Vin  -5.00  ADC  0.0250  ideale -2.8571  err +2.8821  nodo -0.582  Iin    -58.9 uA
+READ2 1M   Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ2 1M   Vin   0.60  ADC  0.0545  ideale  0.0545  err -0.0000  nodo  0.055  Iin      0.5 uA
+READ2 1M   Vin  15.00  ADC  1.3634  ideale  1.3636  err -0.0002  nodo  1.364  Iin     13.6 uA
+READ2 1M   Vin  27.00  ADC  2.4542  ideale  2.4545  err -0.0004  nodo  2.455  Iin     24.5 uA
+READ2 1M   Vin  30.00  ADC  2.7269  ideale  2.7273  err -0.0004  nodo  2.727  Iin     27.3 uA
+READ2 1M   Vin  48.00  ADC  3.2745  ideale  4.3636  err -1.0891  nodo  3.823  Iin     44.2 uA
+READ2 1M   Vin -30.00  ADC  0.0250  ideale -2.7273  err +2.7523  nodo -0.560  Iin    -29.4 uA
+READ3/4 470k Vin   0.00  ADC  0.0250  ideale  0.0000  err +0.0250  nodo  0.000  Iin     -0.0 uA
+READ3/4 470k Vin   0.30  ADC  0.0526  ideale  0.0526  err -0.0000  nodo  0.053  Iin      0.5 uA
+READ3/4 470k Vin   7.50  ADC  1.3156  ideale  1.3158  err -0.0002  nodo  1.316  Iin     13.2 uA
+READ3/4 470k Vin  13.50  ADC  2.3681  ideale  2.3684  err -0.0004  nodo  2.368  Iin     23.7 uA
+READ3/4 470k Vin  15.00  ADC  2.6312  ideale  2.6316  err -0.0004  nodo  2.632  Iin     26.3 uA
+READ3/4 470k Vin  24.00  ADC  3.2745  ideale  4.2105  err -0.9360  nodo  3.817  Iin     42.9 uA
+READ3/4 470k Vin -15.00  ADC  0.0250  ideale -2.6316  err +2.6566  nodo -0.561  Iin    -30.7 uA
+== AC attenuazione dB rispetto alla continua
+READ1 75k {'g50': -14.9, 'g100': -25.2, 'g1k': -64.6, 'g20k': -116.6} f3dB 13.84054
+READ2 1M {'g50': -20.0, 'g100': -31.3, 'g1k': -71.1, 'g20k': -123.1} f3dB 10.72668
+READ3/4 470k {'g50': -19.2, 'g100': -30.5, 'g1k': -70.3, 'g20k': -122.3} f3dB 11.20733
+== transitorio: gradino 0-60%, ripple 50/100 Hz 10% del fondo scala
+READ1 75k assestamento 1% 52 ms ripple 50Hz residuo 1.808% del fondo scala (ingresso 10%) media ok 0.5999
+READ2 1M assestamento 1% 63 ms ripple 50Hz residuo 1.002% del fondo scala (ingresso 10%) media ok 0.5999
+READ3/4 470k assestamento 1% 61 ms ripple 50Hz residuo 1.092% del fondo scala (ingresso 10%) media ok 0.5999
+== Monte Carlo 300 schede a 80% fs: R 1%, Vos 4.5mV, a 25 e 60 C (100ppm)
+READ1 75k 25 C errore prima della taratura: min -0.93% max +0.94%
+READ1 75k 60 C errore prima della taratura: min -0.91% max +0.99%
+READ1 75k 85 C errore prima della taratura: min -1.02% max +1.02%
+READ2 1M 25 C errore prima della taratura: min -1.87% max +1.82%
+READ2 1M 60 C errore prima della taratura: min -1.94% max +1.95%
+READ2 1M 85 C errore prima della taratura: min -2.32% max +2.07%
+READ3/4 470k 25 C errore prima della taratura: min -1.45% max +1.54%
+READ3/4 470k 60 C errore prima della taratura: min -1.85% max +1.51%
+READ3/4 470k 85 C errore prima della taratura: min -1.67% max +1.97%
+== LM35: 10k/1u
+LM35 60C -> letto 59.93 C, assestamento 1% 48 ms
+##### 2_dac.py
+== DAC: codice->uscita con carichi, op-amp a 5,0 V
+carico 1000000 ['0.1->0.100', '1.0->1.000', '2.5->2.500', '4.0->4.000', '4.9->4.900', '5.0->4.954']
+carico 100000 ['0.1->0.100', '1.0->0.999', '2.5->2.498', '4.0->3.996', '4.9->4.895', '5.0->4.945']
+carico 10000 ['0.1->0.099', '1.0->0.990', '2.5->2.475', '4.0->3.960', '4.9->4.851', '5.0->4.858']
+carico 1000 ['0.1->0.091', '1.0->0.909', '2.5->2.273', '4.0->3.636', '4.9->4.131', '5.0->4.131']
+tolleranze: 300 casi, ref MCP4728 2.007-2.089, Vos, 0.1% R; uscita nominale 4 V, carico 1M
+errore senza taratura -2.3% .. 2.5%
+== stabilita' e gradino con cavi/carichi capacitivi
+100p finale 3.960 sovraelongazione 0.1% assestamento 1 us
+1n finale 3.960 sovraelongazione 0.1% assestamento 1 us
+10n finale 3.960 sovraelongazione 0.0% assestamento 5 us
+100n finale 3.960 sovraelongazione 0.0% assestamento 46 us
+1u finale 3.960 sovraelongazione 0.0% assestamento 460 us
+##### 3_in_rele_led.py
+== IN1/IN2: VIH 2.475, VIL 0.825
+JP on aperto                 pin 3.228 ALTO  LED 0.00 mA  I3v3 0.03 mA  IN 3.23 V
+JP on chiuso 0 ohm           pin 0.000 BASSO  LED 0.33 mA  I3v3 1.83 mA  IN 0.00 V
+JP on contatto 100 ohm       pin 0.172 BASSO  LED 0.30 mA  I3v3 1.72 mA  IN 0.17 V
+JP on contatto umido 100k    pin 3.160 ALTO  LED 0.00 mA  I3v3 0.06 mA  IN 3.16 V
+JP on, 3.235V, aperto        pin 3.165 ALTO  LED 0.00 mA  I3v3 0.03 mA  IN 3.17 V
+JP off scollegato            pin 0.000 BASSO  LED 0.00 mA  I3v3 0.00 mA  IN 0.00 V
+JP off ext 3.3               pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 V
+JP off ext 2.8 (GPIO)        pin 2.797 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 2.80 V
+JP off ext 0                 pin 0.000 BASSO  LED 0.00 mA  I3v3 0.00 mA  IN 0.00 V
+JP off errore 5V             pin 3.898 ALTO  LED 0.00 mA  I3v3 -0.11 mA  IN 5.00 V
+JP off errore 12V 100ohm     pin 3.918 ALTO  LED 0.00 mA  I3v3 -0.24 mA  IN 6.32 V
+JP on + ext 3.3 (errore)     pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 V
+JP on + ext 0V               pin 0.172 BASSO  LED 0.30 mA  I3v3 1.72 mA  IN 0.17 V
+rimbalzi 1.2 ms: basso dopo 2.07 ms, rilascio alto dopo 1.77 ms, max dopo discesa 0.82 V
+== OUT e LED: I = 0.33 mA
+== rele': tensione bobina (scatto max 4.0 V a 23C, scala col rame)
+0C 5V=4.95: bobina 4.949 V, serve 3.64 V -> ok
+0C 5V=4.6: bobina 4.599 V, serve 3.64 V -> ok
+25C 5V=4.95: bobina 4.949 V, serve 4.03 V -> ok
+25C 5V=4.6: bobina 4.599 V, serve 4.03 V -> ok
+50C 5V=4.95: bobina 4.949 V, serve 4.42 V -> ok
+50C 5V=4.6: bobina 4.599 V, serve 4.42 V -> ok
+60C 5V=4.95: bobina 4.949 V, serve 4.58 V -> ok
+60C 5V=4.6: bobina 4.599 V, serve 4.58 V -> ok
+70C 5V=4.95: bobina 4.949 V, serve 4.73 V -> ok
+70C 5V=4.6: bobina 4.599 V, serve 4.73 V -> NON GARANTITO
+85C 5V=4.95: bobina 4.949 V, serve 4.97 V -> NON GARANTITO
+85C 5V=4.6: bobina 4.599 V, serve 4.97 V -> NON GARANTITO
+scatto: corrente 80% dopo 1.01 ms, rilascio 10% dopo 1.00 ms, picco drain 5.75 V (max 30)
+disturbo di 60 us all'accensione: bobina 1.96 mA su 21.1 (scatta da circa 16.9)
+##### 4_reset.py
+== reset: EN deve scendere sotto 1.05 V, risalire sopra 1.23 V
+J18     0 V  Vin 9: LED   0.00 mA  EN  9.540 V  accesa  P per resistenza 0 mW
+J18     0 V  Vin 15: LED   0.00 mA  EN 15.540 V  accesa  P per resistenza 0 mW
+J18   3.3 V  Vin 9: LED   1.08 mA  EN  0.017 V  SPENTA  P per resistenza 1 mW
+J18   3.3 V  Vin 15: LED   1.08 mA  EN  0.027 V  SPENTA  P per resistenza 1 mW
+J18   4.5 V  Vin 9: LED   1.67 mA  EN  0.011 V  SPENTA  P per resistenza 3 mW
+J18   4.5 V  Vin 15: LED   1.67 mA  EN  0.018 V  SPENTA  P per resistenza 3 mW
+J18     5 V  Vin 9: LED   1.91 mA  EN  0.009 V  SPENTA  P per resistenza 4 mW
+J18     5 V  Vin 15: LED   1.91 mA  EN  0.015 V  SPENTA  P per resistenza 4 mW
+J18    12 V  Vin 9: LED   5.39 mA  EN  0.003 V  SPENTA  P per resistenza 29 mW
+J18    12 V  Vin 15: LED   5.39 mA  EN  0.005 V  SPENTA  P per resistenza 29 mW
+J18    24 V  Vin 9: LED  11.37 mA  EN  0.002 V  SPENTA  P per resistenza 129 mW
+J18    24 V  Vin 15: LED  11.37 mA  EN  0.003 V  SPENTA  P per resistenza 129 mW
+J18   -24 V  Vin 9: LED -11.65 mA  EN  9.540 V  accesa  P per resistenza 136 mW
+J18   -24 V  Vin 15: LED -11.65 mA  EN 15.540 V  accesa  P per resistenza 136 mW
+impulso 100 ms: spenta dopo 0.035 ms, riabilitata 0.12 ms dopo la fine
+opto caldo con 20 uA di perdita: EN 7.0
+##### 5_alimentazione.py
+== 5a avvio e gradini di carico (modello medio)
+Vin 9 carico 0.3 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.19 A
+Vin 9 carico 1.0 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.64 A
+Vin 9 carico 2.0 A: spunto 12 A, picco sul 5x20/TVS 9.0 V, I2t 0.003 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 1.29 A
+Vin 12 carico 0.3 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.14 A
+Vin 12 carico 1.0 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.48 A
+Vin 12 carico 2.0 A: spunto 16 A, picco sul 5x20/TVS 12.0 V, I2t 0.006 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 0.96 A
+Vin 15 carico 0.3 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.003, regime 5.000, minimo sul gradino 4.997, assorbimento 0.11 A
+Vin 15 carico 1.0 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.009, regime 5.000, minimo sul gradino 4.991, assorbimento 0.38 A
+Vin 15 carico 2.0 A: spunto 20 A, picco sul 5x20/TVS 15.0 V, I2t 0.009 A2s, 5V pronto in 3.8 ms, massimo 5.018, regime 5.000, minimo sul gradino 4.981, assorbimento 0.76 A
+== 5b commutazione 1.1 MHz: ripple, 4.7uH, duty fisso
+Vin 9 L 4.7u: ripple 4.4 mV, corrente bobina 1.79-2.21 A (limite 2.5 min), media 5.00 V
+Vin 9 L 3.3u: ripple 3.1 mV, corrente bobina 1.70-2.30 A (limite 2.5 min), media 5.00 V
+Vin 12 L 4.7u: ripple 7.0 mV, corrente bobina 1.71-2.29 A (limite 2.5 min), media 5.00 V
+Vin 12 L 3.3u: ripple 4.6 mV, corrente bobina 1.60-2.40 A (limite 2.5 min), media 5.00 V
+Vin 15 L 4.7u: ripple 9.1 mV, corrente bobina 1.66-2.34 A (limite 2.5 min), media 5.00 V
+Vin 15 L 3.3u: ripple 5.8 mV, corrente bobina 1.53-2.47 A (limite 2.5 min), media 5.00 V
+== 5c 3,3 V: AMS1117 medio con 100u tantalio (ESR 1.7) e gradino
+gradino 50->500 mA: min 3.13 max 3.46 regime 3.300 V
+== termica (calcolo)
+Vin 9 1.0 A: AP63205 0.22 W -> +20 C (89 C/W) bobina 0.04 W
+Vin 9 1.5 A: AP63205 0.42 W -> +37 C (89 C/W) bobina 0.09 W
+Vin 9 2.0 A: AP63205 0.68 W -> +61 C (89 C/W) bobina 0.15 W
+Vin 12 1.0 A: AP63205 0.24 W -> +21 C (89 C/W) bobina 0.04 W
+Vin 12 1.5 A: AP63205 0.43 W -> +39 C (89 C/W) bobina 0.09 W
+Vin 12 2.0 A: AP63205 0.69 W -> +61 C (89 C/W) bobina 0.15 W
+Vin 15 1.0 A: AP63205 0.26 W -> +23 C (89 C/W) bobina 0.04 W
+Vin 15 1.5 A: AP63205 0.46 W -> +41 C (89 C/W) bobina 0.09 W
+Vin 15 2.0 A: AP63205 0.71 W -> +63 C (89 C/W) bobina 0.15 W
+3V3 a 0.1 A: 0.17 W -> +10..15 C
+3V3 a 0.3 A: 0.51 W -> +31..46 C
+3V3 a 0.5 A: 0.85 W -> +51..76 C
