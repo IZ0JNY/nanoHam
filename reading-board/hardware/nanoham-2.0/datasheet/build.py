@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.19", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.20", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -237,6 +237,18 @@ def opt_ina():
     return svg(322, 106, b)
 
 
+def opt_ina260():
+    b = pins(4, 14, "I2C 1/2", ("5V", "3V3", "GND", "SCL", "SDA"), 46)
+    b += modpins(150, 22, 66, "INA260", ("VCC", "GND", "SCL", "SDA"), ("0x40", "Optional"))
+    b += "".join(line((76, 43 + 16 * i), (116, 35 + 16 * i)) for i in range(4))
+    for y, n, l, u in ((36, "VIN+", t("Supply", "Alimentatore"), "max 36 V DC"), (80, "VIN-", t("Load", "Carico"), "max 15 A")):
+        b += f'<rect class="p" x="216" y="{y - 6}" width="28" height="12"/>' + txt(230, y + 3, n) + line((244, y), (262, y)) + txt(253, y - 4, "+")
+        b += box(262, y - 15, 74, 30, l, (u,)) + line((336, y), (350, y)) + txt(343, y - 4, "-")
+    b += line((350, 36), (350, 128), (50, 128)) + box(4, 117, 46, 22, "GND", (), "n")
+    b += txt(200, 123, t("thin wire, no load current", "filo sottile, senza la corrente del carico"))
+    return svg(356, 142, b)
+
+
 def opt_acs():
     b = pins(4, 10, "POWER", ("5V", "GND"), 46) + pins(4, 64, "READ1", ("+", "-"), 46)
     b += modpins(150, 22, 66, "ACS712", ("VCC", "GND", "OUT"), ("30 A", "Optional"))
@@ -277,8 +289,8 @@ def pages():
 ])}</div><div><h2>Optional</h2>{ul([
  t("Precision ADC, 15 bit, 0-10 V: 2 channels per module, up to 4 more channels", "ADC di precisione a 15 bit, 0-10 V: 2 canali per modulo, fino a 4 canali in più"),
  t("Optical fiber link up to 10 km (module rating), no metal connection to the PC", "Collegamento in fibra ottica fino a 10 km (dato del modulo), senza conduttori verso il PC"),
- t("INA219 current and voltage module", "Modulo INA219 per corrente e tensione"),
- t("ACS712 current sensor, 30 A", "Sensore di corrente ACS712 da 30 A"),
+ t("INA260 current and voltage module, 15 A, 36 V (recommended)", "Modulo INA260 per corrente e tensione, 15 A, 36 V (consigliato)"),
+ t("Also INA219 (3.2 A) and ACS712 (30 A)", "Anche INA219 (3,2 A) e ACS712 (30 A)"),
 ])}<h2>{t("Applications", "Applicazioni")}</h2>{ul([
  t("Remote monitoring and control over Wi-Fi or optical fiber (Optional)", "Monitoraggio e controllo remoto su Wi-Fi o fibra ottica (Optional)"),
  t("Bench supplies and test equipment", "Alimentatori da banco e strumenti di prova"),
@@ -354,7 +366,7 @@ def pages():
  ["RESET 5-24V", "J18", head, "+, -", t("Isolated remote reset", "Reset remoto isolato")],
  ["LM35 T1", "U2", head, "5V, GND, OUT", t("Temperature probe 1: LM35, 2-150 °C (LM35D: 2-100 °C)", "Sonda di temperatura 1: LM35, 2-150 °C (LM35D: 2-100 °C)")],
  ["LM35 T2", "U3", head, "5V, GND, OUT", t("Temperature probe 2: LM35, 2-150 °C (LM35D: 2-100 °C)", "Sonda di temperatura 2: LM35, 2-150 °C (LM35D: 2-100 °C)")],
- ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("For DFR1184 and INA219 modules (Optional)", "Per i moduli DFR1184 e INA219 (Optional)")],
+ ["I2C 1", "J7", head, "5V, 3V3, GND, SCL, SDA", t("For DFR1184, INA260 and INA219 modules (Optional)", "Per i moduli DFR1184, INA260 e INA219 (Optional)")],
  ["I2C 2", "J11", head, "5V, 3V3, GND, SCL, SDA", t("Same bus as I2C 1", "Stesso bus di I2C 1")],
  ["POWER 5V", "J8", head, "5V, GND", t("5 V supply for Optional modules", "Alimentazione 5 V per moduli Optional")],
  ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V supply for Optional modules", "Alimentazione 3,3 V per moduli Optional")],
@@ -388,7 +400,8 @@ def pages():
 ], (25, 75))}
 <h2>{t("I²C addresses", "Indirizzi I²C")}</h2>{table([t("Address", "Indirizzo"), t("Device", "Dispositivo"), ""], [
  ["0x60", "MCP4728", t("On board", "A bordo")],
- ["0x40", "INA219", t("Optional, external", "Optional, esterno")],
+ ["0x40", t("INA260 or INA219", "INA260 o INA219"), t("Optional, external", "Optional, esterno")],
+ ["0x41", "INA260", t("Optional, with the module jumper A0 soldered", "Optional, con il ponticello A0 del modulo saldato")],
  ["0x48, 0x49", "DFR1184", t("Optional, external, one or two modules", "Optional, esterno, uno o due moduli")],
 ], (25, 25, 50))}
 <h2>{t("Mechanical data", "Dati meccanici")}</h2><div class="mech"><figure>{mech()}</figure><div>{ul([
@@ -452,13 +465,24 @@ def pages():
  [t("Supported modules", "Moduli supportati"), t("2: 4 channels, plus the 4 READ inputs on the board", "2: 4 canali, oltre ai 4 ingressi READ della scheda")],
 ], (45, 55))}<p class="small">{t("Set the module selector to I²C, and the addresses to 0x48 and 0x49, with the power off: the module reads them only at power-on.",
  "Metti il selettore del modulo su I²C e gli indirizzi su 0x48 e 0x49 a scheda spenta: il modulo li legge solo all'accensione.")}</p><p class="small">{t("Manufacturer", "Produttore")}: {link("www.dfrobot.com/product-2917.html")}</p></div><figure>{opt_adc()}</figure></div>
-<div class="two"><div><h3>{t("Current and voltage: INA219", "Corrente e tensione: INA219")}</h3><figure>{opt_ina()}</figure>
-<p class="small">{t("A monitor that measures the current through a shunt, and the voltage, of a DC line. Use it for the supply of a device. It connects to I²C at address 0x40, with 3.3 V supply. Up to 26 V, and up to 3.2 A with the 0.1 Ω shunt; 12 bit.",
- "Un monitor che misura la corrente su uno shunt, e la tensione, di una linea in continua. Serve per l'alimentazione di un apparato. Si collega all'I²C con indirizzo 0x40, alimentato a 3,3 V. Fino a 26 V, e fino a 3,2 A con lo shunt da 0,1 Ω; 12 bit.")}</p>
+<h3>{t("Current and voltage, recommended: Adafruit INA260 (4226)", "Corrente e tensione, consigliato: Adafruit INA260 (4226)")}</h3>
+<div class="opt"><div>{table([t("Parameter", "Parametro"), t("Value", "Valore")], [
+ [t("Current", "Corrente"), t("15 A continuous, in both directions", "15 A continui, nei due versi")],
+ [t("Voltage", "Tensione"), t("0-36 V DC", "0-36 V in continua")],
+ [t("Resolution", "Risoluzione"), t("1.25 mA, 1.25 mV", "1,25 mA, 1,25 mV")],
+ [t("Current error, max", "Errore di corrente, max"), t("0.15% + 5 mA (chip data, TI)", "0,15% + 5 mA (dato del chip, TI)")],
+ [t("Shunt", "Shunt"), t("2 mΩ, inside the chip", "2 mΩ, interno al chip")],
+ [t("Supply", "Alimentazione"), t("<b>3.3 V, never 5 V here</b>", "<b>3,3 V, qui mai 5 V</b>")],
+], (42, 58))}</div><figure>{opt_ina260()}</figure></div>
+<p class="small">{t("Connects to I2C 1 or I2C 2 and is recognized automatically: current on CH10, voltage on CH14. It needs firmware and Console 0.7.0. The load return goes straight to the supply minus, not through NanoHam. Not isolated: never use it on high voltage. If an INA219 is also fitted, solder jumper A0 (address 0x41): only the INA260 is read.",
+ "Si collega a I2C 1 o I2C 2 e viene riconosciuto da solo: corrente su CH10, tensione su CH14. Richiede firmware e Console 0.7.0. Il ritorno del carico va diretto al meno dell'alimentatore, non attraverso la NanoHam. Non è isolato: mai sull'alta tensione. Se c'è anche un INA219, salda il ponticello A0 (indirizzo 0x41): si legge solo l'INA260.")} {t("Manufacturer", "Produttore")}: <a href="https://www.adafruit.com/product/4226">www.adafruit.com/product/4226</a></p>
+<div class="two"><div><h3>{t("Low currents: INA219", "Correnti basse: INA219")}</h3><figure>{opt_ina()}</figure>
+<p class="small">{t("Measures the current through a shunt, and the voltage, of a DC line. It connects to I²C at address 0x40, with 3.3 V supply. Up to 26 V, and up to 3.2 A with the 0.1 Ω shunt; 12 bit.",
+ "Misura la corrente su uno shunt, e la tensione, di una linea in continua. Si collega all'I²C con indirizzo 0x40, alimentato a 3,3 V. Fino a 26 V, e fino a 3,2 A con lo shunt da 0,1 Ω; 12 bit.")}</p>
 <p class="small">{t("Chip manufacturer", "Produttore del chip")}: {link("www.ti.com/product/INA219")}</p></div>
 <div><h3>{t("Higher currents: ACS712, 30 A", "Correnti più alte: ACS712, 30 A")}</h3><figure>{opt_acs()}</figure>
-<p class="small">{t("A Hall-effect sensor: the measured current stays isolated from the output. Use it for lines above 3 A. The output goes to READ1, the supply comes from POWER 5V. Range ±30 A, 66 mV/A, 2.5 V at zero current, error ±1.5% at 25 °C.",
- "Un sensore a effetto Hall: la corrente misurata resta isolata dall'uscita. Serve per le linee sopra i 3 A. L'uscita va su READ1, l'alimentazione arriva da POWER 5V. Campo ±30 A, 66 mV/A, 2,5 V a corrente zero, errore ±1,5% a 25 °C.")}</p>
+<p class="small">{t("A Hall-effect sensor: the measured current stays isolated from the output. Use it for lines above 15 A. The output goes to READ1, the supply comes from POWER 5V. Range ±30 A, 66 mV/A, 2.5 V at zero current, error ±1.5% at 25 °C.",
+ "Un sensore a effetto Hall: la corrente misurata resta isolata dall'uscita. Serve per le linee sopra i 15 A. L'uscita va su READ1, l'alimentazione arriva da POWER 5V. Campo ±30 A, 66 mV/A, 2,5 V a corrente zero, errore ±1,5% a 25 °C.")}</p>
 <p class="small">{t("Chip manufacturer", "Produttore del chip")}: <a href="https://www.allegromicro.com/en/products/sense/current-sensor-ics/integrated-current-sensors/acs712">www.allegromicro.com, ACS712</a></p></div></div>""")
 
     P.append(f"""<h2>{t("Optional modules: optical fiber", "Moduli Optional: fibra ottica")}</h2>
@@ -481,7 +505,7 @@ def pages():
  "Il modulo emette luce laser infrarossa invisibile (1310 nm). Non guardare mai dentro il connettore SC o nell'estremità di una fibra collegata.")}</p>
 <h2>{t("Installation notes and limits", "Note di installazione e limiti")}</h2>{ul([
  t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
- t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
+ t("Never connect high voltage to the READ inputs, to an ADC module or to an INA module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ, a un modulo ADC o a un modulo INA. Usa un partitore adatto alla tensione, con uscita protetta."),
  t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
  t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
  t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
