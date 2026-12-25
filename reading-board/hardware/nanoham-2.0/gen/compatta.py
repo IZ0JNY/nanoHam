@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Studio di piazzamento compatto (senza piste): stessi componenti e isolamenti, fori e connettori non compatibili con la v1.1.
+
+Tutti i connettori stanno sui bordi con l'imbocco verso l'esterno: morsetti a vite e connettori a 90 gradi. Quelli piccoli della
+v1.1 sono riuniti in file doppie (UNITI). J19 è solo spazio riservato agli ingressi digitali.
+
+Uso: /usr/bin/python3 gen/compatta.py netlist.net uscita.kicad_pcb
+Segnala ingombri sovrapposti o fuori scheda e la distanza minima tra i piedini dei tre lati isolati.
+"""
+import os
+import re
+import sys
+
+import pcbnew
+from pcbnew import FromMM, ToMM, VECTOR2I
+
+W, H, OX, OY = 80.0, 82.0, 100.0, 60.0
+LIBS = "/usr/share/kicad/footprints"
+LOCAL = __file__.rsplit("/", 2)[0] + "/lib"
+SO8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+R06, C06 = "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metric"
+FP = {"U1": SO8, "U4": SO8, "C11": C06, "C12": "Capacitor_SMD:CP_Elec_6.3x7.7", "R4": R06, "D0": "LED_SMD:LED_0603_1608Metric"}
+FP.update({f"R{n}": R06 for n in (7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26)})
+FP.update({f"C{n}": C06 for n in range(3, 9)})
+FP.update({f"D{n}": "LED_SMD:LED_0603_1608Metric" for n in range(1, 5)})
+
+HDR = "Connector_PinHeader_2.54mm:PinHeader_%s_P2.54mm_Horizontal"
+FP.update({"J15": HDR % "1x02", "J17": HDR % "1x03"})
+UNITI = {"J5": ("I/O", HDR % "2x04", {"J5", "J6"}), "J13": ("Vout", HDR % "2x04", {"J9", "J12", "J13"}),
+         "J11": ("I2C", HDR % "2x05", {"J7", "J11"}), "J8": ("5V 3V3", HDR % "2x02", {"J8", "J14"}),
+         "U2": ("Sonde", HDR % "2x03", {"U2", "U3"})}
+NUOVI = {"J19": ("ingressi digitali", "NanoHam:TB_XY302V-3.5-3P")}            # spazio riservato: funzione da definire
+
+POS = {
+    "H1": (4, 4, 0), "H2": (76, 4, 0), "H5": (4, 78, 0), "H6": (76, 78, 0),
+    # alimentazione, tutta sul lato sinistro e in basso
+    "U7": (16.19, 44.75, 180), "F1": (4.6, 66.2, 0), "J10": (9.7, 78.3, 0), "C9": (22.3, 77.0, 180), "C10": (30.6, 76.0, 90),
+    "U12": (36.6, 67.3, 180), "C23": (31.6, 71.6, 0), "J18": (41.6, 78.3, 0), "R36": (45.4, 64.6, 0), "R37": (45.4, 71.4, 0),
+    "D8": (45.4, 68.0, 0),
+    "C13": (32.6, 31.4, 0), "U8": (32.8, 39.4, 0), "C11": (38.9, 43.0, 90), "C12": (43.8, 39.4, 0), "R4": (30.0, 45.6, 0), "D0": (33.6, 45.6, 0),
+    # ingressi: morsetti sul bordo alto, partitori e operazionali subito sotto
+    "J1": (14.2, 3.7, 180), "J2": (21.8, 3.7, 180), "J3": (29.4, 3.7, 180), "J4": (37.0, 3.7, 180), "J13": (42.0, 6.7, 90),
+    "U4": (36.2, 14.2, 0), "U1": (36.2, 22.6, 0), "C21": (36.2, 10.4, 0), "C22": (36.2, 18.8, 0),
+    "A1": (69.0, 41.6, 180),
+    # connettori sul bordo destro
+    "J15": (75.8, 9.3, 0), "J5": (73.3, 15.8, 0), "J19": (76.3, 34.4, 90),
+    "J11": (73.3, 38.4, 0), "J8": (73.3, 52.2, 0), "U2": (73.3, 58.4, 0), "J17": (75.8, 67.1, 0),
+    # DAC sopra il suo morsetto
+    "J16": (55.2, 76.8, 0), "U10": (56.8, 58.0, 0), "C14": (56.8, 54.6, 0), "C15": (56.8, 52.2, 0), "R29": (56.8, 61.4, 0),
+    "U11": (65.4, 60.0, 0), "C16": (65.4, 56.4, 0), "FB1": (62.6, 54.2, 0), "R30": (61.8, 64.2, 0), "R31": (61.8, 65.9, 0),
+    "R33": (68.6, 64.2, 0), "R34": (68.6, 65.9, 0), "R32": (57.4, 68.0, 0), "R35": (63.6, 68.0, 0), "D6": (57.4, 70.1, 0), "D7": (63.6, 70.1, 0),
+}
+for i, (a, b, c, s, k) in enumerate((("R15", "R16", "C17", "R19", "C5"), ("R20", "R21", "C18", "R22", "C6"),
+                                     ("R7", "R8", "C19", "R9", "C3"), ("R10", "R11", "C20", "R12", "C4"))):
+    x, y = (30.2 if i % 2 == 0 else 42.2), 12.4 + 8.4 * (i // 2)
+    for j, r in enumerate((a, b, c)):
+        POS[r] = (x, y + 1.7 * j, 0)
+    POS[s], POS[k] = (48.6, 10.6 + 3.6 * i, 0), (48.6, 12.3 + 3.6 * i, 0)
+for i, (r, c) in enumerate((("R18", "C8"), ("R17", "C7"))):
+    POS[r], POS[c] = (48.6, 28.6 + 3.6 * i, 0), (48.6, 30.3 + 3.6 * i, 0)
+for i in range(4):
+    POS[f"D{i + 1}"], POS[f"R{23 + i}"] = (32.0 + 4.2 * i, 52.6, 90), (32.0 + 4.2 * i, 56.2, 90)
+
+txt = open(sys.argv[1]).read()
+comps = {}
+for b in re.split(r'\n    \(comp ', txt[txt.index("(components"):txt.index("(libparts")])[1:]:
+    g = lambda k: (re.search(r'\(%s "([^"]*)"\)' % k, b) or [0, ""])[1]
+    comps[g("ref")] = (g("value"), g("footprint"))
+net = {(r, p): m.group(1) for m in re.finditer(r'\(net \(code "\d+"\) \(name "([^"]*)"\)(.*?)(?=\n    \(net |\Z)', txt, re.S)
+       for r, p in re.findall(r'\(ref "([^"]+)"\) \(pin "([^"]+)"', m.group(2))}
+for k, (v, q) in NUOVI.items():
+    comps[k] = (v, q)
+for k, (v, q, _) in UNITI.items():
+    comps[k], FP[k] = (v, q), q
+SKIP = {"H3", "H4"}.union(*(u[2] for u in UNITI.values())) - set(UNITI)     # bastano quattro fori
+FUORI = {"A1", "J15", "J17"} | set(UNITI)                                   # USB e pin a 90 gradi sporgono dal bordo
+if not os.path.exists(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-3P.kicad_mod"):
+    t = open(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-2P.kicad_mod").read().replace("3.5-2P", "3.5-3P").replace("2 poli", "3 poli").replace(" (LCSC C784940), misure dai", ", misure ricavate dal 2 poli dei")
+    t = t.replace("(end 5.25", "(end 8.75").replace("(end 5.37", "(end 8.87").replace("(end 5.55", "(end 9.05")
+    t = t.rstrip()[:-1] + '\n  (pad "3" thru_hole circle (at 7 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask")))\n'
+    open(f"{LOCAL}/NanoHam.pretty/TB_XY302V-3.5-3P.kicad_mod", "w").write(t)
+assert set(comps) - SKIP == set(POS), (set(comps) - SKIP) ^ set(POS)
+
+board = pcbnew.NewBoard(sys.argv[2])
+nets = {n: pcbnew.NETINFO_ITEM(board, n) for n in sorted(set(net.values()))}
+for n in nets.values():
+    board.Add(n)
+for ref, (x, y, a) in POS.items():
+    lib, name = FP.get(ref, comps[ref][1]).split(":")
+    f = pcbnew.FootprintLoad(f"{LOCAL}/{lib}.pretty" if lib == "NanoHam" else f"{LIBS}/{lib}.pretty", name)
+    f.SetReference(ref); f.SetValue(comps[ref][0])
+    f.SetPosition(VECTOR2I(FromMM(OX + x), FromMM(OY + y))); f.SetOrientationDegrees(a)
+    f.Reference().SetVisible(False)
+    for p in f.Pads():
+        if (ref, p.GetNumber()) in net and ref not in UNITI:
+            p.SetNet(nets[net[ref, p.GetNumber()]])
+    board.Add(f)
+for a, b in (((0, 0), (W, 0)), ((W, 0), (W, H)), ((W, H), (0, H)), ((0, H), (0, 0))):
+    s = pcbnew.PCB_SHAPE(board); s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.1))
+    s.SetStart(VECTOR2I(FromMM(OX + a[0]), FromMM(OY + a[1]))); s.SetEnd(VECTOR2I(FromMM(OX + b[0]), FromMM(OY + b[1]))); board.Add(s)
+
+fps = list(board.GetFootprints())
+yard = {}
+for f in fps:
+    f.BuildCourtyardCaches()
+    q = f.GetCourtyard(pcbnew.F_CrtYd)
+    yard[f.GetReference()] = q
+    bb = q.BBox()
+    r = [ToMM(bb.GetLeft()) - OX, ToMM(bb.GetTop()) - OY, ToMM(bb.GetRight()) - OX, ToMM(bb.GetBottom()) - OY]
+    if f.GetReference() not in FUORI and (r[0] < 0 or r[1] < 0 or r[2] > W or r[3] > H):
+        print("fuori scheda", f.GetReference(), [round(v, 2) for v in r])
+refs = sorted(yard)
+for i, a in enumerate(refs):
+    for b in refs[i + 1:]:
+        if yard[a].Collide(yard[b], 0):
+            q, z = yard[a].BBox(), yard[b].BBox()
+            print("sovrapposti", a, b, *[[round(ToMM(v) - o, 1) for v, o in ((k.GetLeft(), OX), (k.GetTop(), OY), (k.GetRight(), OX), (k.GetBottom(), OY))] for k in (q, z)])
+RES = {net["J18", "1"], net["J18", "2"], net["D8", "1"], net["D8", "2"]}
+PRI = {net["U7", "1"], net["U7", "2"], net["U7", "6"], net["J10", "1"]}
+side = {"reset": [], "ingresso": [], "scheda": []}
+for f in fps:
+    for p in f.Pads():
+        n = p.GetNetname() or ("libero" if f.GetReference() in {**UNITI, **NUOVI} else "")
+        if n:
+            side["reset" if n in RES else "ingresso" if n in PRI else "scheda"].append((p.GetEffectiveShape(), f.GetReference()))
+for a, b in (("reset", "ingresso"), ("reset", "scheda"), ("ingresso", "scheda")):
+    d = 0
+    while d < 12 and not any(s.Collide(t, FromMM(d + 0.5)) for s, _ in side[a] for t, _ in side[b]):
+        d += 0.5
+    print(f"{a} / {b}: piedini distanti almeno {d} mm", [(r, q) for s, r in side[a] for t, q in side[b] if s.Collide(t, FromMM(d + 0.5))][:3])
+pcbnew.SaveBoard(sys.argv[2], board)
