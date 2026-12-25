@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.13", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.14", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -261,7 +261,7 @@ def pages():
 <p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or a fiber link (Optional). It carries an original Arduino® Nano ESP32 (ABX00083) on sockets, so the processor can be replaced without soldering.</p><p><b>Modular architecture</b>: a complete base board, plus Optional modules that you add on the I²C, UART and READ1 connectors according to use.",
  "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento in fibra ottica (Optional). Monta un Arduino® Nano ESP32 originale (ABX00083) su zoccoli, quindi il processore si sostituisce senza saldare.</p><p><b>Architettura modulare</b>: una scheda base completa, più moduli Optional che si aggiungono sui connettori I²C, UART e READ1 secondo l'uso.")}</p>
 <div class="note"><b>nanoHam Console</b>: {t("the Windows program that comes with NanoHam, free of charge. It shows the measurements, sends alarms, drives relays and analog outputs, and guides the calibration. See page 7.",
- "il programma per Windows che fa parte della NanoHam, gratuito. Mostra le misure, dà gli allarmi, comanda relè e uscite analogiche e guida la taratura. Vedi pagina 7.")}</div>
+ "il programma per Windows che fa parte della NanoHam, gratuito. Mostra le misure, dà gli allarmi, comanda relè e uscite analogiche e guida la calibrazione. Vedi pagina 7.")}</div>
 <div class="two"><div><h2>{t("Features", "Caratteristiche")}</h2>{ul([
  t("Modular: base board plus Optional modules", "Modulare: scheda base più moduli Optional"),
  t("4 analog input channels, READ1 to READ4: 5, 30, 15 and 15 V, filtered", "4 canali di ingresso analogici, da READ1 a READ4: 5, 30, 15 e 15 V, filtrati"),
@@ -295,6 +295,8 @@ def pages():
  "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali hanno protezione ESD e filtro; un ponticello sceglie fra contatto pulito e segnale esterno a 3,3 V. OUT1 e OUT2 escono direttamente dal processore: vanno bene per un LED o un ingresso logico, non per un carico.")}</p>
 <h3>{t("Remote reset", "Reset remoto")}</h3><p>{t("A 5-24 V command on RESET switches off the 5 V regulator through an optocoupler. The board stays off while the command is present and restarts when it is removed. If the Nano is also connected to USB, it stays powered.",
  "Un comando da 5-24 V su RESET spegne il regolatore a 5 V attraverso un fotoaccoppiatore. La scheda resta spenta finché il comando è presente e riparte quando si toglie. Se il Nano è collegato anche via USB, resta alimentato.")}</p>
+<h3>{t("Calibration", "Calibrazione")}</h3><p>{t("The READ inputs and the DAC outputs are calibrated with a multimeter, using the guided procedure of nanoHam Console. For the steps, see the <b>NanoHam 2.0 user manual</b>.",
+ "Gli ingressi READ e le uscite DAC si calibrano con un multimetro, con la procedura guidata di nanoHam Console. Per i passi, vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>
 <h3>{t("Processor", "Processore")}</h3><p>{t("Original Arduino Nano ESP32 with headers (ABX00083): u-blox NORA-W106 module with ESP32-S3, up to 240 MHz, 16 MB flash, 8 MB PSRAM, Wi-Fi 4 (802.11 b/g/n, 2.4 GHz), Bluetooth LE 5.0, USB-C.",
  "Arduino Nano ESP32 originale, versione con i pin (ABX00083): modulo u-blox NORA-W106 con ESP32-S3, fino a 240 MHz, 16 MB di flash, 8 MB di PSRAM, Wi-Fi 4 (802.11 b/g/n, 2,4 GHz), Bluetooth LE 5.0, USB-C.")} {t("Official page:", "Pagina ufficiale:")} {NANO}</p>""")
 
@@ -316,14 +318,14 @@ def pages():
  ["READ4", "0-15 V", "470k / 100k", v("× 5.7"), "570 kΩ", "19, 16 Hz", "-19 dB", "-30 dB", "61 ms"]], (10, 9.5, 13.5, 10.5, 12, 12.5, 9, 10, 13))}
 <p class="small">{t("Input voltage = converter voltage × scale factor. Resolution 12 bit. Readings are not reliable below 0.05 V on READ1, 0.3 V on READ2, 0.15 V on READ3 and READ4. Inputs share the board ground and read positive voltages only.",
  "Tensione di ingresso = tensione al convertitore × fattore di scala. Risoluzione 12 bit. Letture non attendibili sotto 0,05 V su READ1, 0,3 V su READ2, 0,15 V su READ3 e READ4. Gli ingressi hanno la massa in comune con la scheda e leggono solo tensioni positive.")}</p>
-{table([t("Error before calibration (the two rows add up)", "Errore prima della taratura (le due righe si sommano)"), "READ1", "READ2", "READ3, READ4"], [
+{table([t("Error before calibration (the two rows add up)", "Errore prima della calibrazione (da sommare)"), "READ1", "READ2", "READ3, READ4"], [
  [t("Resistors, op amp, temperature", "Resistenze, operazionale, temperatura"), v("±1.0%"), v("±2.3%"), v("±2.0%")],
  [t("Nano converter, ±50 mV at its input", "Convertitore del Nano, ±50 mV al suo ingresso"), v("±0.09 V"), v("±0.55 V"), v("±0.29 V")]], (49, 15, 15, 21))}
 <h3>{t("Analog outputs, DAC A and DAC B", "Uscite analogiche, DAC A e DAC B")}</h3>{table(H, [
  [t("Output range", "Campo di uscita"), v("0-4.95 V"), t("About; nominal 0-5 V. The top follows the 5 V rail", "Circa; nominale 0-5 V. Il massimo segue la linea a 5 V")],
  [t("Resolution", "Risoluzione"), t("12 bit, 1.25 mV", "12 bit, 1,25 mV"), t("2.048 V reference × 2.5 / 4096", "Riferimento 2,048 V × 2,5 / 4096")],
  [t("Series resistance", "Resistenza in serie"), "100 Ω", t("Voltage drops by 1% with a 10 kΩ load, 9% with 1 kΩ", "Cala dell'1% con carico da 10 kΩ, del 9% con 1 kΩ")],
- [t("Error before calibration", "Errore prima della taratura"), t("about ±5%", "circa ±5%"), t("Worst case at 4 V, light load", "Caso peggiore a 4 V, carico leggero")],
+ [t("Error before calibration", "Errore prima della calibrazione"), t("about ±5%", "circa ±5%"), t("Worst case at 4 V, light load", "Caso peggiore a 4 V, carico leggero")],
 ], (30, 20, 50))}
 <h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
  [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.7 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
@@ -334,7 +336,7 @@ def pages():
  [t("LM35 inputs", "Ingressi LM35"), t("2-150 °C, 10 mV/°C", "2-150 °C, 10 mV/°C"), t("LM35C to 110 °C, LM35D to 100 °C. Nano error ±5 °C", "LM35C fino a 110 °C, LM35D a 100 °C. Errore Nano ±5 °C")],
  [t("I²C and UART levels", "Livelli I²C e UART"), v("3.3 V"), t("<b>Not 5 V tolerant.</b> I²C pull-ups 4.7 kΩ on board", "<b>Non tollerano 5 V.</b> Pull-up I²C da 4,7 kΩ a bordo")],
 ], (30, 20, 50))}
-<p class="small">{t("Board operating temperature, typical consumption and accuracy after calibration will be added after the prototype tests.", "Temperatura di esercizio, consumo tipico e precisione dopo la taratura: dopo le prove sul prototipo.")}</p>""")
+<p class="small">{t("Board operating temperature, typical consumption and accuracy after calibration will be added after the prototype tests.", "Temperatura di esercizio, consumo tipico e precisione dopo la calibrazione: dopo le prove sul prototipo.")}</p>""")
 
     term, head = t("Screw", "Morsetto"), t("Header", "Pettine")
     P.append(f"""<h2>{t("Connectors and pinout", "Connettori e piedinatura")}</h2>
@@ -360,7 +362,7 @@ def pages():
  ["POWER 3V3", "J14", head, "3V3, GND", t("3.3 V supply for Optional modules", "Alimentazione 3,3 V per moduli Optional")],
  ["UART", "J15", head, "TX, RX", t("For the optical fiber module TEL0153 (Optional). TX is the board output", "Per il modulo in fibra ottica TEL0153 (Optional). TX è l'uscita della scheda")],
  ["DIGI OUT 3.3V", "J5", head, "OUT1, GND / OUT2, GND", t("Logic outputs, 2 × 2 pins", "Uscite logiche, 2 × 2 pin")],
- ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Punti di prova agli ingressi del convertitore, 2&nbsp;×&nbsp;4&nbsp;pin")],
+ ["TEST ADC", "J13", head, "A0-A3, GND", t("Test points at the converter inputs, 2 × 4 pins", "Test point agli ingressi del convertitore, 2&nbsp;×&nbsp;4&nbsp;pin")],
 ], (15, 7, 11, 27, 40), "dense")}
 <div class="warn">{t("The LM35 header order is 5V, GND, OUT. An LM35 in the TO-92 package has OUT in the middle: wire it by name, do not plug it in directly.",
  "Il pettine LM35 ha l'ordine 5V, GND, OUT. L'LM35 in contenitore TO-92 ha OUT al centro: collegalo seguendo i nomi, non infilarlo direttamente.")}</div>
@@ -421,7 +423,7 @@ def pages():
  t("<b>Controls</b>: OUT1, OUT2, RL1, RL2, with confirmation from the board", "<b>Controlli</b>: OUT1, OUT2, RL1, RL2, con conferma dalla scheda"),
  t("<b>DAC A and B</b>: manual, proportional to a channel, or threshold with hysteresis", "<b>DAC A e B</b>: a mano, proporzionali a un canale, o a soglia con isteresi"),
 ])}</div><div>{ul([
- t("<b>Calibration</b>: guided, with a multimeter, 2 to 5 points per channel; the result is stored in the board", "<b>Taratura</b>: guidata, con il multimetro, da 2 a 5 punti per canale; il risultato si salva nella scheda"),
+ t("<b>Calibration</b>: guided, with a multimeter, 2 to 5 points per channel; the result is stored in the board", "<b>Calibrazione</b>: guidata, con il multimetro, da 2 a 5 punti per canale; il risultato si salva nella scheda"),
  t("<b>Charts</b> in real time", "<b>Grafici</b> in tempo reale"),
  t("<b>Log</b> to CSV files, and <b>Analysis</b> of many days", "<b>Log</b> in file CSV e <b>Analisi</b> di molti giorni"),
  t("<b>Settings</b>: board 1.1 or 2.0, link, Wi-Fi network", "<b>Configurazione</b>: scheda 1.1 o 2.0, collegamento, rete Wi-Fi"),
@@ -430,7 +432,7 @@ def pages():
 <figure><img class="shot" src="{shot("controls")}" style="width:128mm"><figcaption>{t("Controls page: relays, analog outputs and input polarity. Example values.", "Pagina Controlli: relè, uscite analogiche e verso degli ingressi. Valori di esempio.")}</figcaption></figure>
 <h3>{t("Support for board 2.0", "Supporto della scheda 2.0")}</h3>
 <p class="small">{t("Relays, analog outputs, input polarity, calibration and the 2.0 scale factors need Console and firmware <b>0.7.0, a test version not yet checked on a real board</b>. Select NanoHam 2.0 in Settings: earlier firmware reads the READ inputs with the wrong scale. In firmware 0.7.0, relays start off and DAC outputs start at 0 V; if the link is lost, outputs and relays keep their state.",
- "Relè, uscite analogiche, verso degli ingressi, taratura e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. Con il firmware 0.7.0 all'accensione i relè sono spenti e le uscite DAC a 0 V; se cade il collegamento, uscite e relè restano come sono.")}</p>
+ "Relè, uscite analogiche, verso degli ingressi, calibrazione e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. Con il firmware 0.7.0 all'accensione i relè sono spenti e le uscite DAC a 0 V; se cade il collegamento, uscite e relè restano come sono.")}</p>
 <p class="small">{t("Installation and use of board and Console: see the <b>NanoHam 2.0 user manual</b>.", "Installazione e uso di scheda e Console: vedi il <b>manuale d'uso della NanoHam 2.0</b>.")}</p>""")
 
     link = lambda u: f'<a href="https://{u}">{u}</a>'
