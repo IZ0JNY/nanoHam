@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.6", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.7", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 RELEASES = "https://github.com/IZ0JNY/nanoHam/releases"
 NANO = "https://store.arduino.cc/products/nano-esp32-with-headers"
@@ -146,7 +146,7 @@ def d_inputs():
     b = pins(4, 6, "IN1", ("IN", "GND"), 52, ("CH7",)) + wires(82, 176, 6, 2)
     b += box(176, 6, 126, 40, t("Dry contact", "Contatto pulito"), (t("JP1 fitted", "JP1 inserito"),))
     b += pins(326, 6, "IN2", ("IN", "GND"), 52, ("CH8",)) + wires(404, 498, 6, 2)
-    b += box(498, 6, 134, 40, t("Signal 0-3.3 V", "Segnale 0-3,3 V"), (t("JP2 removed", "JP2 tolto"),))
+    b += box(498, 6, 134, 40, t("Signal 3.3-24 V", "Segnale 3,3-24 V"), (t("JP2 removed", "JP2 tolto"),))
     return svg(636, 52, b)
 
 
@@ -233,7 +233,7 @@ def chapters():
  ["4", "LM35 T1, T2", t("temperature probes", "sonde di temperatura"), "13", "DAC 0-5V", t("analog outputs A and B", "uscite analogiche A e B")],
  ["5", "TEST ADC", t("test points, do not feed", "test point, non alimentare"), "14", "RESET 5-24V", t("isolated remote switch-off", "spegnimento remoto isolato")],
  ["6", "Nano ESP32", t("processor, USB at the edge", "processore, USB verso il bordo"), "15", "JP1, JP2", t("jumpers for IN1 and IN2", "ponticelli di IN1 e IN2")],
- ["7", "IN1, IN2", t("contacts or 3.3 V signals", "contatti o segnali a 3,3 V"), "16", "LED", t("state of inputs, outputs, relays", "stato di ingressi, uscite, relè")],
+ ["7", "IN1, IN2", t("contacts or 3.3-24 V signals", "contatti o segnali 3,3-24 V"), "16", "LED", t("state of inputs, outputs, relays", "stato di ingressi, uscite, relè")],
  ["8", "I2C 1, I2C 2", t("precision ADC, INA219", "ADC di precisione, INA219"), "17", "5V ON", t("LED: 5 V present", "LED: 5 V presenti")],
  ["9", "POWER 5V, 3V3", t("supply for Optional modules", "alimentazione per moduli Optional"), "", "", ""],
 ], (5, 17, 29, 5, 17, 27), "dense")}"""]))
@@ -241,7 +241,7 @@ def chapters():
     C.append((t("Assembly", "Montaggio"), [f"""
 {ol([
  t("<b>Fuse.</b> Put the 1.6 A slow fuse in holder F1.", "<b>Fusibile.</b> Metti il fusibile da 1,6 A ritardato nel portafusibile F1."),
- t("<b>Jumpers.</b> JP1 is for IN1, JP2 for IN2. Fitted (ON) = dry contact. Removed (OFF) = external 3.3 V signal. If in doubt leave both fitted.", "<b>Ponticelli.</b> JP1 è per IN1, JP2 per IN2. Inserito (ON) = contatto pulito. Tolto (OFF) = segnale esterno a 3,3 V. Nel dubbio lasciali inseriti tutti e due."),
+ t("<b>Jumpers.</b> JP1 is for IN1, JP2 for IN2. Fitted (ON) = dry contact. Removed (OFF) = external signal, 3.3 to 24 V. If in doubt leave both fitted.", "<b>Ponticelli.</b> JP1 è per IN1, JP2 per IN2. Inserito (ON) = contatto pulito. Tolto (OFF) = segnale esterno da 3,3 a 24 V. Nel dubbio lasciali inseriti tutti e due."),
  t("<b>Mounting.</b> Four 3.2 mm holes for M3 screws, centers 92.70 × 72.70 mm apart. The two holes at the top are connected to GND, the two at the bottom are not: with metal spacers on a metal case the board ground is joined to the case. Use plastic spacers and screws if you do not want that.", "<b>Fissaggio.</b> Quattro fori da 3,2 mm per viti M3, con centri a 92,70 × 72,70 mm. I due fori in alto sono collegati a GND, i due in basso no: con distanziali di metallo su un contenitore metallico la massa della scheda si unisce al contenitore. Se non lo vuoi, usa distanziali e viti di plastica."),
  t("<b>Space.</b> Leave room at the edges for the wires and for the USB plug of the Nano, and some air around the board.", "<b>Spazio.</b> Lascia posto sui bordi per i fili e per la spina USB del Nano, e un po' d'aria intorno alla scheda."),
  t("<b>Nano.</b> Do not fit it yet: first check the voltages, as in the next chapter. When you do, the USB connector faces the top edge and all 30 pins go into the sockets.", "<b>Nano.</b> Non montarlo ancora: prima si controllano le tensioni, come nel capitolo seguente. Quando lo monti, il connettore USB guarda il bordo in alto e tutti i 30 pin entrano negli zoccoli."),
@@ -258,7 +258,7 @@ def chapters():
  t("Disconnect the USB and switch the supply on. If the board sends nothing, press the reset button of the Nano <b>once</b>: after an upload it may stay in loading mode.", "Stacca la USB e accendi l'alimentatore. Se la scheda non trasmette, premi <b>una volta</b> il tasto reset del Nano: dopo un caricamento può restare in modalità caricamento."),
  t("Connect the PC (chapter 6), choose <b>NanoHam 2.0</b> in nanoHam Console (chapter 7), and only then wire the inputs and the loads (chapter 5).", "Collega il PC (capitolo 6), scegli <b>NanoHam 2.0</b> nella nanoHam Console (capitolo 7) e solo dopo collega ingressi e carichi (capitolo 5)."),
 ])}
-{warn(t("<b>Do not leave VIN connected the wrong way round.</b> The board protects itself only from a short mistake: diode D11 conducts and the fuse must blow, but with a supply that limits the current it can take a minute or more, and meanwhile D11 heats up. Switch off at once.", "<b>Non lasciare VIN collegata al contrario.</b> La scheda si protegge solo da un errore breve: il diodo D11 conduce e deve saltare il fusibile, ma con un alimentatore che limita la corrente può volerci un minuto o più, e intanto D11 scalda. Spegni subito."))}
+{note(t("<b>If VIN is connected the wrong way round</b> the board does not switch on and is not damaged. The protection also works with the USB connected. Swap the two wires.", "<b>Se colleghi VIN al contrario</b> la scheda non si accende e non si rovina. La protezione vale anche con la USB collegata. Scambia i due fili."))}
 {warn(t("<b>A new NanoHam thinks it is a 1.1.</b> Until you choose 2.0 in the Console, relays and DAC do not work and the READ inputs show wrong values.", "<b>Una NanoHam nuova si crede una 1.1.</b> Finché non scegli 2.0 nella Console, relè e DAC non funzionano e gli ingressi READ danno valori sbagliati."))}"""]))
     C.append((t("First power-up", "Prima accensione"), []))
 
@@ -291,9 +291,9 @@ def chapters():
 <h3>{t("Digital inputs IN1 and IN2", "Ingressi digitali IN1 e IN2")}</h3>
 <figure>{d_inputs()}</figure>
 {table([t("Jumper", "Ponticello"), t("Between IN and GND", "Fra IN e GND"), t("LED", "LED"), t("In Controls choose", "In Controlli scegli")], [
- [t("Fitted", "Inserito"), t("Dry contact, no polarity, 1.8 mA", "Contatto pulito, senza polarità, 1,8 mA"), t("on with the contact closed", "acceso a contatto chiuso"), t("contact closed (jumper fitted)", "contatto chiuso (ponticello inserito)")],
- [t("Removed", "Tolto"), t("Signal 0-3.3 V, <b>3.3 V max</b>", "Segnale 0-3,3 V, <b>max 3,3 V</b>"), t("always off", "sempre spento"), t("voltage present (jumper removed)", "tensione presente (ponticello tolto)")]], (14, 28, 24, 34))}
-<p class="small">{t("Each input has its own jumper and its own choice. The figure shows one mode on IN1 and the other on IN2, but both inputs accept both. Never connect 5 V or 12 V.", "Ogni ingresso ha il suo ponticello e la sua scelta. La figura mostra un modo su IN1 e l'altro su IN2, ma tutti e due gli ingressi accettano entrambi. Mai collegare 5 V o 12 V.")}</p>
+ [t("Fitted", "Inserito"), t("Dry contact, no polarity, 1.2 mA", "Contatto pulito, senza polarità, 1,2 mA"), t("on with the contact closed", "acceso a contatto chiuso"), t("contact closed (jumper fitted)", "contatto chiuso (ponticello inserito)")],
+ [t("Removed", "Tolto"), t("Signal 3.3-24 V, <b>24 V max</b>, + on IN", "Segnale 3,3-24 V, <b>max 24 V</b>, + su IN"), t("always off", "sempre spento"), t("voltage present (jumper removed)", "tensione presente (ponticello tolto)")]], (14, 28, 24, 34))}
+<p class="small">{t("Each input has its own jumper and its own choice. The figure shows one mode on IN1 and the other on IN2, but both inputs accept both. With the jumper removed the input is high from 2.5 V up and low below 0.8 V, and draws 0.7 mA at 24 V; it withstands peaks of 30 V. A 24 V signal with the jumper fitted by mistake does no damage. The input follows the signal in 7-8 ms.", "Ogni ingresso ha il suo ponticello e la sua scelta. La figura mostra un modo su IN1 e l'altro su IN2, ma tutti e due gli ingressi accettano entrambi. Con il ponticello tolto l'ingresso è alto da 2,5 V in su e basso sotto 0,8 V, e a 24 V assorbe 0,7 mA; sopporta picchi di 30 V. Un segnale a 24 V con il ponticello inserito per errore non fa danni. L'ingresso segue il segnale in 7-8 ms.")}</p>
 <h3>{t("Relays RL1 and RL2", "Relè RL1 e RL2")}</h3>
 <figure>{d_relays()}</figure>
 <p>{t("Each relay is a normally open contact, without polarity: open with the board off, closed when the relay is ON and its LED is lit. At most 30 V DC and 1 A, up to 70 °C (60 °C when only the USB supplies the board). With a relay, a motor or another coil as the load, put a diode across it, cathode to the +.",
@@ -302,14 +302,15 @@ def chapters():
 <figure>{d_dac()}</figure>
 <p>{t("Two outputs, nominal 0-5 V, about 4.95 V at the top. They drive inputs, not loads: with 10 kΩ the voltage drops by 1%, with 1 kΩ by 9%.", "Due uscite, nominali 0-5 V, circa 4,95 V al massimo. Pilotano ingressi, non carichi: con 10 kΩ la tensione cala dell'1%, con 1 kΩ del 9%.")}</p>
 <h3>{t("Logic outputs OUT1 and OUT2", "Uscite logiche OUT1 e OUT2")}</h3>
-<p>{t("Header DIGI OUT 3.3V, each with its GND beside it. They come straight from the processor: a few mA, enough for an LED with its resistor or for the input of a module. For a load use the relays.", "Pettine DIGI OUT 3.3V, ognuna con il suo GND accanto. Escono direttamente dal processore: pochi mA, per un LED con la sua resistenza o per l'ingresso di un modulo. Per un carico usa i relè.")}</p>
+<p>{t("Header DIGI OUT 3.3V, each with its GND beside it. Each has 220 Ω in series: it gives about 3.1 V at 1 mA and 2.1 V at 5 mA, enough for an LED, an optocoupler or the input of a module. For a load use the relays.", "Pettine DIGI OUT 3.3V, ognuna con il suo GND accanto. Ognuna ha 220 Ω in serie: dà circa 3,1 V a 1 mA e 2,1 V a 5 mA, per un LED, un fotoaccoppiatore o l'ingresso di un modulo. Per un carico usa i relè.")}</p>
+{warn(t("A short circuit to GND does no damage (14 mA). Never connect an external voltage to OUT1 or OUT2, not even 5 V.", "Un corto verso GND non fa danni (14 mA). Non collegare mai una tensione esterna a OUT1 o OUT2, nemmeno 5 V."))}
 <h3>{t("Remote switch-off: RESET", "Spegnimento remoto: RESET")}</h3>
 <p>{t("5-24 V DC between + and - switch the board off, and it stays off as long as the voltage is there. Remove it and the board restarts by itself: a short pulse is a restart. The command is isolated from the board and draws from 1.9 mA at 5 V to 11.4 mA at 24 V. While the board is off the relay contacts are open.",
  "5-24 V in continua fra + e - spengono la scheda, che resta spenta finché c'è tensione. Quando la togli riparte da sola: un impulso breve è un riavvio. Il comando è isolato dalla scheda e assorbe da 1,9 mA a 5 V a 11,4 mA a 24 V. A scheda spenta i contatti dei relè sono aperti.")}</p>
 {note(t("If the Nano is also connected to a USB port, the remote command does not switch it off.", "Se il Nano è collegato anche a una porta USB, il comando remoto non lo spegne."))}
 <h3>{t("Power for modules", "Alimentazione per i moduli")}</h3>
 <p>{t("POWER 5V and POWER 3V3 are outputs. The 5 V line carries up to 1.5 A continuous, board and modules together. The 3.3 V line comes from the 5 V one and is for small modules.", "POWER 5V e POWER 3V3 sono uscite. La linea a 5 V porta fino a 1,5 A in continuo, scheda e moduli insieme. Quella a 3,3 V viene dai 5 V ed è per piccoli moduli.")}</p>
-{note(t("<b>With only the USB connected</b> the Nano supplies the whole board, at about 4.6 V instead of 5 V, and about 4 V can appear on the VIN terminals. Do not short them.", "<b>Con la sola USB collegata</b> il Nano alimenta tutta la scheda, a circa 4,6 V invece di 5 V, e sui morsetti VIN possono comparire circa 4 V. Non metterli in corto."))}
+{note(t("<b>With only the USB connected</b> the Nano supplies the whole board, at about 4.6 V instead of 5 V. If you remove VIN while the USB is connected, about 4 V can remain on the VIN terminals: do not short them.", "<b>Con la sola USB collegata</b> il Nano alimenta tutta la scheda, a circa 4,6 V invece di 5 V. Se togli VIN con la USB collegata, sui morsetti VIN possono restare circa 4 V: non metterli in corto."))}
 <h3>{t("LEDs", "LED")}</h3>
 {table(["LED", t("On when", "Acceso quando")], [
  ["5V ON", t("the 5 V line is present", "ci sono i 5 V")],
