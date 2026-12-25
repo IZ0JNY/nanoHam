@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.4", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.5", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -241,8 +241,8 @@ def pages():
 <h2>{t("Description", "Descrizione")}</h2>
 <p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or an optional fiber link. It carries an Arduino Nano ESP32 on sockets, so the processor can be replaced without soldering.",
  "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento opzionale in fibra ottica. Monta un Arduino Nano ESP32 su zoccoli, quindi il processore si sostituisce senza saldare.")}</p>
-<div class="note"><b>nanoHam Console</b>: {t("the free Windows program for NanoHam. It shows the measurements, sends alarms, drives relays and analog outputs, and guides the calibration. See page 7.",
- "il programma gratuito per Windows della NanoHam. Mostra le misure, dà gli allarmi, comanda relè e uscite analogiche e guida la taratura. Vedi pagina 7.")}</div>
+<div class="note"><b>nanoHam Console</b>: {t("the free Windows program for NanoHam. It shows the measurements, sends alarms, drives relays and analog outputs, and guides the calibration. See page 6.",
+ "il programma gratuito per Windows della NanoHam. Mostra le misure, dà gli allarmi, comanda relè e uscite analogiche e guida la taratura. Vedi pagina 6.")}</div>
 <div class="two"><div><h2>{t("Features", "Caratteristiche")}</h2>{ul([
  t("4 analog input channels, READ1 to READ4: 5, 30, 15 and 15 V, filtered", "4 canali di ingresso analogici, da READ1 a READ4: 5, 30, 15 e 15 V, filtrati"),
  t("2 analog outputs, 0-5 V, 12 bit", "2 uscite analogiche 0-5 V a 12 bit"),
@@ -388,30 +388,20 @@ def pages():
 <h2>{t("Installation notes", "Note di installazione")}</h2>{ul([
  t("The supply is not isolated: VIN minus, READ minus and GND are the same node. For high-voltage equipment use an isolated supply for the board.", "L'alimentazione non è isolata: il meno di VIN, il meno di READ e GND sono lo stesso punto. Con apparati ad alta tensione usa un alimentatore isolato per la scheda."),
  t("Never connect high voltage to the READ inputs or to an ADC module. Use a divider rated for the voltage, with a protected output.", "Non collegare mai l'alta tensione agli ingressi READ o a un modulo ADC. Usa un partitore adatto alla tensione, con uscita protetta."),
- t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
- t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
+ t("With an inductive DC load on a relay, fit a diode across the load. Never switch mains voltage.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico. Mai tensione di rete."),
  t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
-])}""")
-
-    P.append(f"""<h2>nanoHam Console</h2>
-<p>{t("nanoHam Console is the free Windows program for NanoHam boards, in English and Italian. It connects by optical fiber, by Wi-Fi or by both, and shows at once if the link is lost.",
- "nanoHam Console è il programma gratuito per Windows delle schede NanoHam, in italiano e in inglese. Si collega in fibra ottica, in Wi-Fi o con entrambi, e mostra subito se il collegamento cade.")}</p>
-<div class="two"><div>{ul([
- t("<b>Measurements</b>: every channel with name, unit, full scale and thresholds of your choice", "<b>Misure</b>: ogni canale con nome, unità, fondo scala e soglie a scelta"),
- t("<b>Alarms</b>: color, sound and warning window", "<b>Allarmi</b>: colore, suono e finestra di avviso"),
- t("<b>Controls</b>: OUT1, OUT2, RL1, RL2, with confirmation from the board", "<b>Controlli</b>: OUT1, OUT2, RL1, RL2, con conferma dalla scheda"),
- t("<b>DAC A and B</b>: manual, proportional to a channel, or threshold with hysteresis", "<b>DAC A e B</b>: a mano, proporzionali a un canale, o a soglia con isteresi"),
-])}</div><div>{ul([
- t("<b>Calibration</b>: guided, with a multimeter, 2 to 5 points per channel; the result is stored in the board", "<b>Taratura</b>: guidata, con il multimetro, da 2 a 5 punti per canale; il risultato si salva nella scheda"),
- t("<b>Charts</b> in real time", "<b>Grafici</b> in tempo reale"),
- t("<b>Log</b> to CSV files, and <b>Analysis</b> of many days", "<b>Log</b> in file CSV e <b>Analisi</b> di molti giorni"),
- t("<b>Settings</b>: board 1.1 or 2.0, link, Wi-Fi network", "<b>Configurazione</b>: scheda 1.1 o 2.0, collegamento, rete Wi-Fi"),
-])}</div></div>
-<figure><img class="shot" src="{shot("measurements")}" style="width:158mm"><figcaption>{t("Measurements page: all channels, outputs and relays. Example values.", "Pagina Misure: tutti i canali, le uscite e i relè. Valori di esempio.")}</figcaption></figure>
-<figure><img class="shot" src="{shot("controls")}" style="width:128mm"><figcaption>{t("Controls page: relays, analog outputs and input polarity. Example values.", "Pagina Controlli: relè, uscite analogiche e verso degli ingressi. Valori di esempio.")}</figcaption></figure>
-<h3>{t("Support for board 2.0", "Supporto della scheda 2.0")}</h3>
-<p class="small">{t("Relays, analog outputs, input polarity, calibration and the 2.0 scale factors need Console and firmware <b>0.7.0, a test version not yet checked on a real board</b>. Select NanoHam 2.0 in Settings: earlier firmware reads the READ inputs with the wrong scale. In firmware 0.7.0, relays start off and DAC outputs start at 0 V; if the link is lost, outputs and relays keep their state.",
- "Relè, uscite analogiche, verso degli ingressi, taratura e fattori di scala della 2.0 richiedono Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>. In Configurazione scegli NanoHam 2.0: i firmware precedenti leggono gli ingressi READ con la scala sbagliata. Con il firmware 0.7.0 all'accensione i relè sono spenti e le uscite DAC a 0 V; se cade il collegamento, uscite e relè restano come sono.")}</p>""")
+])}
+<h2>nanoHam Console</h2>
+<div class="cons"><div><p>{t("The free Windows program for NanoHam boards, in English and Italian. It connects by optical fiber, Wi-Fi or both.",
+ "Il programma gratuito per Windows delle schede NanoHam, in italiano e in inglese. Si collega in fibra ottica, in Wi-Fi o con entrambi.")}</p>{ul([
+ t("Measurements, thresholds and alarms", "Misure, soglie e allarmi"),
+ t("Control of outputs, relays and DACs", "Comando di uscite, relè e DAC"),
+ t("Guided calibration with a multimeter", "Taratura guidata con il multimetro"),
+ t("Charts, CSV log and analysis", "Grafici, log CSV e analisi"),
+])}</div>
+<figure><img class="shot" src="{shot("measurements")}" style="width:100%"><figcaption>{t("Measurements page, example values", "Pagina Misure, valori di esempio")}</figcaption></figure></div>
+<p class="small">{t("Full instructions are in the separate <b>nanoHam Console manual</b>. Board 2.0 needs Console and firmware <b>0.7.0, a test version not yet checked on a real board</b>, with NanoHam 2.0 selected in Settings. Earlier firmware reads the READ inputs with the wrong scale.",
+ "Le istruzioni complete sono nel <b>manuale di nanoHam Console</b>, a parte. La scheda 2.0 richiede Console e firmware <b>0.7.0, versione di prova non ancora verificata su una scheda vera</b>, con NanoHam 2.0 scelta in Configurazione. I firmware precedenti leggono gli ingressi READ con la scala sbagliata.")}</p>""")
 
     P.append(f"""<h2>{t("Optional modules", "Moduli opzionali")}</h2>
 <div class="note">{t("The modules on this page are <b>not part of the board and are not included</b>. They are made by third parties; their data comes from the manufacturers.",
@@ -465,7 +455,7 @@ td{padding:1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:firs
 .note,.warn{background:#eef3f8;padding:2.2mm 3mm;border-radius:1mm;font-size:9.2pt}.warn{background:#fdf0e0;margin-top:2.6mm}
 figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
 .dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 9mm}
-.shot{border:.2mm solid #c5ced8}.mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
+.cons{display:grid;grid-template-columns:1fr 104mm;gap:6mm;align-items:start}.cons figure{margin:0}.shot{border:.2mm solid #c5ced8}.mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
 .opt{display:grid;grid-template-columns:1fr 88mm;gap:5mm;align-items:start}.opt figure{margin:0}
 svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
 .b{fill:#eef2f6;stroke:#51606f;stroke-width:.8}.n{fill:#1f4e79;stroke:#1f4e79}svg text.nt{fill:#fff}
