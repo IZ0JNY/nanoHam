@@ -570,7 +570,7 @@ def main():
     sch = f'''(kicad_sch (version 20230121) (generator nanoham_gen)
   (uuid {ROOT})
   (paper "A3")
-  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 bozza") (company "IZ0JNY")
+  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 bozza") (company "DC-Lab")
     (comment 1 "Ricostruito dallo schema v1.1 (2026-11-19) con le modifiche NANOHAM-2.0.md"))
   (lib_symbols {chr(10).join(libs)})
   {chr(10).join("  " + i for i in items)}

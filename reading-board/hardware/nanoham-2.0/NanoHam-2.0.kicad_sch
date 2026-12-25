@@ -1,7 +1,7 @@
 (kicad_sch (version 20230121) (generator nanoham_gen)
   (uuid 62e76c22-5fbd-5e8e-b79e-466b4c2d96ea)
   (paper "A3")
-  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 bozza") (company "IZ0JNY")
+  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 bozza") (company "DC-Lab")
     (comment 1 "Ricostruito dallo schema v1.1 (2026-11-19) con le modifiche NANOHAM-2.0.md"))
   (lib_symbols (symbol "Connector:Conn_01x02_Pin" (pin_names (offset 1.016) hide) (in_bom yes) (on_board yes)
     (property "Reference" "J" (at 0 2.54 0)

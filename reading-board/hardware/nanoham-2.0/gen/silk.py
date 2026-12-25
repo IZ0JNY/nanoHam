@@ -60,8 +60,8 @@ def draw(label, seg, moveref, hide, SILK):
         label(t, 78.6 + 2.6 * i, 46.2, 0.8)
     label("JP1 IN1", 71.4, 49.5, 0.8, 90); label("JP2 IN2", 75.4, 49.5, 0.8, 90)
     label("ON", 46.3, 19.0, 0.8); label("1.6A T", 5.3, 47.5, 1.2, 90)
-    label("NanoHam 2.0", 43.0, 22.2, 1.2); label("IZ0JNY", 43.0, 23.9, 1.0)
-    label("NanoHam 2.0", 32.0, 36.6, 2.6, back=True); label("IZ0JNY", 32.0, 40.2, 1.6, back=True)
+    label("NanoHam 2.0", 43.0, 22.2, 1.2)
+    label("NanoHam 2.0", 32.0, 36.6, 2.6, back=True)
     for x in (28.7, 39.7):                                 # barriera del reset remoto
         for i in range(4):
             seg(x, 59.6 + 2 * i, x, 60.8 + 2 * i, SILK, 0.2)
