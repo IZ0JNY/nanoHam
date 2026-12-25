@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.18", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.19", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -79,11 +79,11 @@ def block_diagram():
     b += box(6, 156, 82, 30, "T1, T2", (t("LM35 probes", "sonde LM35"),)) + line((88, 171), (112, 171), end=True)
     b += box(112, 156, 102, 30, t("10 kΩ, 1 µF filter", "Filtro 10 kΩ, 1 µF")) + line((214, 171), (258, 171), end=True) + txt(236, 167, "A6 A7")
     b += box(6, 200, 82, 30, "IN1, IN2", (t("jumper JP1, JP2", "ponticelli JP1, JP2"),)) + line((88, 215), (112, 215), end=True)
-    b += box(112, 200, 102, 30, t("ESD, filter, LED", "ESD, filtro, LED")) + line((214, 215), (258, 215), end=True) + txt(236, 211, "D6 D7")
+    b += box(112, 200, 102, 30, t("24 V protection", "Protezione 24 V"), (t("filter, LED", "filtro, LED"),)) + line((214, 215), (258, 215), end=True) + txt(236, 211, "D6 D7")
     b += box(258, 14, 104, 216, "Arduino", ("Nano ESP32", "", "Wi-Fi", "Bluetooth LE", "USB-C"), "n")
     right = [(14, "MCP4728 + MCP6002", (t("12-bit DAC, gain 2.5", "DAC a 12 bit, guad. 2,5"),), "DAC A, DAC B", "0-5 V", "I²C", 34),
              (62, t("MOSFET + relay", "MOSFET + relè"), ("G6K-2F-Y",), "RL1, RL2", "30 V 1 A", "D8 D9", 34),
-             (110, t("Status LEDs", "LED di stato"), (), "OUT1, OUT2", "3,3 V" if LANG == "it" else "3.3 V", "D4 D5", 34)]
+             (110, t("220 Ω in series", "220 Ω in serie"), (t("status LEDs", "LED di stato"),), "OUT1, OUT2", "3,3 V" if LANG == "it" else "3.3 V", "D4 D5", 34)]
     for y, a, s, c, d, p, h in right:
         m = y + h / 2
         b += line((362, m), (406, m), end=True) + txt(384, m - 4, p)
@@ -94,7 +94,7 @@ def block_diagram():
     b += box(546, 198, 84, 34, "UART", (t("Optional: fiber", "Optional: fibra"),), "o")
     y = 262
     b += box(6, y, 82, 34, "VIN", ("9-15 V DC",)) + line((88, y + 17), (112, y + 17), end=True)
-    b += box(112, y, 102, 34, t("Fuse 1.6 A + TVS", "Fusibile 1,6 A + TVS")) + line((214, y + 17), (258, y + 17), end=True)
+    b += box(112, y, 102, 34, t("Polarity MOSFET", "MOSFET polarità"), (t("fuse 1.6 A, TVS", "fusibile 1,6 A, TVS"),)) + line((214, y + 17), (258, y + 17), end=True)
     b += box(258, y, 104, 34, "AP63205", (t("switching, 5 V", "switching, 5 V"),)) + line((362, y + 17), (406, y + 17), end=True) + txt(384, y + 13, "5 V")
     b += box(406, y, 116, 34, "AMS1117-3.3", (t("linear, 3.3 V", "lineare, 3,3 V"),)) + line((522, y + 17), (546, y + 17), end=True)
     b += box(546, y, 84, 34, "POWER", (t("5 V and 3.3 V pins", "pin 5 V e 3,3 V"),))
@@ -183,7 +183,7 @@ def app_in():
     b = pins(4, 14, "IN1", ("IN", "GND")) + line((82, 27), (190, 27)) + line((82, 43), (190, 43))
     b += box(190, 14, 100, 42, t("Dry contact", "Contatto pulito"), (t("JP1 fitted", "JP1 inserito"),))
     b += pins(4, 76, "IN2", ("IN", "GND")) + line((82, 89), (190, 89), start=True) + line((82, 105), (190, 105))
-    b += box(190, 76, 100, 42, t("0-3.3 V signal", "Segnale 0-3,3 V"), (t("JP2 removed", "JP2 tolto"),))
+    b += box(190, 76, 100, 42, t("3.3-24 V signal", "Segnale 3,3-24 V"), (t("JP2 removed", "JP2 tolto"),))
     return svg(296, 124, b)
 
 
@@ -267,12 +267,12 @@ def pages():
  t("4 analog input channels, READ1 to READ4: 5, 30, 15 and 15 V, filtered", "4 canali di ingresso analogici, da READ1 a READ4: 5, 30, 15 e 15 V, filtrati"),
  t("2 analog outputs, 0-5 V, 12 bit", "2 uscite analogiche 0-5 V a 12 bit"),
  t("2 relays with dry contact, 30 V 1 A", "2 relè con contatto pulito, 30 V 1 A"),
- t("2 digital inputs, dry contact or 3.3 V", "2 ingressi digitali, contatto pulito o 3,3 V"),
- t("2 digital outputs, 3.3 V logic", "2 uscite digitali, logica 3,3 V"),
+ t("2 digital inputs, dry contact or 3.3-24 V", "2 ingressi digitali, contatto pulito o 3,3-24 V"),
+ t("2 digital outputs, 3.3 V, short-circuit protected", "2 uscite digitali 3,3 V, protette dal corto"),
  t("2 inputs for LM35 probes, 2-150 °C", "2 ingressi per sonde LM35, 2-150 °C"),
  t("2 I²C connectors and 1 UART for expansion", "2 connettori I²C e 1 UART per espansioni"),
  t("Isolated remote reset, 5-24 V", "Reset remoto isolato, 5-24 V"),
- t("9-15 V supply, replaceable fuse", "Alimentazione 9-15 V, fusibile sostituibile"),
+ t("9-15 V supply, reverse polarity protection, fuse", "9-15 V, protetta da inversione, fusibile"),
  t("Screw terminals, labels on every pin", "Morsetti a vite, scritta su ogni pin"),
 ])}</div><div><h2>Optional</h2>{ul([
  t("Precision ADC, 15 bit, 0-10 V: 2 channels per module, up to 4 more channels", "ADC di precisione a 15 bit, 0-10 V: 2 canali per modulo, fino a 4 canali in più"),
@@ -291,8 +291,8 @@ def pages():
  "Ogni ingresso ha un partitore ad alta resistenza, un buffer MCP6002 e un filtro passa basso a due poli: carica pochissimo il circuito misurato e attenua il ronzio di rete. Il convertitore a 12 bit è quello interno al Nano ESP32.")}</p>
 <h3>{t("Analog outputs", "Uscite analogiche")}</h3><p>{t("An MCP4728 converter with its internal 2.048 V reference drives two MCP6002 op amps with a gain of 2.5. Each output has a 100 Ω series resistor and an ESD diode.",
  "Un convertitore MCP4728 con riferimento interno da 2,048 V pilota due operazionali MCP6002 con guadagno 2,5. Ogni uscita ha 100 Ω in serie e un diodo ESD.")}</p>
-<h3>{t("Relays and digital I/O", "Relè e ingressi/uscite digitali")}</h3><p>{t("The two relays offer one normally open contact each. The digital inputs have ESD protection and a filter, and a jumper selects a dry contact or an external 3.3 V signal. OUT1 and OUT2 come straight from the processor and suit an LED or a logic input, not a load.",
- "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali hanno protezione ESD e filtro; un ponticello sceglie fra contatto pulito e segnale esterno a 3,3 V. OUT1 e OUT2 escono direttamente dal processore: vanno bene per un LED o un ingresso logico, non per un carico.")}</p>
+<h3>{t("Relays and digital I/O", "Relè e ingressi/uscite digitali")}</h3><p>{t("The two relays offer one normally open contact each. The digital inputs are protected and filtered, and a jumper selects a dry contact or an external 3.3-24 V signal. OUT1 and OUT2 have 220 Ω in series and suit an LED, an optocoupler or a logic input, not a load.",
+ "I due relè offrono un contatto normalmente aperto ciascuno. Gli ingressi digitali sono protetti e filtrati; un ponticello sceglie fra contatto pulito e segnale esterno da 3,3 a 24 V. OUT1 e OUT2 hanno 220 Ω in serie: vanno bene per un LED, un fotoaccoppiatore o un ingresso logico, non per un carico.")}</p>
 <h3>{t("Remote reset", "Reset remoto")}</h3><p>{t("A 5-24 V command on RESET switches off the 5 V regulator through an optocoupler. The board stays off while the command is present and restarts when it is removed. If the Nano is also connected to USB, it stays powered.",
  "Un comando da 5-24 V su RESET spegne il regolatore a 5 V attraverso un fotoaccoppiatore. La scheda resta spenta finché il comando è presente e riparte quando si toglie. Se il Nano è collegato anche via USB, resta alimentato.")}</p>
 <h3>{t("Processor", "Processore")}</h3><p>{t("Original Arduino Nano ESP32 with headers (ABX00083): u-blox NORA-W106 module with ESP32-S3, up to 240 MHz, 16 MB flash, 8 MB PSRAM, Wi-Fi 4 (802.11 b/g/n, 2.4 GHz), Bluetooth LE 5.0, USB-C.",
@@ -302,7 +302,7 @@ def pages():
     H = [t("Parameter", "Parametro"), t("Value", "Valore"), t("Notes", "Note")]
     P.append(f"""<h2>{t("Electrical characteristics", "Caratteristiche elettriche")}</h2><p class="small">{calc}</p>
 <h3>{t("Power supply", "Alimentazione")}</h3>{table(H, [
- [t("Input voltage, VIN", "Tensione di ingresso, VIN"), "9-15 V DC", t("Not isolated. Check polarity before connecting", "Non isolata. Controlla la polarità prima di collegare")],
+ [t("Input voltage, VIN", "Tensione di ingresso, VIN"), "9-15 V DC", t("Not isolated. Reverse polarity: board off, no damage", "Non isolata. Se invertita: scheda spenta, nessun danno")],
  [t("Input current, full load", "Corrente di ingresso, max"), t("1.3 A at 9 V", "1,3 A a 9 V"), t("0.8 A at 15 V. With 2 A on the 5 V rail", "0,8 A a 15 V. Con 2 A sulla linea a 5 V")],
  [t("Input fuse, F1", "Fusibile di ingresso, F1"), v("1.6 A T"), t("5 × 20 mm, slow, in holder", "5 × 20 mm, ritardato, in portafusibile")],
  [t("5 V rail", "Linea a 5 V"), t("1.5 A continuous", "1,5 A in continuo"), t("Recommended, board and modules together. 2 A max", "Consigliati, scheda e moduli insieme. Massimo 2 A")],
@@ -326,9 +326,9 @@ def pages():
  [t("Error before calibration", "Errore prima della calibrazione"), t("about ±5%", "circa ±5%"), t("Worst case at 4 V, light load", "Caso peggiore a 4 V, carico leggero")],
 ], (30, 20, 50))}
 <h3>{t("Digital inputs, outputs, relays, reset", "Ingressi e uscite digitali, relè, reset")}</h3>{table(H, [
- [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.8 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
- [t("IN1, IN2, jumper removed", "IN1, IN2, ponticello tolto"), v("0-3.3 V"), t("<b>3.3 V maximum</b>", "<b>Massimo 3,3 V</b>")],
- ["OUT1, OUT2", v("3.3 V"), t("A few mA each, straight from the processor", "Pochi mA ciascuna, direttamente dal processore")],
+ [t("IN1, IN2, jumper fitted", "IN1, IN2, ponticello inserito"), v("1.2 mA"), t("Contact current. Dry contact between IN and GND", "Corrente nel contatto. Contatto pulito fra IN e GND")],
+ [t("IN1, IN2, jumper removed", "IN1, IN2, ponticello tolto"), v("3.3-24 V"), t("<b>24 V maximum</b>, 30 V peak. 0.7 mA at 24 V", "<b>Massimo 24 V</b>, 30 V di picco. 0,7 mA a 24 V")],
+ ["OUT1, OUT2", v("3.3 V"), t("220 Ω in series. 2.1 V at 5 mA, 14 mA if shorted to GND", "220 Ω in serie. 2,1 V a 5 mA, 14 mA in corto a GND")],
  [t("RL1, RL2 contact", "Contatto RL1, RL2"), "30 V, 1 A", t("Normally open, resistive load, TVS across contact. Coil max 70 °C (60 °C on USB only). <b>Never mains voltage</b>", "Normalmente aperto, carico resistivo, TVS sul contatto. Bobina max 70 °C (60 °C solo USB). <b>Mai tensione di rete</b>")],
  ["RESET", "5-24 V DC", t("1.9 mA at 5 V, 11.4 mA at 24 V. Optocoupler input", "1,9 mA a 5 V, 11,4 mA a 24 V. Fotoaccoppiatore")],
  [t("LM35 inputs", "Ingressi LM35"), t("2-150 °C, 10 mV/°C", "2-150 °C, 10 mV/°C"), t("LM35C to 110 °C, LM35D to 100 °C. Nano error ±5 °C", "LM35C fino a 110 °C, LM35D a 100 °C. Errore Nano ±5 °C")],
@@ -376,10 +376,10 @@ def pages():
 
     P.append(f"""<h2>{t("Jumpers", "Ponticelli")}</h2>
 {table([t("JP1 (IN1), JP2 (IN2)", "JP1 (IN1), JP2 (IN2)"), t("Connect between IN and GND", "Da collegare fra IN e GND"), t("Active level", "Livello attivo"), t("Idle level", "Livello a riposo"), "LED"], [
- [t("Fitted: internal 3.3 V", "Inserito: 3,3 V interni"), t("Dry contact, no polarity", "Contatto pulito, senza polarità"), t("Closed = low (0 V)", "Chiuso = basso (0 V)"), t("Open = high (about 3.2 V)", "Aperto = alto (circa 3,2 V)"), t("On when closed", "Acceso se chiuso")],
- [t("Removed: external", "Tolto: esterno"), t("0-3.3 V signal, <b>3.3 V max</b>", "Segnale 0-3,3 V, <b>max 3,3 V</b>"), t("Voltage present = high", "Tensione presente = alto"), t("Absent = low", "Assente = basso"), t("Always off", "Sempre spento")],
+ [t("Fitted: internal 3.3 V", "Inserito: 3,3 V interni"), t("Dry contact, no polarity", "Contatto pulito, senza polarità"), t("Closed = low (0 V)", "Chiuso = basso (0 V)"), t("Open = high (about 3.1 V)", "Aperto = alto (circa 3,1 V)"), t("On when closed", "Acceso se chiuso")],
+ [t("Removed: external", "Tolto: esterno"), t("3.3-24 V signal, <b>24 V max</b>", "Segnale 3,3-24 V, <b>max 24 V</b>"), t("Voltage present = high", "Tensione presente = alto"), t("Absent = low", "Assente = basso"), t("Always off", "Sempre spento")],
 ], (22, 25, 20, 19, 14))}
-<p class="small">{t("The active level is opposite in the two modes: set it for each input on the Controls page of nanoHam Console.", "Il livello attivo è opposto nei due modi: si imposta per ogni ingresso nella pagina Controlli di nanoHam Console.")}</p>
+<p class="small">{t("The active level is opposite in the two modes: set it for each input on the Controls page of nanoHam Console. With an external signal the input reads high from 2.5 V and low below 0.8 V. It follows the signal in 7-8 ms, which absorbs contact bounce.", "Il livello attivo è opposto nei due modi: si imposta per ogni ingresso nella pagina Controlli di nanoHam Console. Con un segnale esterno l'ingresso è alto da 2,5 V e basso sotto 0,8 V. Segue il segnale in 7-8 ms e assorbe così i rimbalzi di un contatto.")}</p>
 <h2>{t("LEDs", "LED")}</h2>{table(["LED", t("On when", "Acceso quando")], [
  ["5V ON", t("the 5 V rail is present", "è presente la linea a 5 V")],
  ["IN1, IN2", t("the contact is closed (jumper fitted only)", "il contatto è chiuso (solo con ponticello inserito)")],
@@ -485,8 +485,10 @@ def pages():
  t("With an inductive DC load on a relay, fit a diode across the load.", "Con un carico induttivo in continua su un relè, metti un diodo in parallelo al carico."),
  t("Do not use the relay contacts on mains voltage.", "Non usare i contatti dei relè sulla tensione di rete."),
  t("Power off before moving jumpers or connecting modules.", "Togli l'alimentazione prima di spostare i ponticelli o collegare moduli."),
- t("Reversed VIN blows the fuse, but it can take a minute or more. Do not leave the supply reversed.", "Se VIN è invertita interviene il fusibile, ma può metterci un minuto o più. Non lasciare l'alimentazione al contrario."),
- t("With USB only, the Nano powers the whole board at about 4.6 V, and about 4 V can appear on VIN.", "Con la sola USB il Nano alimenta tutta la scheda a circa 4,6 V, e su VIN possono comparire circa 4 V."),
+ t("If VIN is reversed the board stays off without damage, also with USB connected.", "Se VIN è invertita la scheda resta spenta e non si rovina, anche con la USB collegata."),
+ t("24 V on IN1 or IN2 with the jumper fitted by mistake does no damage.", "24 V su IN1 o IN2 con il ponticello inserito per errore non fanno danni."),
+ t("OUT1 and OUT2 withstand a short circuit to GND, not external voltages: do not connect 5, 12 or 24 V to them.", "OUT1 e OUT2 sopportano un corto verso GND, non tensioni esterne: non collegarci 5, 12 o 24 V."),
+ t("With USB only, the Nano powers the whole board at about 4.6 V. If VIN is removed while USB is connected, about 4 V can remain on its terminals.", "Con la sola USB il Nano alimenta tutta la scheda a circa 4,6 V. Se togli VIN con la USB collegata, sui morsetti possono restare circa 4 V."),
  t("SDA and SCL must stay at 3.3 V. Do not connect a module with pull-ups to 5 V.", "SDA e SCL devono restare a 3,3 V. Non collegare un modulo con pull-up verso 5 V."),
 ])}
 <p class="legal"><b>{t("Trademarks.", "Marchi.")}</b> {t("Arduino® is a trademark of Arduino S.r.l. NanoHam uses an original Arduino board but is not an Arduino product, and is not made or endorsed by Arduino. All other names and trademarks belong to their respective owners.",
