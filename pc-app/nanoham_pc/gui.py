@@ -52,6 +52,7 @@ DAC_MODE_TEXT = {"MAN": "Manuale", "PROP": "Proporzionale", "THR": "Soglia"}
 DAC_FIELDS = {"PROP": ("Ingresso da", "Ingresso a", "Uscita da (V)", "Uscita a (V)"),
               "THR": ("Soglia", "Isteresi", "Uscita sotto (V)", "Uscita sopra (V)")}
 CAL_WHERE = {"1": "ADC di precisione, AIN1", "2": "READ2 (A1)", "3": "READ3 (A2)", "4": "READ4 (A3)",
+             "5": "temperatura, sonda LM35", "6": "temperatura, sonda LM35", "C": "corrente, sensore ACS712",
              "9": "READ1 (A0)", "A": "DAC A", "B": "DAC B"}
 A0_AMP_NAME, A0_VOLT_NAME = "I A0 (ACS712)", "READ1 (A0)"
 GRAPH_MIN = [1, 5, 15, 30, 60]
@@ -1711,8 +1712,9 @@ class App:
         f = self.p_cal
         ttk.Label(f, text=T("Calibrazione con il multimetro"), style="H.TLabel").pack(anchor="w", padx=10, pady=(4, 2))
         ttk.Label(f, style="Muted.TLabel", wraplength=1100, justify="left",
-                  text=T("Compensa la tolleranza di partitori e DAC. Per ogni canale servono da 2 a 5 punti letti con il "
-                         "Fluke; la Console calcola guadagno e offset e li salva nella NanoHam.")).pack(anchor="w", padx=10)
+                  text=T("Compensa la tolleranza di partitori, sensori e DAC. Per tensioni e DAC servono da 2 a 5 punti letti "
+                         "con il Fluke, per temperature e corrente ne basta uno. La Console calcola guadagno e offset e li "
+                         "salva nella NanoHam.")).pack(anchor="w", padx=10)
         row = tk.Frame(f, bg=BG)
         row.pack(anchor="w", padx=10, pady=12)
         left = self._card(row, T("Cosa calibrare"))
@@ -1725,6 +1727,8 @@ class App:
         self.cal_title.pack(anchor="w", padx=14, pady=(10, 4))
         self.cal_help = tk.Label(right, bg=CARD, fg=TEXT, font=(FONT, 10), justify="left", anchor="w", wraplength=700)
         self.cal_help.pack(anchor="w", padx=14)
+        self.cal_warn = tk.Label(right, bg=CARD, fg=WARN, font=(FONT, 10, "bold"), justify="left", anchor="w", wraplength=700)
+        self.cal_warn.pack(anchor="w", padx=14)
         live = tk.Frame(right, bg=CARD)
         live.pack(anchor="w", padx=14, pady=(8, 4))
         self.cal_live = tk.Label(live, bg=CARD, fg=OFF, font=(FONT, 24, "bold"), width=11, anchor="w")
@@ -1735,7 +1739,8 @@ class App:
         self.cal_set_row.pack(anchor="w", padx=14)
         er = tk.Frame(right, bg=CARD)
         er.pack(anchor="w", padx=14, pady=(6, 6))
-        tk.Label(er, text=T("Valore letto sul Fluke (V)"), bg=CARD, font=(FONT, 10)).pack(side="left")
+        self.cal_entry_lbl = tk.Label(er, bg=CARD, font=(FONT, 10))
+        self.cal_entry_lbl.pack(side="left")
         self.v_fluke = tk.StringVar()
         e = ttk.Entry(er, textvariable=self.v_fluke, width=10)
         e.pack(side="left", padx=8)
@@ -1743,9 +1748,8 @@ class App:
         Btn(er, T("Aggiungi punto"), self._cal_add, primary=True).pack(side="left")
         Btn(er, T("Togli ultimo"), self._cal_drop).pack(side="left", padx=8)
         self.cal_tv = ttk.Treeview(right, columns=("n", "f", "r", "e"), show="headings", height=5)
-        for c, h, w in (("n", T("Punto"), 70), ("f", "Fluke (V)", 150), ("r", T("NanoHam senza calibrazione (V)"), 250),
-                        ("e", T("Errore dopo la calibrazione (mV)"), 230)):
-            self.cal_tv.heading(c, text=h)
+        self.cal_tv.heading("n", text=T("Punto"))
+        for c, w in (("n", 70), ("f", 150), ("r", 250), ("e", 230)):      # the other headings have the unit: _cal_select
             self.cal_tv.column(c, width=w, anchor="center", stretch=False)
         self.cal_tv.pack(padx=14, pady=(2, 4))
         self.cal_res = tk.Label(right, bg=CARD, fg=TEXT, font=(FONT, 10), anchor="w", justify="left")
@@ -1769,7 +1773,7 @@ class App:
         h = rd.hw() if rd else None
         c9 = self.board.channel(9)
         volts = h["a0"] == "V" if h else bool(c9 and c9.unit == "V")
-        return [i for i in link.CAL_IDS if i != "9" or volts] + (["A", "B"] if self.board.v2 else [])
+        return [i for i in link.CAL_IDS if i != ("C" if volts else "9")] + (["A", "B"] if self.board.v2 else [])
 
     def _fill_cal_list(self):
         if not hasattr(self, "cal_list"):
@@ -1781,8 +1785,9 @@ class App:
             self.v_cal.set("2")
         self.cal_lbl = {}
         for i in ids:
-            c = self.board.channel(int(i)) if i.isdigit() else None
-            text = f"CH{i} · {c.name if c else ''} · {T(CAL_WHERE[i])}" if i.isdigit() else CAL_WHERE[i]
+            n = link.cal_ch(i)
+            c = self.board.channel(n)
+            text = f"CH{n} · {c.name if c else ''} · {T(CAL_WHERE[i])}" if n else CAL_WHERE[i]
             self._radio(self.cal_list, text, i, self.v_cal, self._cal_select).pack(anchor="w")
             lb = tk.Label(self.cal_list, bg=CARD, fg=MUTED, font=(FONT, 9))
             lb.pack(anchor="w", padx=(26, 0), pady=(0, 4))
@@ -1794,11 +1799,25 @@ class App:
         self._cal_dac_off()
         self.cal_pts = []
         self.cal_msg.configure(text="")
-        self.cal_title.configure(text=T(CAL_WHERE[i]))
+        self._cal_asked = 0.0                                # raw values of the new choice at once
+        n, unit = link.cal_ch(i), link.cal_unit(i)
+        self.cal_title.configure(text=f"CH{n} · {T(CAL_WHERE[i])}" if i in link.CAL_SENSOR else T(CAL_WHERE[i]))
+        self.cal_entry_lbl.configure(text=f"{T('Valore letto sul Fluke')} ({unit})")
+        self.cal_tv.heading("f", text=f"Fluke ({unit})")
+        self.cal_tv.heading("r", text=f"{T('NanoHam senza calibrazione')} ({unit})")
+        self.cal_tv.heading("e", text=f"{T('Errore dopo la calibrazione')} ({'mV' if unit == 'V' else unit})")
         for w in self.cal_set_row.winfo_children():
             w.destroy()
-        full = link.CAL_FULL_V[i]
-        if i.isdigit():
+        full = link.CAL_FULL_V.get(i)
+        if unit == "°C":
+            self.cal_help.configure(text=T("1. Metti la termocoppia del Fluke a contatto con la sonda LM35 e aspetta che siano alla stessa temperatura.") + "\n"
+                                    + T("2. Quando compare STABILE scrivi i gradi del Fluke e premi Aggiungi punto.") + "\n"
+                                    + T("3. Un punto corregge lo scostamento. Un secondo punto, almeno 10 °C più caldo, corregge anche il guadagno."))
+        elif unit == "A":
+            self.cal_help.configure(text=T("1. Metti il Fluke in serie al sensore, sull'ingresso 10 A. Non superare 10 A.") + "\n"
+                                    + T("2. Senza corrente aspetta STABILE, scrivi 0 e premi Aggiungi punto: corregge lo zero.") + "\n"
+                                    + T("3. Ripeti con una corrente di almeno 2 A, meglio vicino a quella che usi: corregge anche il guadagno."))
+        elif n:
             vs = " · ".join(f"{full * k:.3g} V" for k in (0.1, 0.5, 0.9))
             self.cal_help.configure(text=T("1. Collega l'alimentatore da banco all'ingresso, con il Fluke in parallelo.") + "\n"
                                     + T("2. Imposta una tensione e aspetta STABILE. Tensioni consigliate:") + f" {vs}\n"
@@ -1837,7 +1856,11 @@ class App:
         i, rd = self.v_cal.get(), self._live()
         if rd is None:
             return None
-        if i.isdigit():
+        if i in link.CAL_SENSOR:
+            _, move, secs, _ = link.CAL_SENSOR[i]
+            m = rd.raw_mean(i, secs) or rd.raw_mean(i)       # shown at once, steady only over the whole time
+            return (m[0], m[1] <= move and rd.raw_mean(i, secs) is not None) if m else None
+        if link.cal_ch(i):
             m = rd.raw_mean(i)
             return (m[0], m[1] <= max(0.01, link.CAL_FULL_V[i] * 0.003)) if m else None
         c = rd.calibration(i)
@@ -1856,7 +1879,7 @@ class App:
         if r is None or not r[1]:
             self.cal_msg.configure(text=T("aspetta che la lettura sia stabile"), fg=BAD)
             return
-        self.cal_pts.append((r[0], f) if self.v_cal.get().isdigit() else (f, r[0]))   # DAC: from wanted to written
+        self.cal_pts.append((r[0], f) if link.cal_ch(self.v_cal.get()) else (f, r[0]))   # DAC: from wanted to written
         self.v_fluke.set("")
         self.cal_msg.configure(text="")
         self._cal_table()
@@ -1865,16 +1888,30 @@ class App:
         self.cal_pts = self.cal_pts[:-1]
         self._cal_table()
 
+    def _cal_fit(self) -> tuple[float, float] | str:
+        """(gain, offset) from the points taken so far, or why there is none yet."""
+        i, rd = self.v_cal.get(), self._live()
+        if i in link.CAL_SENSOR:
+            c = rd.calibration(i) if rd else None
+            return link.sensor_fit(i, self.cal_pts, c["gain"] if c else 1.0)
+        return link.cal_check(self.cal_pts, link.CAL_FULL_V[i]) or link.fit_line(self.cal_pts)
+
+    def _cal_offset(self, i: str, o: float) -> str:
+        return f"{o * 1000:+.1f} mV" if link.cal_unit(i) == "V" else f"{o:+.2f} {link.cal_unit(i)}"
+
     def _cal_table(self):
         self.cal_tv.delete(*self.cal_tv.get_children())
         i = self.v_cal.get()
-        err = link.cal_check(self.cal_pts, link.CAL_FULL_V[i])
-        g, o = (1.0, 0.0) if err else link.fit_line(self.cal_pts)
+        fit = self._cal_fit()
+        err = fit if isinstance(fit, str) else None
+        g, o = (1.0, 0.0) if err else fit
+        volts = link.cal_unit(i) == "V"
+        dec = 4 if volts else 2
         for k, (x, y) in enumerate(self.cal_pts):
-            f, r = (y, x) if i.isdigit() else (x, y)
-            self.cal_tv.insert("", "end", values=(k + 1, f"{f:.4f}", f"{r:.4f}",
-                                                  "" if err else f"{(g * x + o - y) * 1000:+.1f}"))
-        self.cal_res.configure(text=T(err) if err else f"{T('Guadagno')} {g:.5f} · offset {o * 1000:+.1f} mV",
+            f, r = (y, x) if link.cal_ch(i) else (x, y)
+            self.cal_tv.insert("", "end", values=(k + 1, f"{f:.{dec}f}", f"{r:.{dec}f}", "" if err else
+                                                  f"{(g * x + o - y) * 1000:+.1f}" if volts else f"{g * x + o - y:+.2f}"))
+        self.cal_res.configure(text=T(err) if err else f"{T('Guadagno')} {g:.5f} · offset {self._cal_offset(i, o)}",
                                fg=MUTED if err else TEXT)
         self.cal_save.configure(state="disabled" if err else "normal")
 
@@ -1887,7 +1924,7 @@ class App:
 
         def work():
             ok = rd.set_calibration(i, gain, offset, date)
-            if ok and not i.isdigit():
+            if ok and not link.cal_ch(i):
                 rd.set_dac(i, link.DacSet())                 # the output back to 0 V
             return ok
 
@@ -1901,8 +1938,9 @@ class App:
         self._bg(work, done)
 
     def _cal_store(self):
-        if link.cal_check(self.cal_pts, link.CAL_FULL_V[self.v_cal.get()]) is None:
-            self._cal_send(*link.fit_line(self.cal_pts), time.strftime("%Y%m%d"), "Calibrazione salvata.")
+        fit = self._cal_fit()
+        if not isinstance(fit, str):
+            self._cal_send(*fit, time.strftime("%Y%m%d"), "Calibrazione salvata.")
 
     def _cal_reset(self):
         if messagebox.askyesno("nanoHam Console", T("Togliere la calibrazione di questo canale e tornare ai valori nominali?")):
@@ -1920,32 +1958,43 @@ class App:
             self._cal_sig = sig
             self._fill_cal_list()
         i = self.v_cal.get()
+        n, unit, new_fw = link.cal_ch(i), link.cal_unit(i), link.cal_firmware(i)
+        if h and not link.fw_ok(h["fw"], new_fw):
+            h = None                                         # this firmware does not calibrate it: say so below
         if h and any(rd.calibration(k) is None for k in self.cal_lbl) and now - self._cal_get_at > 2.0:
             self._cal_get_at = now
             rd.send(link.with_checksum("CALGET"))
-        if h and i.isdigit() and now - self._cal_asked > 3.0:
+        if h and n and now - self._cal_asked > 3.0:
             self._cal_asked = now                            # the board sends the raw values for 10 s each time
-            rd.send(link.with_checksum(f"CALRAW,{i}"))
+            rd.send(link.with_checksum(f"CALRAW,{n}"))
         for k, lb in self.cal_lbl.items():
-            c = rd.calibration(k) if h else None
+            c = rd.calibration(k) if rd else None
             if c is None:
                 t = "—"
             elif c["gain"] == 1 and c["offset"] == 0:
                 t = T("valori nominali")
             else:
-                t = f"{T('guadagno')} {c['gain']:.5f} · offset {c['offset'] * 1000:+.1f} mV" + (
+                t = f"{T('guadagno')} {c['gain']:.5f} · offset {self._cal_offset(k, c['offset'])}" + (
                     f" · {T('del')} {c['date']}" if c["date"] else "")
             lb.configure(text=t)
+        w = rd.wifi() if rd else None
+        ch = self.board.channel(n)
+        warn = []
+        if unit == "°C" and not self.board.v2 and w and w["mode"] != "FIBER":
+            warn.append(T("Il Wi-Fi è acceso: sulla NanoHam 1.1 disturba le sonde LM35. Per calibrarle passa a «Fibra ottica» in Configurazione."))
+        if i in link.CAL_SENSOR and ch and (ch.scale != 1 or ch.offset != 0):
+            warn.append(T("Questo canale ha già Rapporto o Offset in Configurazione, che si aggiungono alla calibrazione: di solito vanno rimessi a 1 e 0."))
+        self.cal_warn.configure(text="\n".join(warn))
         r = self._cal_reading() if h else None
         if r is None:
             self.cal_live.configure(text="—", fg=OFF)
             self.cal_stab.configure(fg=MUTED, text=T("NanoHam non collegata") if rd is None else
-                                    (T("serve il firmware 0.7.0") if h is None else
-                                     (T("aspetta…") if i.isdigit() else T("scegli una tensione"))))
+                                    (f"{T('serve il firmware')} {new_fw}" if h is None else
+                                     (T("aspetta…") if n else T("scegli una tensione"))))
         else:
-            v = r[0] if i.isdigit() else self.cal_out
-            self.cal_live.configure(text=f"{v:.3f} V", fg=DEMO_COLOR if self.board.demo else OK)
-            self.cal_stab.configure(text=("● " + (T("STABILE") if i.isdigit() else T("in uscita"))) if r[1] else
+            v = r[0] if n else self.cal_out
+            self.cal_live.configure(text=f"{v:.3f} V" if unit == "V" else f"{v:.2f} {unit}", fg=DEMO_COLOR if self.board.demo else OK)
+            self.cal_stab.configure(text=("● " + (T("STABILE") if n else T("in uscita"))) if r[1] else
                                     T("in movimento…"), fg=OK if r[1] else WARN)
 
     # ---------------------------------------------------------------- Log

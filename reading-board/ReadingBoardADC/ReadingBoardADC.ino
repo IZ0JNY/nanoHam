@@ -70,8 +70,9 @@
  *   DAC<A|B>,THR,<ch>,<soglia>,<isteresi>,<sotto>,<sopra>
  *                                       "sopra" se il canale supera la soglia, "sotto" se scende a soglia - isteresi
  *   CALGET                              manda i coefficienti di calibrazione
- *   CALRAW,<id>                         per 10 s manda anche il valore grezzo di quel canale (id 1..4, 9; 0 = basta)
- *   CALSET,<id>,<gain>,<offset>,<aaaammgg>   salva i coefficienti (id 1..4, 9 con A0 in volt, A, B)
+ *   CALRAW,<id>                         per 10 s manda anche il valore grezzo di quel canale (id 1..6, 9; 0 = basta)
+ *   CALSET,<id>,<gain>,<offset>,<aaaammgg>   salva i coefficienti (id 1..4, 9 = A0 in volt, A, B,
+ *                                       5 e 6 = temperature, C = CH9 in ampere)
  * Risposte (stato ogni 5 s e dopo ogni comando):
  *   #HW,<11|20>,<firmware>,<DAC presente 0|1>,<IN1 H|L>,<IN2 H|L>,<A0 A|V>
  *   #DAC<A|B>,<MAN|PROP|THR>,...        come il comando
@@ -169,7 +170,7 @@ NanoOutput nanoOut[4] = {
   { 9, 24, false },          // rele' RL2 (solo scheda 2.0)
 };
 // Scheda 2.0: uscite DAC A / B, MCP4728 (Vref interno 2,048 V) + MCP6002 a guadagno 2,5.
-const char     FW_VERSION[]  = "0.7.0";
+const char     FW_VERSION[]  = "0.7.1";
 const uint8_t  ADDR_DAC      = 0x60;
 const float    DAC_FULL_V    = 5.12f;    // 2,048 V x 2,5, codice 4096
 const float    DAC_MAX_V     = 5.0f;
@@ -182,6 +183,7 @@ struct DacCfg { uint8_t mode; uint8_t src; float p[4]; };   // PROP: in0 in1 out
 DacCfg   dacCfg[2]  = { { DAC_MAN, 1, { 0, 10, 0, 5 } }, { DAC_MAN, 1, { 0, 10, 0, 5 } } };
 float    dacMan[2]  = { 0, 0 };          // valore a mano: non si salva, all'accensione 0 V
 float    dacCal[2][2] = { { 1, 0 }, { 1, 0 } };   // gain, offset (volt)
+float    extCal[3][2] = { { 1, 0 }, { 1, 0 }, { 1, 0 } };   // gain, offset di CH5, CH6 (gradi C) e CH9 in ampere
 uint8_t  hwRev      = 11;                // 11 = scheda 1.1, 20 = scheda 2.0
 uint8_t  inPol[2]   = { 255, 255 };      // 1 = attivo alto, 0 = attivo basso, 255 = predefinito della scheda
 float    lastVal[SRC_CH_MAX + 1];        // ultimo valore mandato per canale, per i DAC
@@ -636,6 +638,14 @@ int8_t calSlot(uint8_t ch) {
   return ch == 9 && a0Volts ? 0 : -1;
 }
 
+#ifdef NANOHAM
+// Posto in extCal: CH5, CH6, e CH9 quando si legge in ampere; -1 = altri canali.
+int8_t extSlot(uint8_t ch) {
+  if (ch == 5 || ch == 6) return ch - 5;
+  return ch == 9 && !a0Volts ? 2 : -1;
+}
+#endif
+
 void sendMeasure(uint8_t ch, float raw, bool withSign = false) {
   float volts = raw;
   int8_t slot = calSlot(ch);
@@ -643,6 +653,10 @@ void sendMeasure(uint8_t ch, float raw, bool withSign = false) {
     lastRaw[slot] = raw;
     volts = raw * cal.gain[slot] + cal.offset[slot];
   }
+#ifdef NANOHAM
+  int8_t ext = extSlot(ch);
+  if (ext >= 0) volts = raw * extCal[ext][0] + extCal[ext][1];
+#endif
   if (volts < 0.0f && !withSign) volts = 0.0f;
   if (ch <= 4) lastV[ch] = volts;
 #ifdef NANOHAM
@@ -882,6 +896,24 @@ void hwApply() {
   else dacPresent = false;
 }
 
+bool calCoefOk(float g, float o) { return isfinite(g) && isfinite(o) && g > 0.1f && g < 10.0f && fabsf(o) < 10.0f; }
+
+// Temperature e corrente: in NVS, a parte da CalData, che resta com'e' (le calibrazioni di CH1..CH4 gia' salvate non
+// si toccano). Una per tipo di scheda, come le altre.
+const char *extKey() { return hwRev == 20 ? "xcal20" : "xcal11"; }
+
+void extCalLoad() {
+  float g[3][2];
+  prefs.begin("nanoham", true);
+  bool ok = prefs.getBytes(extKey(), g, sizeof(g)) == sizeof(g);
+  prefs.end();
+  for (uint8_t i = 0; i < 3; i++) {
+    bool good = ok && calCoefOk(g[i][0], g[i][1]);
+    extCal[i][0] = good ? g[i][0] : 1.0f;
+    extCal[i][1] = good ? g[i][1] : 0.0f;
+  }
+}
+
 void hwSet(uint8_t rev) {
   if (rev == hwRev) return;
   if (hwRev == 20) {                                        // dalla 2.0 alla 1.1: tutto spento, poi pin liberi
@@ -890,6 +922,7 @@ void hwSet(uint8_t rev) {
   }
   hwRev = rev;
   calLoad();
+  extCalLoad();
   prefs.begin("nanoham", false);
   prefs.putUChar("hw", rev);
   prefs.end();
@@ -902,8 +935,6 @@ bool dacCfgOk(const DacCfg &c) {
   if (c.p[2] < 0 || c.p[2] > DAC_MAX_V || c.p[3] < 0 || c.p[3] > DAC_MAX_V) return false;
   return c.mode != DAC_PROP ? c.p[1] >= 0 : c.p[0] != c.p[1];
 }
-
-bool calCoefOk(float g, float o) { return isfinite(g) && isfinite(o) && g > 0.1f && g < 10.0f && fabsf(o) < 10.0f; }
 
 // Prima di wifiLoad: impostazioni della scheda salvate in NVS.
 void hwLoad() {
@@ -921,6 +952,7 @@ void hwLoad() {
     }
   }
   prefs.end();
+  extCalLoad();
 }
 
 String dacLine(uint8_t i) {
@@ -940,10 +972,14 @@ String boardStatusLines() {
   return l;
 }
 
-// Coefficienti di un canale: id '1'..'4', '9', 'A', 'B'.
+// Posto in extCal di un id: '5', '6', 'C' (CH9 in ampere); -1 = gli altri.
+int8_t extId(char id) { return id == '5' || id == '6' ? id - '5' : (id == 'C' ? 2 : -1); }
+
+// Coefficienti di un canale: id '1'..'6', '9' (A0 in volt), 'C' (A0 in ampere), 'A', 'B'.
 void calSendLine(char id) {
   float g, o;
   if (id == 'A' || id == 'B') { g = dacCal[id - 'A'][0]; o = dacCal[id - 'A'][1]; }
+  else if (extId(id) >= 0) { g = extCal[extId(id)][0]; o = extCal[extId(id)][1]; }
   else { uint8_t s = id == '9' ? 0 : id - '0'; g = cal.gain[s]; o = cal.offset[s]; }
   char key[4] = { 'c', hwRev == 20 ? 'e' : 'd', id, 0 };     // data, una per tipo di scheda
   prefs.begin("nanoham", true);
@@ -962,6 +998,10 @@ bool calSetCoef(char id, float g, float o, uint32_t date) {
     dacCal[i][0] = g; dacCal[i][1] = o;
     prefs.begin("nanoham", false);
     prefs.putBytes(i ? "dcalB" : "dcalA", dacCal[i], sizeof(dacCal[i]));
+  } else if (extId(id) >= 0) {
+    extCal[extId(id)][0] = g; extCal[extId(id)][1] = o;
+    prefs.begin("nanoham", false);
+    prefs.putBytes(extKey(), extCal, sizeof(extCal));
   } else {
     uint8_t s = id == '9' ? 0 : id - '0';
     cal.gain[s] = g; cal.offset[s] = o;
@@ -1032,15 +1072,15 @@ bool boardCommand(const char *l) {
   } else if (len > 5 && strncmp(l, "DAC", 3) == 0 && (l[3] == 'A' || l[3] == 'B') && l[4] == ',') {
     return dacCommand(l[3] - 'A', l + 5);
   } else if (strcmp(l, "CALGET") == 0) {
-    for (const char *c = hwRev == 20 ? "12349AB" : "12349"; *c; c++) calSendLine(*c);
+    for (const char *c = hwRev == 20 ? "1234569CAB" : "1234569C"; *c; c++) calSendLine(*c);
     return true;
   } else if (len == 8 && strncmp(l, "CALRAW,", 7) == 0) {
     uint8_t ch = l[7] - '0';
-    if (ch != 0 && calSlot(ch) < 0) return false;
+    if (ch != 0 && calSlot(ch) < 0 && extSlot(ch) < 0) return false;
     rawCh = ch;
     rawSince = millis();
     return true;
-  } else if (len > 9 && strncmp(l, "CALSET,", 7) == 0 && strchr("12349AB", l[7]) && l[8] == ',') {
+  } else if (len > 9 && strncmp(l, "CALSET,", 7) == 0 && strchr("1234569CAB", l[7]) && l[8] == ',') {
     float v[2];
     const char *d = strrchr(l, ',');
     char nums[48];

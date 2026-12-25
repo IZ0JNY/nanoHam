@@ -111,6 +111,8 @@ Se usi anche EMELab, non aprite la stessa porta COM con tutti e due i programmi.
   IN1/IN2 e il modo di lettura di READ1 (corrente ACS712 o tensione). Relè e DAC compaiono solo con la scheda 2.0.
 - **Calibrazione**: si dà una tensione nota, si scrive il valore del Fluke, da 2 a 5 punti per canale. La Console calcola
   guadagno e offset, mostra l'errore che resta e li salva nella NanoHam. Vale per CH1-CH4, READ1 in volt e i due DAC.
+  Dal firmware 0.7.1 anche per le temperature CH5 e CH6 e per la corrente CH9 (ACS712): lì basta un punto, che corregge lo
+  scostamento (per la corrente, lo zero a carico staccato); con un secondo punto si corregge anche il guadagno.
 - **Grafici**: gli ultimi 1–60 minuti, uno per unità (kV, V, °C, A, stati). Sopra ogni grafico si sceglie il
   tipo con un clic: Linee, Gradini, Punti, Area o Barre (media di 40 intervalli; per gli stati = quota del tempo
   in ON). «⚙ Impostazioni» apre la sua riga in Configurazione, dove si cambiano titolo, altezza e canali

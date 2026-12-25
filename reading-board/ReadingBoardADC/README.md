@@ -108,7 +108,8 @@ La parte 2.0 non è ancora stata provata su una scheda vera: relè, DAC, LM35 su
 
 ## Calibrazione
 
-La via normale è la pagina **Calibrazione** della nanoHam Console (fibra o Wi-Fi). Qui sotto i comandi dal monitor USB.
+La via normale è la pagina **Calibrazione** della nanoHam Console (fibra o Wi-Fi). Lì si calibrano anche
+le temperature CH5/CH6 e la corrente CH9 (firmware 0.7.1), che non hanno comandi `CAL`. Qui sotto i comandi dal monitor USB.
 
 Dal monitor seriale dell'IDE Arduino (115200, fine riga "a capo" / newline), con la scheda
 collegata in USB. Valore inviato = grezzo × gain + offset, per ogni canale. I valori si
