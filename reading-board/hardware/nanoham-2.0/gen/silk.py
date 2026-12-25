@@ -76,9 +76,11 @@ def draw(label, seg, moveref, hide, SILK):
     def frame(x1, y1, x2, y2):
         for a, b in (((x1, y1), (x2, y1)), ((x2, y1), (x2, y2)), ((x2, y2), (x1, y2)), ((x1, y2), (x1, y1))):
             seg(*a, *b, SILK, 0.15)
-    frame(77.1, 46.2, 86.4, 59.8); label("LED", 81.7, 47.3, 1.0)
+    frame(77.05, 46.2, 86.5, 68.2); label("LED", 81.8, 47.5, 1.2)
     for i, t in enumerate(("IN1", "IN2", "OUT1", "OUT2", "RL1", "RL2")):
-        label(t, 80.3, 49.2 + 1.9 * i, 0.8, just=1)
+        label(t, 80.55, 49.8 + 2.7 * i + 1.6 * (i // 2), 0.8, just=1)
+    for y in (54.65, 61.65):                                     # stacco fra le coppie
+        seg(77.05, y, 86.5, y, SILK, 0.15)
     # ponticelli: un riquadro per ognuno intorno ai due piedini, la legenda accanto
     label("JUMPERS", 59.2, 45.0, 1.0); frame(55.2, 46.1, 75.6, 53.3)
     for y, *t in ((47.4, "ON =", "INT 3.3V"), (50.7, "OFF = EXT", "MAX 3.3V")):
