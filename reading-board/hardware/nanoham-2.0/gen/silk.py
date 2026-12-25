@@ -25,8 +25,8 @@ for a, x in ((("R7", "R8", "C19"), 9.9), (("R10", "R11", "C20"), 27.3)):
     REFS.update({r: (x, 24.8 + 1.7 * j, 0) for j, r in enumerate(a)})
 for i, (a, b) in enumerate((("R19", "C5"), ("R22", "C6"), ("R9", "C3"), ("R12", "C4"))):
     REFS[a], REFS[b] = (33.6, 14.6 + 3.6 * i, 0), (33.6, 16.3 + 3.6 * i, 0)
-HIDE = ("F1", "D14", "D15", "R48", "R45", "R46", "J1", "J2", "J3", "J4", "J5", "J7", "J8", "J10", "J11", "J13", "J14", "J15", "J16", "J17", "J18", "J19", "J20", "J21", "J22", "U2", "U3", "JP1", "JP2",
-        "D1", "D2", "D3", "D4", "R23", "R24", "R25", "R26", "H1", "H2", "H3", "H4")
+HIDE = ("F1", "D14", "D15", "R48", "R45", "R46", "J1", "J2", "J3", "J4", "J7", "J8", "J10", "J11", "J13", "J14", "J15", "J16", "J18", "J19", "J20", "J21", "J22", "U2", "U3", "JP1", "JP2",
+        "D3", "D4", "R25", "R26", "H1", "H2", "H3", "H4")
 
 
 def draw(label, seg, moveref, hide, SILK):
@@ -50,21 +50,18 @@ def draw(label, seg, moveref, hide, SILK):
         seg(x, y, x, y - 2.6, SILK, 0.25)
         for a, b in (((-0.5, -0.5), (-0.5, -3.3)), ((0.5, -0.5), (0.5, -3.3)), ((-0.5, -3.3), (-0.25, -3.65)), ((0.5, -3.3), (0.25, -3.65)), ((-0.25, -3.65), (0.25, -3.65))):
             seg(x + a[0], y + a[1], x + b[0], y + b[1], SILK, 0.15)
-    label("F1 1.6A T", 5.6, 32.6, 1.0)
+    label("F1 FUSE", 5.6, 31.2, 1.0); label("5x20 1.6A T", 5.6, 32.8, 0.9)
     for y, t in ((14.4, "IN1"), (26.2, "IN2")):
         label(t, 87.1, y - 2.54, 0.9); label("GND", 87.1, y + 2.54, 0.9)
         label("MAX", 87.1, y - 0.75, 0.9); label("3.3V", 87.1, y + 0.7, 0.9)
-    label("IN MAX 3.3V", 93.6, 34.0, 1.2)
+    label("DIGI IN MAX 3.3V", 92.8, 33.7, 1.0)
     # bordo destro: due file di pettini, ogni piedino ha la sua scritta a sinistra e ogni pettine il suo titolo sopra
-    for x, y, title, dx, pins in ((91.2, 38.9, "I2C 1", 0, "5V 3V3 GND SCL SDA"), (97.9, 38.9, "I2C 2", 0, "5V 3V3 GND SCL SDA"),
-                                  (91.2, 54, "POWER", 0, "5V GND"), (97.9, 54, "POWER", 0, "3V3 GND"),
-                                  (91.2, 61.4, "DAC 0-2V", -0.9, "DAC_C DAC_D GND"), (97.9, 61.4, "UART", 0, "TX RX")):
-        label(title, x - 1.4 + dx, y - 2.2, 1.0)
+    for x, y, title, pins in ((91.2, 39.4, "I2C 1", "5V 3V3 GND SCL SDA"), (97.9, 39.4, "I2C 2", "5V 3V3 GND SCL SDA"),
+                                  (91.2, 55, "POWER", "5V GND"), (97.9, 55, "POWER", "3V3 GND"),
+                                  (97.9, 63, "UART", "TX RX")):
+        label(title, x - 1.4, y - 2.2, 1.0)
         for i, t in enumerate(pins.split()):
-            label(t.replace("_", " "), x - 1.5, y + 2.54 * i, 1.0, just=1)
-    label("OUT 3.3V", 87.8, 72.3, 1.0)
-    for i in range(2):
-        label(f"OUT{i + 1}", 85.0, 74.5 + 2.54 * i, 1.0, just=1); label("GND", 90.5, 74.5 + 2.54 * i, 1.0, just=-1)
+            label(t, x - 1.5, y + 2.54 * i, 1.0, just=1)
     # bordo basso
     label("+", 15.66, 68.0, 1.2); label("-", 20.74, 68.0, 1.2); label("VIN 9-15V", 18.2, 66.3, 1.2)
     label("+", 30.7, 77.2, 1.2); label("-", 37.4, 77.2, 1.2); label("RESET", 34.2, 73.6, 1.0); label("5-24V", 34.2, 75.0, 1.0)
@@ -73,10 +70,19 @@ def draw(label, seg, moveref, hide, SILK):
         label(t, x, 68.0, 0.9)
     for i, x in enumerate((57.8, 69.3)):
         label(f"RL{i + 1}", x, 66.0, 1.2); label("30V 1A", x, 67.7, 0.9)
-    for i, t in enumerate(("OUT1", "OUT2", "IN1", "IN2")):     # LED
-        label(t, 80.0, 47.4 + 1.9 * i, 0.9, just=1)
-    label("JP1 IN1", 69.4, 47.9, 1.0, just=1); label("JP2 IN2", 69.4, 51.5, 1.0, just=1)
-    label("ON = 3V3 INT", 59.3, 43.4, 0.9); label("OFF = EXT MAX 3.3V", 59.3, 44.9, 0.9)
+    def frame(x1, y1, x2, y2):
+        for a, b in (((x1, y1), (x2, y1)), ((x2, y1), (x2, y2)), ((x2, y2), (x1, y2)), ((x1, y2), (x1, y1))):
+            seg(*a, *b, SILK, 0.15)
+    frame(77.0, 46.2, 86.4, 52.1); label("LED", 81.7, 47.3, 1.0)
+    for i in range(2):
+        label(f"IN{i + 1}", 80.0, 49.2 + 1.9 * i, 0.9, just=1)
+    # ponticelli: un riquadro per ognuno intorno ai due piedini, la legenda accanto
+    label("JUMPERS", 59.2, 45.0, 1.0); frame(55.2, 46.1, 75.6, 53.3)
+    for y, *t in ((47.4, "ON =", "INT 3.3V"), (50.7, "OFF = EXT", "MAX 3.3V")):
+        for k in range(2):
+            label(t[k], 59.2, y + 1.3 * k, 0.8)
+    for i, y in enumerate((47.9, 51.5)):
+        label(f"JP{i + 1} IN{i + 1}", 69.5, y, 0.9, just=1); frame(69.85, y - 1.3, 75.1, y + 1.3)
     label("5V ON", 47.8, 19.0, 0.9)
     label("NanoHam 2.0", 55.4, 33.0, 1.7)
     label("NanoHam 2.0", 32.0, 36.6, 2.6, back=True)

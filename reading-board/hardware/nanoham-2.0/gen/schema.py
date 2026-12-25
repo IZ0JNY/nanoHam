@@ -314,13 +314,13 @@ def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, cf, *path):
     text(note, x - 6, y + 20)
 
 
-text("INGRESSI ANALOGICI (rapporti come v1.1, alta impedenza)", 12, 12, 2, True)
+text("ANALOG INPUTS (same ratios as v1.1, high impedance)", 12, 12, 2, True)
 channel(20, 22, "J1", "A0 Vin", "5V input, 3.3V output (ACS-712)", "R15", "51k", "R16", "U4", 1, "R19", "C5", "C17", (104, 31), (104, 92), (108, 92))
 channel(20, 50, "J2", "A1 Vin", "30V input, 1:10", "R20", "887k", "R21", "U4", 2, "R22", "C6", "C18", (101, 59), (101, 94), (108, 94))
 channel(20, 78, "J3", "A2 Vin", "15V input, 1:5", "R7", "402k", "R8", "U1", 1, "R9", "C3", "C19", (98, 87), (98, 96), (108, 96))
 channel(20, 106, "J4", "A3 Vin", "15V input, 1:5", "R10", "402k", "R11", "U1", 2, "R12", "C4", "C20", (95, 115), (95, 98), (108, 98))
 
-text("ALIMENTAZIONE OPERAZIONALI", 12, 184, 1.6, True)
+text("OP-AMP SUPPLY", 12, 184, 1.6, True)
 for i, (u, c) in enumerate((("U4", "C21"), ("U1", "C22"))):       # C21 accanto a U4, C22 accanto a U1
     q = sym("Amplifier_Operational:MCP6002-xSN", u, "MCP6002T-I/SN", 20 + 16 * i, 200, unit=3, **OPA,
             rt=(1, -1, "left"), vt=(1, 1, "left"))
@@ -342,15 +342,12 @@ pwr("GND", x, 71)
 text("ARDUINO NANO ESP32", 112, 66, 2, True)
 A = sym("NanoHam:Arduino_Nano_ESP32", "A1", "Arduino_Nano_ESP32", 122, 92, fp="NanoHam:Arduino_Nano_zoccoli",
         rt=(-12, -20, "left"), vt=(-7, -20, "left"))
-for n in ("17", "27", "3", "18", "28", "13", "14", "15", "16"):
+for n in ("17", "27", "3", "18", "28", "7", "8", "13", "14", "15", "16"):   # D4 e D5 liberi: niente piu' OUT1 e OUT2
     nc(A[n])
 w(A["30"], (140, A["30"][1])); pwr("+5V", 140, A["30"][1])
 w(A["4"], (A["4"][0], 114), (A["29"][0], 114), A["29"]); pwr("GND", A["4"][0], 114)
 
-# ---- uscite digitali: OUT1 e OUT2 dritte dal Nano a J5, ognuna con il suo LED
-text("USCITE DIGITALI E UART (come v1.1)", 176, 80, 2, True)
-J = conn2(2, "J5", "OUT1 OUT2", 226, 88)
-w(J["2"], (232, 88)); w(J["4"], (232, 90), (232, 83), (236, 83)); pwr("GND", 236, 83)
+text("UART (as v1.1)", 146, 78, 1.6, True)
 
 
 def led(i, x, y, m):
@@ -360,16 +357,9 @@ def led(i, x, y, m):
     w((x, y), d["2"]); w(d["1"], q["1"]); w(q["2"], (x, m))
 
 
-for i in range(2):
-    p = J[str(2 * i + 1)]
-    x = 178 + 14 * i
-    w(A[str(7 + i)], (x, p[1]), p)
-    led(i + 1, x, p[1], 114)
-w((178, 114), (192, 114)); pwr("GND", 185, 114)
-
 # ---- ingressi digitali. Ponticello inserito: 3,3 V interni su IN, basta un contatto pulito verso GND (chiuso = basso, LED acceso).
 # Ponticello tolto: 3,3 V esterni fra IN e GND (presente = alto, LED spento); i 100k tengono basso l'ingresso scollegato
-text("INGRESSI DIGITALI: JP inserito = contatto pulito fra IN e GND; JP tolto = esterni, max 3,3 V", 226, 78, 1.6, True)
+text("DIGITAL INPUTS: JP ON = dry contact between IN and GND; JP OFF = external, max 3.3 V", 226, 78, 1.6, True)
 for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", "R39", "R38", "D9"), ("10", 242, 125, "R42", "C25", "R40", "R43", "D10"))):
     ys, m = y + 22, y + 32                                                 # filo di IN e massa
     T = conn(2, f"J{19 + i}", f"IN{i + 1} GND", 312, ys, fp=TB2, mir=True)  # 1 IN, 2 GND
@@ -389,7 +379,7 @@ for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", 
     pwr("+3.3V", 260, y); w((260, y), j["1"]); w(j["2"], (280, y), b["1"]); w((280, y), (290, y)); w(b["2"], (280, ys))
     led(i + 3, 290, y, ys)
 # ---- due rele' con contatto pulito normalmente aperto, comandati da D8 e D9. Senza comando (avvio, reset) il gate resta a massa
-text("RELE' RL1 E RL2: contatti puliti, 30 V 1 A (D8 e D9)", 176, 46.5, 1.6, True)
+text("RELAYS RL1 AND RL2: dry contacts, 30 V 1 A (D8 and D9)", 176, 46.5, 1.6, True)
 for i, (n, X) in enumerate((("11", 172), ("12", 244))):
     y = 66
     g = res(f"R{45 + i}", "1k", X + 5, y, h=True, rt=(-2, -2, ""), vt=(3, -2, ""))
@@ -420,7 +410,7 @@ w(A["1"], J["1"]); w(A["2"], J["2"])
 
 # ---- sensori di temperatura
 SK3 = "Connector_PinSocket_2.54mm:PinSocket_1x03_P2.54mm_Vertical"
-text("SENSORI DI TEMPERATURA", 160, 118, 2, True)
+text("TEMPERATURE SENSORS", 160, 118, 2, True)
 for u, r, c, n, xb, y in (("U3", "R17", "C7", "26", 106, 128), ("U2", "R18", "C8", "25", 103, 148)):
     q = sym("Sensor_Temperature:LM35-NEB", u, "LM35-NEB", 224, y, fp=SK3, lcsc="C146243", rt=(2, -7, "left"), vt=(2, 7, "left"), mir=True)
     pwr("+5V", *q["1"]); pwr("GND", *q["2"])
@@ -430,10 +420,10 @@ for u, r, c, n, xb, y in (("U3", "R17", "C7", "26", 106, 128), ("U2", "R18", "C8
     w(A[n], (xb, A[n][1]), (xb, y), k["1"], s["2"]); w(s["1"], q["3"])
 # A6 e A7 sono sull'ADC2, condiviso con il Wi-Fi: le sonde arrivano anche a D2 e D3 (ADC1), il firmware sceglie quale leggere
 w(A["5"], (142, A["5"][1]), (142, 148)); w(A["6"], (140, A["6"][1]), (140, 128))
-text("Sonde anche su D2 (come A6) e D3 (come A7): ADC1, leggibili con il Wi-Fi acceso", 144, 142, 1.3)
+text("Probes also on D2 (same as A6) and D3 (same as A7): ADC1, readable with Wi-Fi on", 144, 142, 1.3)
 
 # ---- bus I2C: dal Nano a J11, J7 e al DAC
-text("I2C (come v1.1)", 44, 128, 2, True)
+text("I2C (as v1.1, with pull-ups)", 44, 128, 2, True)
 SDA, SCL = 97, 100                          # colonne dei due fili
 for ref, y in (("J11", 136), ("J7", 154)):
     J = conn(5, ref, "EXT I2C", 60, y)
@@ -448,7 +438,7 @@ for q, x, y in (("R49", 86, 142), ("R50", 91, 144)):                        # il
 w((86, 132), (91, 132)); pwr("+3.3V", 88, 132)
 
 # ---- alimentazione 2.0
-text("ALIMENTAZIONE 2.0: ingresso 9-15 V, switching a 5 V", 104, 12, 2, True)
+text("POWER SUPPLY 2.0: 9-15 V input, 5 V switching", 104, 12, 2, True)
 Y = 28
 M = Y + 14                                  # filo di massa dell'alimentazione
 C1206 = "Capacitor_SMD:C_1206_3216Metric"
@@ -485,7 +475,7 @@ K = conn(2, "J14", "3.3V", 262, Y + 8, rt=(-2, 5, ""), vt=(-2, 7, ""))
 w(K["1"], (266, Y))
 w(R4["2"], D0["2"])
 # reset remoto: 5-24 V su J18 accendono l'opto, che porta a massa l'enable dello switching
-text("RESET REMOTO ISOLATO: 5-24 V su J18 = spento", 104, 45, 1.6, True)
+text("ISOLATED REMOTE RESET: 5-24 V on J18 = off", 104, 45, 1.6, True)
 Q = conn(2, "J18", "RESET 5-24V", 108, 51, 180, mir=True, rt=(0, 6, ""), vt=(0, 8, ""))   # 2 positivo, 1 negativo
 Ra = res("R36", "1k", 122, 49, h=True, fp=R12, lcsc="C4410", rt=(-3, -2, ""), vt=(3, -2, ""))
 Rb = res("R37", "1k", 122, 55, h=True, fp=R12, lcsc="C4410", rt=(-3, 2, ""), vt=(3, 2, ""))
@@ -511,7 +501,7 @@ for i in range(4):
         pwr("GND", *h["1"])
 
 # ---- DAC
-text("DAC 2.0: due uscite 0-5 V (I2C 0x60)", 110, 158, 2, True)
+text("DAC 2.0: two 0-5 V outputs (I2C 0x60)", 110, 158, 2, True)
 D = sym("Analog_DAC:MCP4728", "U10", "MCP4728-E/UN", 146, 178, fp="Package_SO:MSOP-10_3x3mm_P0.5mm", lcsc="C108207",
         mpn="MCP4728-E/UN", rt=(4, -8, "left"), vt=(4, -6, "left"))
 w(A["24"], (SCL, A["24"][1]), (SCL, D["2"][1]), D["2"])
@@ -524,10 +514,7 @@ w(D["1"], (146, 165), (112, 165)); pwr("+3.3V", 138, 165)
 C15 = cap("C15", "10u 25V", 112, 168, fp="Capacitor_SMD:C_0805_2012Metric", lcsc="C15850")
 C14 = cap("C14", "100n", 124, 168)
 w(C14["2"], C15["2"]); pwr("GND", 118, C14["2"][1]); pwr("GND", *D["10"])
-J17 = conn(3, "J17", "DAC C DAC D", 178, 204, mir=True)
-w(D["8"], (166, D["8"][1]), (166, J17["1"][1]), J17["1"])
-w(D["9"], (163, D["9"][1]), (163, J17["2"][1]), J17["2"])
-w(J17["3"], (171, J17["3"][1])); pwr("GND", 171, J17["3"][1])
+nc(D["8"]); nc(D["9"])                                                   # canali C e D liberi
 
 
 def buf(x, y, unit, rf, rg, rs, d, *path):
@@ -561,7 +548,7 @@ w(C16["1"], q["8"], fb["1"])
 flag(272, 172)
 w(fb["2"], (304, 172)); pwr("+5V", 304, 172)
 w(C16["2"], (C16["2"][0], q["4"][1]), q["4"]); pwr("GND", 279, q["4"][1])
-text("Uscita = codice/4096 x 2,048 V x 2,5 (5,00 V max da firmware). Indirizzo di fabbrica 0x60.", 110, 222)
+text("Output = code/4096 x 2.048 V x 2.5 (5.00 V max set by firmware). Factory address 0x60.", 110, 222)
 
 
 def main():
@@ -573,8 +560,8 @@ def main():
     sch = f'''(kicad_sch (version 20230121) (generator nanoham_gen)
   (uuid {ROOT})
   (paper "A3")
-  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 bozza") (company "DC-Lab")
-    (comment 1 "Ricostruito dallo schema v1.1 (2026-11-19) con le modifiche NANOHAM-2.0.md"))
+  (title_block (title "nanoHAM board") (date "2026-12-25") (rev "2.0 draft") (company "DC-Lab")
+    (comment 1 "Rebuilt from the v1.1 schematic (2026-11-19) with the NANOHAM-2.0.md changes"))
   (lib_symbols {chr(10).join(libs)})
   {chr(10).join("  " + i for i in items)}
   (sheet_instances (path "/" (page "1")))
