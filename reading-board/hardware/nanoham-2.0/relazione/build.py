@@ -17,7 +17,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "1.1", "25 dicembre 2026"
+REV, DATE = "1.2", "25 dicembre 2026"
 LOGO = (HERE / "logo.svg").read_text()
 LANG = "it"
 
@@ -166,7 +166,7 @@ def pages():
 <h2>In sintesi</h2>
 <p>La NanoHam 2.0 legge tensioni, temperature e contatti a distanza, comanda relè e uscite analogiche e manda i dati al PC via Wi-Fi o fibra ottica. Rispetto alla v1.1 ha due uscite analogiche, due relè, un reset remoto isolato e un'alimentazione che scalda molto meno. Schema e circuito stampato sono finiti e i file di produzione sono pronti.</p>
 <p>Le verifiche fatte finora sono calcoli, simulazioni e controlli sui file. <b>La scheda non è ancora stata costruita, quindi nessun valore di questa relazione è misurato.</b> Le simulazioni hanno fatto emergere un solo errore di schema, sui partitori degli ingressi, già corretto. I controlli del circuito stampato, ripetuti dopo le ultime modifiche, non hanno trovato altri errori elettrici.</p>
-<p class="small"><b>Revisione 1.1:</b> controlli ripetuti, due componenti esauriti sostituiti con equivalenti, alimentazione del Nano verificata, errore delle uscite analogiche ricalcolato, limiti d'uso aggiunti.</p>
+<p class="small"><b>Revisione 1.2:</b> montaggio completo da JLCPCB e costi aggiornati. <b>Revisione 1.1:</b> controlli ripetuti, componenti esauriti sostituiti, alimentazione del Nano verificata, errore delle uscite analogiche ricalcolato, limiti d'uso aggiunti.</p>
 {table(["Grandezza", "Valore di progetto", "Origine"], [
  ["Alimentazione", "9-15 V DC, 5 V interni fino a 2 A, consigliati 1,5 A continui", D + C],
  ["Ingressi analogici", "4, fondo scala 5, 30, 15 e 15 V, disturbo a 50 Hz ridotto di 15-20 dB", C + S],
@@ -175,7 +175,7 @@ def pages():
  ["Ingressi e uscite digitali", "2 ingressi, contatto pulito o 3,3 V; 2 uscite logiche a 3,3 V", C + S],
  ["Reset remoto", "5-24 V, isolato, distanza sul circuito 2,9 mm", C + S],
  ["Scheda", "100 × 80 mm, 4 strati, processore Arduino Nano ESP32 su zoccoli", "Progetto"],
- ["Costo stimato", "circa 110 dollari per 2 schede montate, senza spedizione, IVA e Nano", "Stima"],
+ ["Costo stimato", "circa 110 dollari, al massimo 130, per 2 schede montate, senza spedizione, IVA e Nano", "Stima"],
 ], (24, 62, 14))}
 <h2>Come leggere i valori</h2>
 <div class="keys"><div>{D} <b>Dato del costruttore</b>, preso dal datasheet del componente.</div>
@@ -229,10 +229,11 @@ def pages():
  ["Un ponticello per ogni ingresso digitale", "Morsetti a tre poli con uscita 3,3 V", "Due soli fili per ingresso, IN e GND, in entrambi i modi"],
 ], (27, 27, 46))}
 <h2>Componenti sostituiti</h2>
-<p>Due codici erano esauriti da JLCPCB. I sostituti sono equivalenti e hanno la stessa impronta: la disposizione della scheda non cambia.</p>
+<p>Due codici erano esauriti da JLCPCB. C9 è cambiato perché il codice precedente non era ammesso dal servizio Economic. I sostituti sono equivalenti e hanno la stessa impronta: la disposizione della scheda non cambia.</p>
 {table(["Posizione", "Prima", "Ora", "Funzione"], [
  ["D6, D7, D9, D10", "ESD3Z5V0, C727159", "CESD5V0D3, C22643", "Protezione di uscite DAC e ingressi IN1, IN2"],
  ["U12", "EL817S1(C)(TU), C183800", "EL817S1(C)(TU)-F, C2912100", "Fotoaccoppiatore del reset"],
+ ["C9", "47 µF 35 V, C72522", "47 µF 35 V, C2895270", "Condensatore di ingresso"],
 ], (19, 25, 27, 29))}
 <h2>Fuori dal progetto</h2>
 <p>Non fanno parte della scheda il modulo in fibra ottica TEL0153, i convertitori di precisione DFR1184 e i sensori di corrente INA219 e ACS712. Si collegano ai connettori UART, I²C e READ1. Firmware e nanoHam Console per la 2.0 sono descritti a parte.</p>""")
@@ -332,7 +333,7 @@ def pages():
 <p style="margin-top:2mm">Una bobina rimasta accesa a lungo è più calda dell'ambiente: per riaccenderla subito il margine è minore {M}. Un disturbo di 60 µs all'accensione porta nella bobina 2 mA, contro i circa 17 necessari: il relè non scatta {S}. Lo scatto richiede circa 1 ms in simulazione, al massimo 3 ms da datasheet {D}.</p>""")
 
     P.append(f"""<h2>8. Circuito stampato</h2>
-<figure>{img("fronte", "128mm", "")}<figcaption>Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.</figcaption></figure>
+<figure>{img("fronte", "128mm", "")}<figcaption>Lato superiore, vista di progetto. Le scritte sono quelle stampate. Con il servizio Economic il circuito stampato è verde.</figcaption></figure>
 <div class="side" style="margin-top:3mm"><figure>{img("retro", "100%", "")}<figcaption>Lato inferiore, con logo e QR code.</figcaption></figure><div>
 {table(["Strato", "Uso"], [["1, sopra", "Componenti, segnali, massa"], ["2, interno", "Massa, intero"], ["3, interno", "+5 V, intero"], ["4, sotto", "Segnali, massa"]], (35, 65), "dense")}
 {ul(["Connettori verticali, tutti lungo i bordi.", "Quattro fori da 3,2 mm per viti M3.", "Zona senza rame sotto l'antenna del Nano."])}</div></div>
@@ -367,7 +368,7 @@ def pages():
  ["Limiti di fabbricazione JLCPCB per 4 strati", "Piste, via, fori, bordo e serigrafia: nessun errore"],
  ["Gerber riletti e confrontati con lo schema", "90 reti: nessuna interrotta, nessuna in corto"],
  ["Collegamento dei piedini", "338 piedini, tutti sulla stessa rete dello schema"],
- ["Impronte, piedinature e polarità", "Coincidono con la libreria JLCPCB. Relè e AP63205 confrontati anche con il datasheet"],
+ ["Impronte, piedinature e polarità", "Coincidono con la libreria JLCPCB, tranne C9, da confrontare. Relè e AP63205 confrontati anche con il datasheet"],
  ["Correnti, calore e isolamento", "Piste sufficienti, reset separato di 2,9 mm"],
  ["Serigrafia, fori, distinta e posizioni", "Coerenti. Fori ad almeno 1,6 mm dal bordo, QR code leggibile. Scritte dei connettori alte almeno 1 mm"],
  ["Verso dei morsetti a vite", "Dal modello 3D i fili entrano dal lato del bordo in tutti e dieci"],
@@ -378,10 +379,10 @@ def pages():
     P.append(f"""<h2>10. Costi, limiti e prove sul prototipo</h2>
 <h3 style="margin-top:0">Costi stimati</h3>
 {table(["Voce", "Stima"], [
- ["2 schede montate completamente da JLCPCB", "circa 110 dollari"],
- ["2 schede con morsetti, pettini, zoccoli delle sonde e portafusibile saldati a mano", "circa 80 dollari"],
-], (76, 24))}
-<p class="small">Sono stime, non preventivi. Restano esclusi spedizione, IVA, i due Arduino Nano ESP32, i loro zoccoli, i fusibili e i ponticelli. JLCPCB produce almeno 5 circuiti stampati, quindi ne avanzano 3 vuoti. Nella stima dettagliata fatta su una versione precedente, la voce maggiore era il supplemento per i tipi di componente fuori dal magazzino base, circa 3 dollari per tipo: con poche schede pesa più dei componenti stessi. Il prezzo vero si vede caricando i file.</p>
+ ["2 schede montate completamente da JLCPCB, servizio Economic", "circa 110 dollari, al massimo 130"],
+], (64, 36))}
+<p style="margin-top:2mm">JLCPCB salda tutti i componenti, compresi morsetti, pettini, portafusibile e zoccoli del Nano. A mano si inseriscono solo il Nano, il fusibile e i due ponticelli, senza saldare.</p>
+<p class="small">Sono stime, non preventivi. Restano esclusi spedizione, IVA, i due Arduino Nano ESP32, i fusibili e i ponticelli. JLCPCB produce almeno 5 circuiti stampati, quindi ne avanzano 3 vuoti. Nella stima dettagliata fatta su una versione precedente, la voce maggiore era il supplemento per i tipi di componente fuori dal magazzino base, circa 3 dollari per tipo: con poche schede pesa più dei componenti stessi. Il prezzo vero si vede caricando i file.</p>
 <h3>Limiti noti</h3>
 {ul(["L'alimentazione non è isolata. VIN non va lasciata collegata al contrario. Con apparati ad alta tensione serve un alimentatore isolato.",
  "Gli ingressi READ hanno la massa in comune e leggono solo tensioni positive. L'alta tensione non va mai collegata direttamente: serve un partitore esterno adatto.",
@@ -391,7 +392,8 @@ def pages():
  "Il pettine delle LM35 ha l'ordine 5V, GND, OUT, diverso dall'LM35 in contenitore TO-92."])}
 <h3>Prima dell'ordine</h3>
 {ul(["Anteprima JLCPCB: rotazione di integrati, relè, transistor e diodi, e un'occhiata al verso dei morsetti.",
- "Prezzo del circuito a 4 strati, e disponibilità dei componenti. Il 25 dicembre 2026 JLCPCB aveva tutti i 43 codici, ma va ricontrollata il giorno dell'ordine.",
+ "C9 nell'anteprima: il segno + va verso il bordo alto. Il suo codice è nuovo e il disegno JLCPCB non è ancora stato confrontato.",
+ "Prezzo del circuito a 4 strati, e disponibilità dei componenti. Il 25 dicembre 2026 JLCPCB aveva tutti i 44 codici, ma va ricontrollata il giorno dell'ordine.",
  "Portafusibile C3131 confrontato con il pezzo vero."])}
 <h3>Valori da fissare dopo le prove</h3>
 <p>Con il prototipo in mano restano da fissare la precisione dopo la taratura, la corrente disponibile per i moduli esterni e la temperatura massima di lavoro. Le prove della pagina seguente servono a questo.</p>""")
