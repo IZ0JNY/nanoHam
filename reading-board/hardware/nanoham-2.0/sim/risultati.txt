@@ -57,22 +57,51 @@ errore senza taratura -3.8% .. 4.3%
 100n finale 3.960 sovraelongazione 0.0% assestamento 46 us
 1u finale 3.960 sovraelongazione 0.0% assestamento 460 us
 ##### 3_in_rele_led.py
-== IN1/IN2: VIH 2.475, VIL 0.825
-JP on aperto                 pin 3.228 ALTO  LED 0.00 mA  I3v3 0.03 mA  IN 3.23 V
-JP on chiuso 0 ohm           pin 0.000 BASSO  LED 0.33 mA  I3v3 1.83 mA  IN 0.00 V
-JP on contatto 100 ohm       pin 0.172 BASSO  LED 0.30 mA  I3v3 1.72 mA  IN 0.17 V
-JP on contatto umido 100k    pin 3.160 ALTO  LED 0.00 mA  I3v3 0.06 mA  IN 3.16 V
-JP on, 3.235V, aperto        pin 3.165 ALTO  LED 0.00 mA  I3v3 0.03 mA  IN 3.17 V
-JP off scollegato            pin 0.000 BASSO  LED 0.00 mA  I3v3 0.00 mA  IN 0.00 V
-JP off ext 3.3               pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 V
-JP off ext 2.8 (GPIO)        pin 2.797 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 2.80 V
-JP off ext 0                 pin 0.000 BASSO  LED 0.00 mA  I3v3 0.00 mA  IN 0.00 V
-JP off errore 5V             pin 3.898 ALTO  LED 0.00 mA  I3v3 -0.11 mA  IN 5.00 V
-JP off errore 12V 100ohm     pin 3.921 ALTO  LED 0.00 mA  I3v3 -0.27 mA  IN 6.61 V
-JP on + ext 3.3 (errore)     pin 3.296 ALTO  LED 0.00 mA  I3v3 0.00 mA  IN 3.30 V
-JP on + ext 0V               pin 0.172 BASSO  LED 0.30 mA  I3v3 1.72 mA  IN 0.17 V
-rimbalzi 1.2 ms: basso dopo 2.07 ms, rilascio alto dopo 1.77 ms, max dopo discesa 0.82 V
-== OUT e LED: I = 0.33 mA
+== IN1/IN2: alto da 2.475 V, basso fino a 0.825 V (limiti ESP32-S3)
+JP on aperto                        25 C pin  3.085 ALTO  nodo diodi  3.086 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso 0 ohm                  25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.29 mA  contatto/pull-up  1.23 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP on contatto 100 ohm              25 C pin  0.117 BASSO  nodo diodi  0.117 V  LED  0.27 mA  contatto/pull-up  1.17 mA  R41  0.00 mA  R38     3 mW  3V3 3.280 V
+JP on contatto umido 100k           25 C pin  2.973 ALTO  nodo diodi  2.974 V  LED  0.00 mA  contatto/pull-up  0.06 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on, 3.235 V, aperto              25 C pin  3.023 ALTO  nodo diodi  3.023 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.215 V
+JP off scollegato                   25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 0                        25 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 0.7                      25 C pin  0.699 BASSO  nodo diodi  0.699 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 2.8 (GPIO)               25 C pin  2.795 ALTO  nodo diodi  2.795 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 3.3                      25 C pin  3.294 ALTO  nodo diodi  3.294 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 5                        25 C pin  3.705 ALTO  nodo diodi  3.706 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.03 mA  R38     0 mW  3V3 3.280 V
+JP off ext 12                       25 C pin  3.773 ALTO  nodo diodi  3.789 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.17 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       25 C pin  3.794 ALTO  nodo diodi  3.830 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP off ext 30                       25 C pin  3.799 ALTO  nodo diodi  3.842 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.56 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24 rovesciata            25 C pin -0.517 BASSO  nodo diodi -0.557 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.50 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24, scheda spenta        25 C pin  0.680 BASSO  nodo diodi  0.720 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.50 mA  R38     0 mW  3V3 0.163 V
+ERRORE JP on + ext 24               25 C pin  3.794 ALTO  nodo diodi  3.830 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + 24, scheda spenta    25 C pin  0.680 BASSO  nodo diodi  0.720 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.50 mA  R38     0 mW  3V3 0.164 V
+ERRORE JP on + ext 24 rovesciata    25 C pin -0.517 BASSO  nodo diodi -0.556 V  LED  4.92 mA  contatto/pull-up 13.07 mA  R41 -0.50 mA  R38   219 mW  3V3 3.279 V
+JP on + ext 3.3                     25 C pin  3.294 ALTO  nodo diodi  3.294 V  LED  0.00 mA  contatto/pull-up -0.00 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on + ext 0                       25 C pin  0.117 BASSO  nodo diodi  0.117 V  LED  0.27 mA  contatto/pull-up  1.17 mA  R41  0.00 mA  R38     3 mW  3V3 3.280 V
+JP on aperto                       -20 C pin  2.928 ALTO  nodo diodi  2.928 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                       -20 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.28 mA  contatto/pull-up  1.17 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                  -20 C pin  0.000 BASSO  nodo diodi  0.000 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                      -20 C pin  3.893 ALTO  nodo diodi  3.925 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24              -20 C pin  3.893 ALTO  nodo diodi  3.925 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP on aperto                        70 C pin  3.169 ALTO  nodo diodi  3.169 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                        70 C pin  0.003 BASSO  nodo diodi  0.003 V  LED  0.31 mA  contatto/pull-up  1.29 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                   70 C pin  0.007 BASSO  nodo diodi  0.007 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       70 C pin  3.694 ALTO  nodo diodi  3.733 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24               70 C pin  3.694 ALTO  nodo diodi  3.733 V  LED  0.00 mA  contatto/pull-up -0.37 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+JP on aperto                        85 C pin  3.165 ALTO  nodo diodi  3.166 V  LED  0.00 mA  contatto/pull-up  0.03 mA  R41  0.00 mA  R38     0 mW  3V3 3.280 V
+JP on chiuso                        85 C pin  0.007 BASSO  nodo diodi  0.007 V  LED  0.31 mA  contatto/pull-up  1.30 mA  R41 -0.00 mA  R38     3 mW  3V3 3.280 V
+JP off scollegato                   85 C pin  0.011 BASSO  nodo diodi  0.011 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41 -0.00 mA  R38     0 mW  3V3 3.280 V
+JP off ext 24                       85 C pin  3.660 ALTO  nodo diodi  3.701 V  LED  0.00 mA  contatto/pull-up  0.00 mA  R41  0.43 mA  R38     0 mW  3V3 3.280 V
+ERRORE JP on + ext 24               85 C pin  3.661 ALTO  nodo diodi  3.701 V  LED  0.00 mA  contatto/pull-up -1.86 mA  R41  0.43 mA  R38    11 mW  3V3 3.281 V
+rimbalzi 1.2 ms: basso dopo 6.8 ms, rilascio alto dopo 8.2 ms, massimo dopo la discesa 0.82 V
+segnale esterno 24 V: alto dopo 0.51 ms, basso dopo 7.1 ms
+== OUT1/OUT2 con 220 ohm (uscita del Nano: 3.3 V, circa 25 ohm interni)
+a vuoto        uscita 3.29 V, dal pin 0.3 mA
+carico 1 mA    uscita 3.06 V, dal pin 1.3 mA
+carico 5 mA    uscita 2.10 V, dal pin 5.2 mA
+LED 1k         uscita 2.64 V, dal pin 3.0 mA
+CORTO a massa  uscita 0.00 V, dal pin 13.7 mA
 == rele': tensione bobina (scatto max 4.0 V a 23C, scala col rame)
 0C 5V=4.95: bobina 4.949 V, serve 3.64 V -> ok
 0C 5V=4.6: bobina 4.599 V, serve 3.64 V -> ok
@@ -139,3 +168,19 @@ Vin 15 2.0 A: AP63205 0.71 W -> +63 C (89 C/W) bobina 0.15 W
 3V3 a 0.1 A: 0.17 W -> +10..15 C
 3V3 a 0.3 A: 0.51 W -> +31..46 C
 3V3 a 0.5 A: 0.85 W -> +51..76 C
+##### 6_polarita.py
+== a regime (Q3 fra morsetto e fusibile)
+Vin 9 V, carico 1.3 A                        Vin    8.90 V  dopo Q3   8.84 V  VGS  -4.42 V  caduta     63 mV  Q3   79.4 mW  corrente  1266.38 mA
+Vin 9 V, carico 2.0 A                        Vin    8.85 V  dopo Q3   8.75 V  VGS  -4.38 V  caduta     95 mV  Q3  181.9 mW  corrente  1911.38 mA
+Vin 12 V, carico 1.2 A                       Vin   11.91 V  dopo Q3  11.86 V  VGS  -5.93 V  caduta     47 mV  Q3   55.2 mW  corrente  1177.14 mA
+Vin 15 V, carico 1.0 A                       Vin   14.92 V  dopo Q3  14.89 V  VGS  -7.44 V  caduta     35 mV  Q3   34.6 mW  corrente   987.95 mA
+Vin 9 V, 1.3 A, soglie peggiori              Vin    8.90 V  dopo Q3   8.81 V  VGS  -4.41 V  caduta     85 mV  Q3  107.2 mW  corrente  1263.25 mA
+Vin 20 V per errore, a vuoto                 Vin   20.00 V  dopo Q3  20.00 V  VGS -10.00 V  caduta      0 mV  Q3    0.0 mW  corrente     2.09 mA
+INVERTITA -9 V, scheda spenta                Vin   -9.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    0.4 mW  corrente    -0.05 mA
+INVERTITA -15 V, scheda spenta               Vin  -15.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    1.1 mW  corrente    -0.08 mA
+INVERTITA -24 V, scheda spenta               Vin  -24.00 V  dopo Q3  -0.00 V  VGS   0.00 V  caduta    nan mV  Q3    2.9 mW  corrente    -0.12 mA
+INVERTITA -15 V con USB collegata            Vin  -15.00 V  dopo Q3   4.04 V  VGS   0.00 V  caduta    nan mV  Q3    1.4 mW  corrente    -0.08 mA
+solo USB, Vin aperta                         Vin    0.00 V  dopo Q3   4.04 V  VGS   0.00 V  caduta    nan mV  Q3    0.0 mW  corrente    -0.00 mA
+== transitori
+inversione di colpo da +15 a -15 V, condensatori carichi: picco 43 A, energia in Q3 2.0 mJ, V su Q3 max 23 V (limite 60), nodo interno min -2.41 V, dopo 29 ms 0.075 mA, VGS max 7.5 V (limite 20)
+accensione a 15 V: spunto 20 A, picco interno 14.9 V, VGS max 7.5 V

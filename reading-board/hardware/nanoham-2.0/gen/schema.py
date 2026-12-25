@@ -240,7 +240,7 @@ HV = dict(rt=(0, -3, ""), vt=(0, 3, ""))          # testo per resistenze orizzon
 
 # 2.0 compatta: passivi 0603 (1206 solo le resistenze del reset remoto)
 LC = {"10k": "C25804", "5.1k": "C23186", "2.2k": "C4190", "1k": "C21190", "100R": "C22775", "100k": "C25803", "75k": "C23242",
-      "1M": "C22935", "470k": "C23178", "100n": "C14663", "1u": "C15849", "4.7k": "C23162"}
+      "1M": "C22935", "470k": "C23178", "100n": "C14663", "1u": "C15849", "4.7k": "C23162", "47k": "C25819", "220R": "C22962"}
 HDR = {2: "C492401", 3: "C2937625", 5: "C492404", (2, 2): "C492419", (2, 4): "C492421"}
 
 
@@ -315,7 +315,7 @@ def channel(x, y, j, name, note, r1, v1, r2, u, unit, r3, c, cf, *path):
     text(note, x - 6, y + 20)
 
 
-text("ANALOG INPUTS (high impedance, full scale below 2.9 V at the ADC)", 12, 12, 2, True)
+text("ANALOG INPUTS (high impedance, max 2.9 V at the ADC)", 12, 12, 1.6, True)
 channel(20, 22, "J1", "A0 Vin", "5 V input, factor 1.75", "R15", "75k", "R16", "U4", 1, "R19", "C5", "C17", (104, 31), (104, 92), (108, 92))
 channel(20, 50, "J2", "A1 Vin", "30 V input, factor 11", "R20", "1M", "R21", "U4", 2, "R22", "C6", "C18", (101, 59), (101, 94), (108, 94))
 channel(20, 78, "J3", "A2 Vin", "15 V input, factor 5.7", "R7", "470k", "R8", "U1", 1, "R9", "C3", "C19", (98, 87), (98, 96), (108, 96))
@@ -348,8 +348,8 @@ for n in ("17", "27", "3", "18", "28", "13", "14", "15", "16"):
 w(A["30"], (140, A["30"][1])); pwr("+5V", 140, A["30"][1])
 w(A["4"], (A["4"][0], 114), (A["29"][0], 114), A["29"]); pwr("GND", A["4"][0], 114)
 
-# ---- uscite digitali: OUT1 e OUT2 dritte dal Nano a J5, ognuna con il suo LED
-text("DIGITAL OUTPUTS AND UART (as v1.1)", 176, 80, 2, True)
+# ---- uscite digitali: OUT1 e OUT2 dal Nano a J5, ognuna con il suo LED e 220 ohm in serie: in corto verso massa escono al massimo 15 mA
+text("DIGITAL OUTPUTS (220R in series) AND UART", 172, 80, 1.6, True)
 J = conn2(2, "J5", "DIGI OUT", 226, 88)
 w(J["2"], (232, 88)); w(J["4"], (232, 90), (232, 83), (236, 83)); pwr("GND", 236, 83)
 
@@ -364,31 +364,39 @@ def led(i, x, y, m):
 for i in range(2):
     p = J[str(2 * i + 1)]
     x = 178 + 14 * i
-    w(A[str(7 + i)], (x, p[1]), p)
+    q = res(f"R{57 + i}", "220R", 204 + 8 * i, p[1], h=True, rt=(0, 6 if i else -4, ""), vt=(0, 8 if i else -2, ""))
+    w(A[str(7 + i)], (x, p[1]), q["1"]); w(q["2"], p)
     led(i + 1, x, p[1], 114)
 w((178, 114), (192, 114)); pwr("GND", 185, 114)
 
 # ---- ingressi digitali. Ponticello inserito: 3,3 V interni su IN, basta un contatto pulito verso GND (chiuso = basso, LED acceso).
-# Ponticello tolto: 3,3 V esterni fra IN e GND (presente = alto, LED spento); i 100k tengono basso l'ingresso scollegato
-text("DIGITAL INPUTS: JP ON = dry contact between IN and GND; JP OFF = external, max 3.3 V", 226, 78, 1.6, True)
+# Ponticello tolto: segnale esterno da 3,3 a 24 V fra IN e GND (presente = alto, LED spento); i 100k tengono basso l'ingresso scollegato.
+# 47k e BAV99 fermano la tensione verso il Nano; lo Schottky dopo il ponticello non lascia salire i 24 V sul 3,3 V
+text("DIGITAL INPUTS: JP ON = dry contact between IN and GND; JP OFF = external 3.3-24 V", 226, 78, 1.6, True)
 for i, (n, x, y, rs, cs, ra, rb, dz) in enumerate((("9", 244, 84, "R41", "C24", "R39", "R38", "D9"), ("10", 242, 125, "R42", "C25", "R40", "R43", "D10"))):
     ys, m = y + 22, y + 32                                                 # filo di IN e massa
     T = conn(2, f"J{19 + i}", f"IN{i + 1} GND", 312, ys, fp=TB2, mir=True)  # 1 IN, 2 GND
-    s = res(rs, "10k", 258, ys, h=True)
-    k = cap(cs, "100n", 248, ys + 3)
-    a = res(ra, "100k", 268, ys + 3)
-    z = sym("Device:D_Zener", dz, "CESD5V0D3", 280, ys + 3, 270, fp="Diode_SMD:D_SOD-323", lcsc="C22643", mpn="CESD5V0D3")
-    w(A[n], (x, A[n][1]), (x, ys), k["1"], s["1"])
+    sp = res(f"R{59 + i}", "10k", 249, ys, h=True, rt=(-1, -5, ""), vt=(-1, -3, ""))
+    k = cap(cs, "100n", 254, ys + 3, rt=(-2, -1, "right"), vt=(-2, 2, "right"))
+    c = sym("Diode:BAV99", f"D{20 + i}", "BAV99", 260, ys - 4, 0, fp="Package_TO_SOT_SMD:SOT-23", lcsc="C2500", mpn="BAV99,215",
+            rt=(0, -5, ""), vt=(0, -3, ""))
+    s = res(rs, "47k", 269, ys, h=True, rt=(0, 2, ""), vt=(0, 4, ""))
+    a = res(ra, "100k", 276, ys + 3)
+    z = sym("Device:D_TVS", dz, "SMF33CA", 288, ys + 3, 270, fp="Diode_SMD:D_SOD-123F", lcsc="C523841", mpn="SMF33CA", rt=(2, -1, "left"), vt=(2, 1, "left"))
+    w(A[n], (x, A[n][1]), (x, ys), sp["1"])
+    w(sp["2"], k["1"], c["3"], s["1"])
+    pwr("GND", *c["1"]); pwr("+3.3V", *c["2"])
     w(s["2"], a["1"], z["1"], (302, ys), (302, T["1"][1]), T["1"])
     for t in (k["2"], a["2"], z["2"]):
-        w(t, (t[0], m), (280, m))
-    w((280, m), (302, m), (302, T["2"][1]), T["2"])
-    pwr("GND", 274, m)
+        w(t, (t[0], m), (288, m))
+    w((288, m), (302, m), (302, T["2"][1]), T["2"])
+    pwr("GND", 270, m)
     j = sym("Jumper:Jumper_2_Open", f"JP{i + 1}", "3V3 INT", 268, y, fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
             lcsc=HDR[2], rt=(0, -5, ""), vt=(0, -3, ""))
-    b = res(rb, "2.2k", 280, y + 11)
-    pwr("+3.3V", 260, y); w((260, y), j["1"]); w(j["2"], (280, y), b["1"]); w((280, y), (290, y)); w(b["2"], (280, ys))
-    led(i + 3, 290, y, ys)
+    e = sym("Device:D_Schottky", f"D{18 + i}", "B5819W", 277, y, 180, fp="Diode_SMD:D_SOD-123", lcsc="C8598", mpn="B5819W SL", **HV)
+    b = res(rb, "3.3k", 282, y + 11, fp=R12, lcsc="C137292", mpn="RC1206FR-073K3L")
+    pwr("+3.3V", 260, y); w((260, y), j["1"]); w(j["2"], e["2"]); w(e["1"], (282, y), b["1"]); w((282, y), (292, y)); w(b["2"], (282, ys))
+    led(i + 3, 292, y, ys)
 # ---- due rele' con contatto pulito normalmente aperto, comandati da D8 e D9. Senza comando (avvio, reset) il gate resta a massa
 text("RELAYS RL1 AND RL2: dry contacts, 30 V 1 A (D8 and D9)", 176, 46.5, 1.6, True)
 for i, (n, X) in enumerate((("11", 172), ("12", 244))):
@@ -452,14 +460,27 @@ for q, x, y in (("R49", 86, 142), ("R50", 91, 144)):                        # il
 w((86, 132), (91, 132)); pwr("+3.3V", 88, 132)
 
 # ---- alimentazione 2.0
-text("POWER SUPPLY 2.0: 9-15 V input, 5 V switching", 104, 12, 2, True)
+text("POWER SUPPLY 2.0: 9-15 V input, 5 V switching", 116, 14, 2, True)
 Y = 28
 M = Y + 14                                  # filo di massa dell'alimentazione
 C1206 = "Capacitor_SMD:C_1206_3216Metric"
-I = conn(2, "J10", "Vin 9-15V", 105, Y + 2, 180, fp=TB2, mir=True, rt=(0, -8, ""), vt=(0, -6, ""))       # 1 massa, 2 positivo
+I = conn(2, "J10", "Vin 9-15V", 78, 16, 180, fp=TB2, mir=True, rt=(-6, -3, ""), vt=(-6, -1, ""))       # 1 massa, 2 positivo
+# Polarita' invertita: Q3 conduce solo se Vin e' positiva (Q4 gli porta a massa il gate), altrimenti resta aperto anche con la USB collegata.
+# R53 e R54 danno al gate meta' di Vin: 4,5 V a 9 V, 7,5 V a 15 V
+text("Q3 and Q4: reverse polarity protection", 116, 17, 1.3)
+Q3 = sym("Transistor_FET:IRF7404", "Q3", "AO4421", 102, 16, 90, fp="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", lcsc="C33484", mpn="AO4421",
+         rt=(-3, -5, ""), vt=(3, -5, ""))
+Q4 = sym("Transistor_FET:2N7002", "Q4", "2N7002", 92, 22, fp="Package_TO_SOT_SMD:SOT-23", lcsc="C8545", mpn="2N7002", rt=(4, 1, "left"), vt=(4, 3, "left"))
+Rgs = res("R53", "10k", 110, 17, rt=(-2, -1, "right"), vt=(-2, 1, "right"))
+Rg = res("R54", "10k", 97, 18, h=True, rt=(-2, -2, ""), vt=(2, -2, ""))
+Ru = res("R55", "100k", 86, 17)
+Rd = res("R56", "100k", 86, 23, rt=(-2, -1, "right"), vt=(-2, 1, "right"))
+w(I["2"], Ru["1"], Q3["5"]); w(Ru["2"], (88, 20), Q4["1"])
+w(Q4["3"], Rg["1"]); w(Rg["2"], (100, 20), Q3["4"], Rgs["2"])
+w(Q4["2"], Rd["2"]); w(I["1"], (I["1"][0] + 2, I["1"][1]), (I["1"][0] + 2, 26), Rd["2"]); pwr("GND", 90, 26)
 F = sym("Device:Fuse", "F1", "1.6A T 5x20", 115, Y, 90, fp="NanoHam:Portafusibile_5x20_BLX-A", lcsc="C3131", mpn="BLX-A 5x20", **HV)
-w(I["2"], F["1"])
-# D11: sovratensioni e polarita' invertita (conduce e fa intervenire il fusibile)
+w(Q3["1"], Rgs["1"], (112, 14), F["1"])
+# D11: sovratensioni
 D11 = sym("Device:D_Zener", "D11", "SMBJ18A", 121, Y + 3, 270, fp="Diode_SMD:D_SMB", lcsc="C353379", mpn="SMBJ18A")
 C9 = cap("C9", "47u 35V", 131, Y + 3, lcsc="C2895270", mpn="RVE47UF35V67RV0167", fp="Capacitor_SMD:CP_Elec_6.3x5.4", pol=True)
 C10 = cap("C10", "10u 50V", 142, Y + 3, fp=C1206, lcsc="C13585", mpn="CL31A106KBHNNNE")
@@ -502,8 +523,7 @@ w(Q["1"], (113, 51), (113, 55), Rb["1"]); w(Rb["2"], D8["2"], O["2"])
 C23 = cap("C23", "10n", 152, 54, lcsc="C57112")
 w(O["4"], C23["1"], (162, 51), R44["2"]); w((162, Y + 8), (166, Y + 8), (166, U["2"][1]), U["2"])
 w(O["3"], (O["3"][0], 57), C23["2"]); pwr("GND", 150, 57)
-w(I["1"], (I["1"][0] + 2, I["1"][1]), (I["1"][0] + 2, M))
-for t in ((I["1"][0] + 2, M), J["2"], K["2"], D11["2"], C9["2"], C10["2"], C28["2"], U["4"], C13["2"], C11["2"], D0["1"], U8["1"], C12["2"]):
+for t in (J["2"], K["2"], D11["2"], C9["2"], C10["2"], C28["2"], U["4"], C13["2"], C11["2"], D0["1"], U8["1"], C12["2"]):
     w(t, (t[0], M), (175, M))
 pwr("GND", 175, M); flag(180, M)
 
