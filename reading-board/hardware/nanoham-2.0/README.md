@@ -124,7 +124,8 @@ stabilità dell'LM35 con cavi lunghi (Texas Instruments dichiara 50 pF senza acc
 - [x] Disponibilità JLCPCB letta il 25 dicembre 2026: tutti i 43 codici sono disponibili. Due erano esauriti e sono stati sostituiti con pezzi equivalenti
   sulla stessa impronta: ESD3Z5V0 C727159 con CESD5V0D3 C22643, EL817S1(C)(TU) C183800 con EL817S1(C)(TU)-F C2912100. Va ricontrollata il giorno dell'ordine.
 - [ ] Prezzo del 4 strati a queste misure.
-- [ ] Verso dei morsetti KF128 nell'anteprima 3D: l'ingresso dei fili deve guardare il bordo (dedotto dal disegno EasyEDA). Portafusibile C3131 confrontato con il pezzo vero.
+- [x] Verso dei morsetti KF128: dal modello 3D del pezzo i fili entrano dal lato rivolto al bordo in tutti e dieci i morsetti. Un'occhiata all'anteprima resta utile.
+- [ ] Portafusibile C3131 confrontato con il pezzo vero.
 - [ ] A banco: 5 V sotto carico, temperatura di U7 e U8, reset, relè, ingressi, uscite DAC, filtri.
 
 `produzione/` contiene Gerber, BOM, posizioni e la lista dei pezzi da comprare a parte per 2 schede (zoccoli del Nano, Nano, fusibile, ponticelli).
