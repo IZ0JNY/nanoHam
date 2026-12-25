@@ -16,7 +16,8 @@ W, H = 91.0, 90.0
 OX, OY = 100.0, 60.0                       # origine della scheda sul foglio
 FPDIR = "/usr/share/kicad/footprints"
 LOCAL = __file__.rsplit("/", 2)[0] + "/lib"
-PRIMARY = {"/VIN_RAW", "/VIN_F", "GND_IN"}
+VIN_RAW, VIN_F = "Net-(J10-Pin_1)", "Net-(U7-VIN+)"      # prima e dopo il fusibile
+PRIMARY = {VIN_RAW, VIN_F, "GND_IN"}
 
 # rif: (x, y, angolo). Fino a y = 58 la scheda e' la v1.1: stesse posizioni di Gerber e Pick&Place (y = 58 - y EasyEDA)
 POS = {
@@ -178,8 +179,8 @@ else:
          keep="tvcp", name="BARRIERA")
     zone(box(E, BY, BX, H - E), (F_Cu, B_Cu), "GND_IN", clr=0.5, name="GND_IN")
     zone([(13.6, 63.2), (23.4, 63.2), (23.4, 75), (42.8, 75), (42.8, 81.2), (21.7, 81.2), (21.7, 78), (16.8, 78), (16.8, 68.5),
-          (13.6, 68.5)], (F_Cu,), "/VIN_F", 2, 0.5, name="VIN_F", solid=True)
-    zone(box(2.4, 63.2, 12.4, 67.5), (F_Cu,), "/VIN_RAW", 3, 0.5, name="VIN_RAW", solid=True)
+          (13.6, 68.5)], (F_Cu,), VIN_F, 2, 0.5, name="VIN_F", solid=True)
+    zone(box(2.4, 63.2, 12.4, 67.5), (F_Cu,), VIN_RAW, 3, 0.5, name="VIN_RAW", solid=True)
 zone([(E, E), (W - E, E), (W - E, H - E), (BX + GAP, H - E), (BX + GAP, BY - GAP), (E, BY - GAP)], (F_Cu, B_Cu),
      "GND", name="GND")
 # +5 V: dall'uscita del TRACO a C13 e a U8 / C11, largo almeno 3 mm: porta fino a 3 A.

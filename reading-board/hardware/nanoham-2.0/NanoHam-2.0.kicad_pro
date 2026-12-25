@@ -23,7 +23,8 @@
       { "netclass": "Alim5V", "pattern": "+5V" },
       { "netclass": "Alim3V3", "pattern": "+3.3V" },
       { "netclass": "Isolato", "pattern": "GND_IN" },
-      { "netclass": "Isolato", "pattern": "/VIN_*" },
+      { "netclass": "Isolato", "pattern": "Net-(J10-Pin_1)" },
+      { "netclass": "Isolato", "pattern": "Net-(U7-VIN+)" },
       { "netclass": "Isolato", "pattern": "unconnected-(U7*" }
     ]
   },
