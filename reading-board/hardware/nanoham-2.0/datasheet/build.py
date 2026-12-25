@@ -15,7 +15,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
-REV, DATE = "0.2", {"en": "25 December 2026", "it": "25 dicembre 2026"}
+REV, DATE = "0.3", {"en": "25 December 2026", "it": "25 dicembre 2026"}
 LOGO = (HERE / "logo.svg").read_text()
 BOARD = "data:image/png;base64," + base64.b64encode((HERE / "board-front.png").read_bytes()).decode()
 LANG = "en"
@@ -155,12 +155,22 @@ def modpins(x, y, w, title, names, sub=()):
     return b + "".join(f'<rect class="p" x="{x - 34}" y="{y + 7 + 16 * i}" width="34" height="12"/>' + txt(x - 17, y + 16 + 16 * i, n) for i, n in enumerate(names))
 
 
+def app_read():
+    b = ""
+    for i, m in enumerate((5, 30, 15, 15)):
+        x, y = 4 + 340 * (i % 2), 14 + 60 * (i // 2)
+        b += pins(x, y, f"READ{i + 1}", ("+", "-")) + line((x + 78, y + 13), (x + 186, y + 13)) + line((x + 78, y + 29), (x + 186, y + 29))
+        b += box(x + 186, y - 1, 102, 42, t(f"Voltage {i + 1}", f"Tensione {i + 1}"), (f"0-{m} V, max {m} V",))
+    return svg(636, 122, b)
+
+
 def app_supply():
     b = pins(4, 14, "VIN", ("+", "-")) + line((82, 27), (190, 27)) + line((82, 43), (190, 43))
     b += box(190, 14, 100, 42, t("Power supply", "Alimentatore"), ("9-15 V DC",))
-    b += pins(4, 76, "READ2", ("+", "-")) + line((82, 89), (190, 89)) + line((82, 105), (190, 105))
-    b += box(190, 76, 100, 42, t("Voltage to read", "Tensione da leggere"), (t("max 30 V", "max 30 V"),))
-    return svg(296, 124, b)
+    b += pins(4, 72, "DAC", ("A", "B", "GND"))
+    b += line((82, 85), (190, 85), end=True) + line((82, 101), (190, 101), end=True) + line((82, 117), (190, 117))
+    b += box(190, 72, 100, 56, t("Controlled device", "Apparato comandato"), (t("two 0-5 V inputs", "due ingressi 0-5 V"),))
+    return svg(296, 132, b)
 
 
 def app_in():
@@ -189,11 +199,15 @@ def app_lm35():
 
 def opt_adc():
     n = ("3V3", "GND", "SCL", "SDA")
-    b = pins(4, 14, "I2C 1", ("5V",) + n) + pins(4, 114, "I2C 2", ("5V",) + n)
+    b = pins(4, 14, "I2C 1", ("5V",) + n, 40) + pins(4, 114, "I2C 2", ("5V",) + n, 40)
     for k, (y, a) in enumerate(((22, "0x48"), (122, "0x49"))):
-        b += modpins(200, y + 8, 90, "DFR1184", ("VCC", "GND", "C/R", "D/T"), (a,))
-        b += "".join(line((82, y + 21 + 16 * i), (166, y + 21 + 16 * i)) for i in range(4))
-    return svg(296, 208, b)
+        b += modpins(142, y + 8, 74, "DFR1184", ("VCC", "GND", "C/R", "D/T"), (a,))
+        b += "".join(line((70, y + 21 + 16 * i), (108, y + 21 + 16 * i)) for i in range(4))
+        for i in range(2):
+            m = y + 28 + 32 * i
+            b += f'<rect class="p" x="216" y="{m - 6}" width="30" height="12"/>' + txt(231, m + 3, f"AIN{i + 1}")
+            b += line((262, m), (246, m), end=True) + box(262, m - 13, 62, 26, t(f"Channel {2 * k + i + 1}", f"Canale {2 * k + i + 1}"), ("0-10 V",))
+    return svg(328, 208, b)
 
 
 def opt_fiber():
@@ -223,7 +237,7 @@ def pages():
 <p>{t("NanoHam 2.0 reads voltages, temperatures and contacts, drives relays and analog outputs, and sends the data to a PC over Wi-Fi or an optional fiber link. It carries an Arduino Nano ESP32 on sockets, so the processor can be replaced without soldering.",
  "La NanoHam 2.0 legge tensioni, temperature e contatti, comanda relè e uscite analogiche e invia i dati al PC via Wi-Fi o con un collegamento opzionale in fibra ottica. Monta un Arduino Nano ESP32 su zoccoli, quindi il processore si sostituisce senza saldare.")}</p>
 <div class="two"><div><h2>{t("Features", "Caratteristiche")}</h2>{ul([
- t("4 filtered analog inputs: 5, 30, 15 and 15 V", "4 ingressi analogici filtrati: 5, 30, 15 e 15 V"),
+ t("4 analog input channels, READ1 to READ4: 5, 30, 15 and 15 V, filtered", "4 canali di ingresso analogici, da READ1 a READ4: 5, 30, 15 e 15 V, filtrati"),
  t("2 analog outputs, 0-5 V, 12 bit", "2 uscite analogiche 0-5 V a 12 bit"),
  t("2 relays with dry contact, 30 V 1 A", "2 relè con contatto pulito, 30 V 1 A"),
  t("2 digital inputs, dry contact or 3.3 V", "2 ingressi digitali, contatto pulito o 3,3 V"),
@@ -234,7 +248,7 @@ def pages():
  t("9-15 V supply, replaceable fuse", "Alimentazione 9-15 V, fusibile sostituibile"),
  t("Screw terminals, labels on every pin", "Morsetti a vite, scritta su ogni pin"),
 ])}</div><div><h2>{t("Options, not included", "Opzioni, non incluse")}</h2>{ul([
- t("Precision ADC, 15 bit, 0-10 V, 2 channels per module, up to 4 channels", "ADC di precisione a 15 bit, 0-10 V, 2 canali per modulo, fino a 4 canali"),
+ t("Precision ADC, 15 bit, 0-10 V: 2 channels per module, up to 4 more channels", "ADC di precisione a 15 bit, 0-10 V: 2 canali per modulo, fino a 4 canali in più"),
  t("Optical fiber link up to 10 km (module rating), no metal connection to the PC", "Collegamento in fibra ottica fino a 10 km (dato del modulo), senza conduttori verso il PC"),
  t("INA219 current and voltage module", "Modulo INA219 per corrente e tensione"),
  t("ACS712 current sensor, 30 A", "Sensore di corrente ACS712 da 30 A"),
@@ -243,7 +257,7 @@ def pages():
  t("Remote station monitoring", "Monitoraggio di stazioni remote"),
  t("Bench supplies and test equipment", "Alimentatori da banco e strumenti di prova"),
 ])}</div></div>
-<figure><img src="{BOARD}" style="width:118mm"><figcaption>{t("Front side, design view. Labels match the printing on the board.", "Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.")}</figcaption></figure>""")
+<figure><img src="{BOARD}" style="width:114mm"><figcaption>{t("Front side, design view. Labels match the printing on the board.", "Lato superiore, vista di progetto. Le scritte sono quelle stampate sulla scheda.")}</figcaption></figure>""")
 
     P.append(f"""<h2>{t("Block diagram", "Schema a blocchi")}</h2><figure>{block_diagram()}<figcaption>{t("Orange blocks are connectors for optional external modules.", "In arancione i connettori per moduli esterni opzionali.")}</figcaption></figure>
 <h2>{t("How it works", "Funzionamento")}</h2>
@@ -359,7 +373,8 @@ def pages():
 ])}<p class="small">{t("Dimensions in mm. Connector outlines are indicative.", "Quote in mm. Gli ingombri dei connettori sono indicativi.")}</p></div></div>""")
 
     P.append(f"""<h2>{t("Typical connections", "Collegamenti tipici")}</h2>
-<div class="grid"><figure>{app_supply()}<figcaption>{t("Supply and voltage reading", "Alimentazione e lettura di una tensione")}</figcaption></figure>
+<figure>{app_read()}<figcaption>{t("The four analog channels on the board. They can all be used together", "I quattro canali analogici della scheda. Si usano anche tutti insieme")}</figcaption></figure>
+<div class="grid"><figure>{app_supply()}<figcaption>{t("Supply and analog outputs", "Alimentazione e uscite analogiche")}</figcaption></figure>
 <figure>{app_in()}<figcaption>{t("Digital inputs in the two modes", "Ingressi digitali nei due modi")}</figcaption></figure>
 <figure>{app_relay()}<figcaption>{t("Load switched by a relay", "Carico comandato da un relè")}</figcaption></figure>
 <figure>{app_lm35()}<figcaption>{t("LM35 temperature probe", "Sonda di temperatura LM35")}</figcaption></figure></div>
@@ -388,7 +403,7 @@ def pages():
  [t("Measurement error", "Errore di misura"), "±2 mV"],
  [t("Converter", "Convertitore"), "ADS1115"],
  [t("Supply", "Alimentazione"), t("3.3-5 V; <b>use 3.3 V here</b>", "3,3-5 V; <b>qui usa 3,3 V</b>")],
- [t("Supported modules", "Moduli supportati"), t("2, for 4 channels", "2, per 4 canali")],
+ [t("Supported modules", "Moduli supportati"), t("2: 4 channels, plus the 4 READ inputs on the board", "2: 4 canali, oltre ai 4 ingressi READ della scheda")],
 ], (45, 55))}<p class="small">{t("Set the module selector to I²C, and the addresses to 0x48 and 0x49, with the power off: the module reads them only at power-on.",
  "Metti il selettore del modulo su I²C e gli indirizzi su 0x48 e 0x49 a scheda spenta: il modulo li legge solo all'accensione.")}</p></div><figure>{opt_adc()}</figure></div>
 <h3>{t("Optical fiber link: DFRobot TEL0153, one per side", "Collegamento in fibra ottica: DFRobot TEL0153, uno per lato")}</h3>
@@ -431,7 +446,7 @@ td{padding:1mm 1.7mm;border-bottom:.2mm solid #d3dae1;vertical-align:top}td:firs
 figure{margin:2.5mm 0 0;text-align:center}figcaption{font-size:8pt;color:#44525f;margin-top:1mm}
 .dwg{width:100%;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 9mm}
 .mech{display:grid;grid-template-columns:113mm 1fr;gap:6mm;align-items:center}.mech figure{margin:0}
-.opt{display:grid;grid-template-columns:1fr 74mm;gap:6mm;align-items:start}.opt figure{margin:0}
+.opt{display:grid;grid-template-columns:1fr 88mm;gap:5mm;align-items:start}.opt figure{margin:0}
 svg text{font-family:Inter,sans-serif;text-anchor:middle;fill:#1d2733}.t{font-size:9px;font-weight:650}.s{font-size:8px}
 .b{fill:#eef2f6;stroke:#51606f;stroke-width:.8}.n{fill:#1f4e79;stroke:#1f4e79}svg text.nt{fill:#fff}
 .o{fill:#fde8cf;stroke:#c8761f;stroke-width:.9}.w{fill:none;stroke:#33475b;stroke-width:1}.f{fill:none;stroke:#d9a400;stroke-width:1.5}.xs{font-size:6.3px}
