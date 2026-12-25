@@ -13,6 +13,8 @@ def dump(board, path, ox, oy):
             r.append(["via", t.GetNetname(), mm(p.x) - ox, mm(p.y) - oy, mm(t.GetWidth()), mm(t.GetDrill())])
         else:
             a, b = t.GetStart(), t.GetEnd()
+            if (a - b).EuclideanNorm() < pcbnew.FromMM(0.01):       # mozziconi di arrotondamento
+                continue
             r.append([t.GetLayerName(), t.GetNetname(), mm(a.x) - ox, mm(a.y) - oy, mm(b.x) - ox, mm(b.y) - oy, mm(t.GetWidth())])
     r = [[round(v, 4) if isinstance(v, float) else v for v in t] for t in r]
     open(path, "w").write("[\n" + ",\n".join(json.dumps(t) for t in sorted(r, key=str)) + "\n]\n")
@@ -31,7 +33,7 @@ def restore(board, path, P, netobj):
         board.Add(v)
 
 
-def stitch(board, P, netobj, W, H, BX, BY, GAP, step=5.0, size=0.7, drill=0.35, clr=0.3):
+def stitch(board, P, netobj, W, H, BX, BY, GAP, RX, RY, step=5.0, size=0.7, drill=0.35, clr=0.3):
     """Via di massa a griglia dove c'e' posto su tutti e due i lati (GND e GND_IN restano separate)."""
     items = [i for f in board.GetFootprints() for i in f.Pads()] + list(board.GetTracks())
     others = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() not in ("GND", "GND_IN")]
@@ -40,7 +42,7 @@ def stitch(board, P, netobj, W, H, BX, BY, GAP, step=5.0, size=0.7, drill=0.35, 
     while y < H - 1:
         x = 2.0
         while x < W - 1:
-            inside = x < BX - 0.8 and y > BY + 0.8
+            inside = x < BX - 0.8 and y > BY + 0.8 and (x > RX + 0.8 or y > RY + GAP + 0.8)
             outside = x > BX + GAP + 0.8 or y < BY - GAP - 0.8
             if 44 < x < 63 and 40 < y < 49.5:              # antenna della Nano
                 x += step

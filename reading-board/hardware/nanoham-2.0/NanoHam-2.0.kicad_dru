@@ -2,3 +2,6 @@
 (rule "Isolamento ingresso"
   (constraint clearance (min 2mm))
   (condition "A.NetClass == 'Isolato' && B.NetClass != 'Isolato'"))
+(rule "Isolamento reset remoto"
+  (constraint clearance (min 2mm))
+  (condition "A.NetClass == 'Reset' && B.NetClass != 'Reset'"))

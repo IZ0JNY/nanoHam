@@ -253,7 +253,7 @@ HV = dict(rt=(0, -3, ""), vt=(0, 3, ""))          # testo per resistenze orizzon
 
 
 # codici della BOM v1.1 (EasyEDA, 2026-11-18)
-LC = {"10k": "C17902", "5.1k": "C2907509", "100n": "C24497",
+LC = {"10k": "C17902", "5.1k": "C2907509", "1.2k": "C17891", "100n": "C24497",
       # 2.0: partitori ad alta impedenza e filtri (stesso formato 1206)
       "887k": "C488997", "402k": "C77784", "100k": "C17900", "51k": "C114947", "1u": "C1848"}
 HDR = {2: "C492401", 3: "C2937625", 4: "C2691448", 5: "C492404"}
@@ -391,19 +391,32 @@ for ref, y in (("J11", 136), ("J7", 154)):
 text("ALIMENTAZIONE 2.0: ingresso 10-24 V isolato", 104, 12, 2, True)
 Y = 28
 J = conn(2, "J10", "Vin 10-24V", 104, Y, fp=TB2)
-F = sym("Device:Fuse", "F1", "2A", 121, Y, 90, fp="Fuse:Fuse_1206_3216Metric", lcsc="C3105", **HV)
+F = sym("Device:Fuse", "F1", "2A 5x20", 119, Y, 90, fp="NanoHam:Portafusibile_5x20_BLX-A", lcsc="C3131", mpn="BLX-A 5x20", **HV)
 U = sym("NanoHam:TEN15-2411WI", "U7", "TEN 15-2411WI", 160, Y + 4, fp="NanoHam:TRACO_TEN15-24xxWI_THT",
         mpn="TEN 15-2411WI", rt=(0, -10, ""), vt=(0, -8, ""))
 w(J["1"], F["1"])
 C9 = cap("C9", "100u 50V", 126, Y + 3, lcsc="C82008", mpn="RVT1H101M0810", fp="Capacitor_SMD:CP_Elec_8x10.5", pol=True)
-C10 = cap("C10", "100n 50V", 138, Y + 3, fp=C06, lcsc="C14663")
+C10 = cap("C10", "100n", 138, Y + 3, fp=C06, lcsc="C14663")
 w(F["2"], C9["1"], C10["1"], U["1"])
-flag(124, Y)
+flag(123, Y)
 M = Y + 11                                  # filo di massa del lato isolato
 for t in (J["2"], C9["2"], C10["2"], U["2"]):
     w(t, (t[0], M), (147, M))
 pwr("GND_IN", 130, M); flag(147, M)
-nc(U["6"])
+# reset remoto: 5-24 V su J18 accendono l'opto, che porta l'On/Off del TRACO a GND_IN e lo spegne
+text("RESET REMOTO ISOLATO: 5-24 V", 164, 49, 1.6, True)
+J = conn(2, "J18", "RESET 5-24V", 108, 47, fp=TB2, rt=(5, 8, ""), vt=(5, 10, ""))
+Ra = res("R36", "1.2k", 122, 47, h=True, rt=(-3, -2, ""), vt=(3, -2, ""))
+Rb = res("R37", "1.2k", 122, 53, h=True, rt=(-3, 2, ""), vt=(3, 2, ""))
+D8 = sym("Device:D", "D8", "1N4148WS", 128, 50, 270, fp="Diode_SMD:D_SOD-323", lcsc="C57759",
+         rt=(-2, -1, "right"), vt=(-2, 1, "right"))
+O = sym("Isolator:PC817", "U12", "EL817S(C)", 141, 51, fp="Package_DIP:SMDIP-4_W9.53mm", lcsc="C183800", mpn="EL817S1(C)(TU)",
+        rt=(0, 5, ""), vt=(0, 7, ""))
+w(J["1"], Ra["1"]); w(Ra["2"], D8["1"], (O["1"][0], 47), O["1"])
+w(J["2"], (113, 49), (113, 53), Rb["1"]); w(Rb["2"], D8["2"], O["2"])
+C23 = cap("C23", "10n", 152, 52, fp=C06, lcsc="C57112")
+w(U["6"], (148, U["6"][1]), (148, 49)); w(O["4"], C23["1"])
+w(O["3"], (O["3"][0], 55), C23["2"]); pwr("GND_IN", 150, 55)
 M = Y + 14                                  # filo di massa della scheda
 w(U["5"], (U["5"][0], M), (178, M)); pwr("GND", 178, M)
 C11 = cap("C11", "100n", 178, Y + 3)
@@ -425,7 +438,7 @@ J = conn(2, "J14", "3.3V", 262, Y + 8, rt=(-2, -5, ""), vt=(-2, -3, ""))
 w(J["1"], (266, Y))
 for t in (J["2"], C12["2"]):
     w(t, (t[0], M), (178, M))
-text("GND_IN e' isolata da GND: barriera >= 2 mm sotto U7. Pin 6 (On/Off) aperto = acceso.", 108, 52)
+text("GND_IN e' isolata da GND: barriera >= 2 mm sotto U7. Pin 6 (On/Off) aperto = acceso.", 162, 54)
 
 # ---- fori: H1-H4 nelle posizioni della v1.1, H5-H6 nuovi e non metallizzati
 for i in range(4):
@@ -524,6 +537,15 @@ def main():
     tb.append('(pad "1" thru_hole rect (at 0 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask"))')
     tb.append('(pad "2" thru_hole circle (at 3.5 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask")))')
     open(f"{OUT}/lib/NanoHam.pretty/TB_XY302V-3.5-2P.kicad_mod", "w").write("\n  ".join(tb) + "\n")
+    tb = ['(footprint "Portafusibile_5x20_BLX-A" (version 20221018) (generator nanoham_gen) (layer "F.Cu")',
+          '(descr "Portafusibile 5x20 mm con coperchio, Xucheng BLX-A XC-7 (LCSC C3131), misure dalla libreria EasyEDA") (attr through_hole)',
+          '(fp_text reference "REF**" (at 11 -6) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
+          '(fp_text value "Portafusibile_5x20_BLX-A" (at 11 6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))']
+    for layer, m, lw in (("F.SilkS", 0.12, 0.15), ("F.Fab", 0, 0.1), ("F.CrtYd", 0.25, 0.05)):
+        tb.append(f'(fp_rect (start {-3.2 - m} {-4.75 - m}) (end {25.2 + m} {4.75 + m}) (stroke (width {lw}) (type solid)) (fill none) (layer "{layer}"))')
+    for i in range(2):
+        tb.append(f'(pad "{i + 1}" thru_hole oval (at {22 * i} 0) (size 2.4 3.4) (drill oval 1 2) (layers "*.Cu" "*.Mask"))')
+    open(f"{OUT}/lib/NanoHam.pretty/Portafusibile_5x20_BLX-A.kicad_mod", "w").write("\n  ".join(tb) + ")\n")
     t = open("/usr/share/kicad/footprints/Converter_DCDC.pretty/Converter_DCDC_TRACO_TEN20-xxxx_THT.kicad_mod").read()
     t = t.replace("Converter_DCDC_TRACO_TEN20-xxxx_THT", "TRACO_TEN15-24xxWI_THT")
     i = t.index('(pad "4"')
