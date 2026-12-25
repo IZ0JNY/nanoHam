@@ -85,7 +85,7 @@ La NanoHam manda anche queste misure, con lo stesso formato; la GIGA le ignora (
 | CH6 | T heatsink | °C (LM35 su A7) |
 | CH7 | In 1 | 0 o 1 (GPIO 6) |
 | CH8 | In 2 | 0 o 1 (GPIO 7) |
-| CH9 | I A0 | ampere (ACS712-30A su A0, formula di nanoHam_09) |
+| CH9 | I A0 | ampere (ACS712-30A su A0, 66 mV/A; 56 fino al firmware 0.6) |
 | CH10 | I INA219 | ampere (INA219 0x40, shunt 0,1 Ω) |
 | CH11 | ADC A AIN2 | 0..10 V (DFR1184 0x48) |
 | CH12, CH13 | ADC B AIN1, AIN2 | 0..10 V (secondo DFR1184 0x49, se montato) |
@@ -161,8 +161,8 @@ bloccare nulla. Sull'ESP32-S3 l'ADC2 (A4..A7) è condiviso col Wi-Fi, quindi con
 ## Scheda 1.1 o 2.0 (firmware 0.7.0)
 
 Lo stesso firmware va sulle due schede. Il tipo si sceglie dalla nanoHam Console (o con `HW,20`) e resta salvato;
-quello predefinito è 1.1. Con la 2.0 cambiano i partitori di A0-A3 (1,75 · 11 · 5,7 · 5,7), l'ACS712-30A si converte con
-66 mV/A come da datasheet (sulla 1.1 restano i 56 mV/A di nanoHam_09), gli LM35 si leggono su D2/D3 e ci sono questi canali in più:
+quello predefinito è 1.1. Con la 2.0 cambiano i partitori di A0-A3 (1,75 · 11 · 5,7 · 5,7), gli LM35 si leggono su D2/D3
+e ci sono questi canali in più:
 
 | canale | valore |
 |---|---|

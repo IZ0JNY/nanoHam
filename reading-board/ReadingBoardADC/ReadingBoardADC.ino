@@ -15,7 +15,7 @@
  *   CH6 T heatsink  LM35 su A7, gradi C
  *   CH7 In 1        ingresso logico GPIO 6, 0/1 (HIGH = 1)
  *   CH8 In 2        ingresso logico GPIO 7, 0/1
- *   CH9 I A0        corrente ACS712-30A su A0, ampere (formula di nanoHam_09)
+ *   CH9 I A0        corrente ACS712-30A su A0, ampere (66 mV/A)
  *   CH10 I INA219   corrente INA219 0x40 (shunt 0,1 ohm), ampere
  *   CH11            DFR1184 0x48 ingresso AIN2, 0..10 V
  *   CH12 / CH13     secondo DFR1184 0x49 (switch A1=0 A0=1), AIN1 / AIN2, 0..10 V
@@ -190,10 +190,9 @@ uint8_t  rawCh      = 0;                 // canale di cui mandare anche il grezz
 uint32_t rawSince   = 0;
 // ACS712-30A su A0, come readCurrent() di nanoHam_09: I = 1.51 * (V - 1.65) / sensibilita'.
 const float ACS_ZERO_V = 1.65f;
-// Sensibilita' in V/A. Il datasheet Allegro da' 66 mV/A (63-69). 56 mV/A viene da nanoHam_09, senza un motivo scritto:
-// legge circa il 18 % in piu'. Sulla 1.1 resta, per non spostare le letture gia' corrette con Rapporto nella Console.
-const float ACS_SENS_11 = 0.056f;
-const float ACS_SENS_20 = 0.066f;
+// Sensibilita' in V/A, datasheet Allegro: 66 mV/A (63-69). Fino alla 0.6 erano 56 mV/A, come in nanoHam_09, non misurati:
+// la corrente risultava circa il 18 % in piu'.
+const float ACS_SENS   = 0.066f;
 const float ACS_K      = 1.51f;
 // Partitori nominali (volt all'ingresso = volt al pin x rapporto) di A0..A3. Sulla 1.1 restano quelli di sempre,
 // a cui si riferiscono le calibrazioni gia' salvate. L'errore delle resistenze si toglie con la calibrazione.
@@ -1096,7 +1095,7 @@ void nanoTask() {
     for (uint8_t i = 0; i < NANO_NIN; i++) {
       if (nanoV[i] < 0.0f) continue;
       float v = nanoV[i];
-      if (nanoIn[i].ch == 9) v = a0Volts ? a0Ratio * v : (a0Ratio * v - ACS_K * ACS_ZERO_V) / (hwRev == 20 ? ACS_SENS_20 : ACS_SENS_11);   // volt al morsetto o ampere
+      if (nanoIn[i].ch == 9) v = a0Volts ? a0Ratio * v : (a0Ratio * v - ACS_K * ACS_ZERO_V) / ACS_SENS;   // volt al morsetto o ampere
       sendMeasure(nanoIn[i].ch, v);
     }
     for (uint8_t i = 0; i < 2; i++) sendMeasure(nanoDin[i].ch, (digitalRead(nanoDin[i].pin) == HIGH) == inActiveHigh(i) ? 1.0f : 0.0f);
